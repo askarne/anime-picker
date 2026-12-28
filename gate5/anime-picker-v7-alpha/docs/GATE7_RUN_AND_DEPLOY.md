@@ -97,3 +97,24 @@ The application limits simultaneous `/api/search` requests per process with a no
 Push #521 and PR #522 both completed all six jobs successfully. The Python 3.14.10 regression passed with 189 tests and 35 warnings (0.99s and 1.16s respectively). Coverage includes concurrent search saturation and confirms that early HTTP 503 responses preserve `Retry-After: 2`, the application CSP, and `Cache-Control: no-store`. Both runs also passed deterministic Chromium smoke, live-upstream Chromium browser journey, live provider smoke, official AniDB crosswalk, and live EpisodeResolver integration.
 
 This verifies the application-level per-process guardrails only. It does not certify a production deployment. Shared multi-worker limits, reverse-proxy TLS/host/forwarded-header configuration, observability, privacy/retention, and provider terms remain open G7-12 review items.
+
+
+## Personal Linux desktop use
+
+The supported private-use path is a single local process on the user's Linux computer. It binds only to `127.0.0.1`; it does not expose a LAN or public network listener and does not require Docker, a reverse proxy, Redis, a domain, or a cloud host.
+
+From this directory, run:
+
+```bash
+bash run-linux.sh
+```
+
+The launcher requires Python 3.11+, creates the local `.venv` if needed, installs the project, starts one Uvicorn worker on port 8000, checks `/healthz`, and opens the browser when `xdg-open` is available. The first run requires internet access to install Python dependencies and later provider searches require internet access. Logs and the PID file are stored in `.run/`; the virtual environment is stored in `.venv/`.
+
+Stop the local server with:
+
+```bash
+bash stop-linux.sh
+```
+
+Optional port override: `ANIME_PICKER_PORT=8080 bash run-linux.sh`. Keep the listener on loopback; do not change the bind host to `0.0.0.0` for this private-use setup. The local launcher sets the search concurrency default to 2. No cloud service is involved, so the application is available only while this computer is running and the server process is active.
