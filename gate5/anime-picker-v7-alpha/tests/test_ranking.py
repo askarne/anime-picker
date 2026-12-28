@@ -216,3 +216,18 @@ def test_deduplication_preserves_verified_seadex_state_from_duplicate_source():
             first.info_hash = second.info_hash = "c" * 40
         report = build_ranked_report([first, second], anime_identity="anilist:1")
         assert report["best_overall"][0]["seadex_state"] == "BEST"
+
+
+
+def test_batch_file_episode_metadata_without_resolver_confidence_is_not_eligible():
+    batch = r("unconfirmed file mapping", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry(
+            "S01E01.mkv", 20, season_number=1,
+            episode_type=EpisodeType.TV, episode_number=1,
+            confidence=0.0, evidence="provider metadata only",
+        )
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["unconfirmed_batch_file_episode_mapping"] == 1
