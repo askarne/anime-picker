@@ -16,7 +16,7 @@ This is an implementation inventory, not a claim of live availability.
 | Aniworks | ID mapping | optional anime ID mapping adapter; ANIME_METADATA_CROSSWALKS=1; https://aniworks.net/docs/mapping |
 | AniSearch | metadata and ID crosswalk | AniMap-backed optional crosswalk; exact AniList/MAL/AniDB checks; metadata snapshot only |
 | Tenrai | MAL-derived metadata | optional episode adapter; TENRAI_EPISODE_METADATA=1 |
-| AnimeTosho | historical/archive releases | AnimeTosho NEW v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes (404/410) |
+| AnimeTosho | historical/archive releases | AnimeTosho NEW (`animetosho_new`) v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes (404/410) |
 | TokyoTosho | release listing | RSS autodiscovery, RSS query variants, HTML search; three hostname variants; unverified title candidates |
 | TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403 or unknown search contract; no bypass |
 | AniRena | release listing | optional search adapter; ANIRENA_BEARER_TOKEN required; title-only candidates |
