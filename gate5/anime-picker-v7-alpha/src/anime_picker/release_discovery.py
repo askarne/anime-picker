@@ -77,6 +77,98 @@ def bind_batch_file_key(
     item.evidence = evidence
 
 
+
+def resolve_batch_manifest(
+    release: Release,
+    identity: object,
+    mapping: object,
+    anime: object,
+    resolver: object,
+    *,
+    bindings: tuple[object, ...] = (),
+) -> list[dict[str, object]]:
+    """Resolve episode-bearing batch filenames through the Gate 5 resolver.
+
+    This bridge deliberately uses only an explicit SxxEyy token plus the
+    independently confirmed AnimeIdentity/AniDB mapping. It never associates
+    provider episode-ID arrays with files by position. OP/ED assets are left
+    unbound and remain in manifest integrity accounting.
+    """
+    import re
+    from .episode_resolver import (
+        EpisodeBinding, EpisodeQuery, EpisodeResolutionStatus,
+    )
+
+    if not release.is_batch:
+        raise ValueError("Release is not a batch")
+    if not release.anime_identity or getattr(identity, "identity_key", None) != release.anime_identity:
+        raise ValueError("Episode resolver identity does not match the confirmed release identity")
+    if not isinstance(bindings, tuple) or any(not isinstance(item, EpisodeBinding) for item in bindings):
+        raise TypeError("bindings must be a tuple of EpisodeBinding values")
+
+    outcomes: list[dict[str, object]] = []
+    pattern = re.compile(r"(?i)(?:^|[ ._\\[\\]()\\-])S(\\d{1,2})E(\\d{1,3})(?=$|[ ._\\[\\]()\\-])")
+
+    for index, item in enumerate(release.files):
+        basename = item.path.replace("\\\\", "/").rsplit("/", 1)[-1]
+        if _is_non_episode_extra(item.path):
+            outcomes.append({"file_index": index, "status": "NON_EPISODE_EXTRA"})
+            continue
+        matches = list(pattern.finditer(basename))
+        if len(matches) != 1:
+            outcomes.append({"file_index": index, "status": "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"})
+            continue
+        season_number, episode_number = (int(value) for value in matches[0].groups())
+        if season_number != release.season_number:
+            outcomes.append({"file_index": index, "status": "FILENAME_SEASON_MISMATCH"})
+            continue
+
+        result = resolver.resolve(
+            identity,
+            mapping,
+            anime,
+            EpisodeQuery(
+                anime_identity=release.anime_identity,
+                episode_type=EpisodeType.TV,
+                episode_number=episode_number,
+                season_number=season_number,
+            ),
+            bindings=bindings,
+        )
+        if result.status != EpisodeResolutionStatus.RESOLVED or result.resolved is None:
+            outcomes.append({
+                "file_index": index,
+                "status": result.status.value,
+                "warnings": list(result.warnings),
+            })
+            continue
+
+        candidate = result.resolved
+        try:
+            bind_batch_file_key(
+                release,
+                index,
+                candidate.key,
+                confidence=1.0,
+                evidence="Gate 5 EpisodeResolver: " + "; ".join(candidate.evidence),
+            )
+        except ValueError as exc:
+            outcomes.append({
+                "file_index": index,
+                "status": "BINDING_REJECTED",
+                "reason": str(exc),
+            })
+            continue
+        outcomes.append({
+            "file_index": index,
+            "status": "RESOLVED",
+            "anidb_episode_id": candidate.episode.anidb_episode_id,
+            "season": candidate.key.season_number,
+            "episode": candidate.key.episode_number,
+        })
+    return outcomes
+
+
 def _bounded_confidence(value: float) -> float:
     try:
         confidence = float(value)
