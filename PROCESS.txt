@@ -932,3 +932,13 @@ Synthetic resolver contract test added:
 - Push #428 وPR #429 (قبل TrustedHost update) اجتازا CSP/static asset regression: **186 passed in 0.89s** في Push #428، وbrowser smoke PASS في التشغيلين.
 - هذا يثبت تطبيق CSP والملفات الخارجية وتضمينها في wheel على CI. TrustedHostMiddleware وحدّ سعة rate limiter ما زالا ينتظران CI #438/#439.
 - live-manifest-episode-resolution في #434/#435 كان queued بعد نجاح dependencies؛ لا نعيد وصفه بأنه PASS في هذين التشغيلين حتى يكتمل.
+
+
+15.41 ترقية Playwright إلى FastAPI browser E2E — 2026-12-28
+- تم استبدال API route stubs في browser_smoke.py بتشغيل FastAPI الحقيقي داخل thread باستخدام Uvicorn.
+- Chromium يفتح / من التطبيق نفسه، يحمّل CSS/JS تحت CSP، ويرسل فعلياً POST /api/meta/candidates ثم POST /api/search.
+- AniList/NekoBT/TsukiHime/SeaDex في هذا الاختبار fake deterministic adapters؛ بذلك نختبر browser→FastAPI→orchestrator response path دون الاعتماد على استقرار الإنترنت الخارجي. live upstream provider smoke يبقى job منفصلاً.
+- الاختبار يتحقق من CSP header وsafe DOM text/XSS payload وexplicit identity selection ونتائج البحث وعدم وجود page errors.
+- تم تحديث browser-smoke workflow لتثبيت الحزمة وتشغيل Playwright ضد FastAPI، وتحديث وثائق النطاق كي لا توصف التجربة بأنها API route mocks.
+- Commit script: e3958afe52681baa6437a05bc93207dc2471d80f؛ workflow: f620e4845cfa896e89eb6ee34e691d8bf6cb4666.
+- هذا التعديل ينتظر CI جديداً؛ لا نعيد استخدام نجاح browser smoke السابق #408/#409 لإثبات هذه النسخة المعدلة من الاختبار.
