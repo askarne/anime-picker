@@ -149,3 +149,11 @@ FastAPI Swagger UI and ReDoc routes are disabled because their default inline bo
 - Regression on Push #485: **188 passed in 1.06s**, 33 warnings, Python 3.14.10; wheel package verification passed.
 - The dependent live-manifest EpisodeResolver jobs also completed SUCCESS in both runs: NekoBT S02 10/10 with 2 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
 - G7-11 is accepted for CI/browser integration. Manual cross-browser visual review remains a follow-up. G7-12 production deployment review remains open.
+
+
+## Application capacity guardrails — CI pending
+
+- Added a non-blocking per-process search semaphore (default 4 concurrent `/api/search` requests) with HTTP 503 and `Retry-After: 2` when saturated.
+- Added `Cache-Control: no-store` to API responses.
+- Added deterministic concurrency regression coverage and cache-header assertion; configured by `ANIME_PICKER_SEARCH_MAX_CONCURRENCY`.
+- These are per-process safety controls, not shared multi-worker admission control. Production reverse-proxy/distributed limits remain required.
