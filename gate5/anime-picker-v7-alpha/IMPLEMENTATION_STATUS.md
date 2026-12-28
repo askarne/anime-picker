@@ -345,7 +345,7 @@ This section supersedes older statements above that say live provider smoke was 
 ## Gate 7 browser automation — 2026-12-28
 
 - Added Playwright Chromium browser smoke covering candidate lookup, explicit selection, search submission, result rendering, and DOM text-safety/XSS regression behavior.
-- Added a dedicated GitHub Actions browser-smoke job. The browser test stubs API responses, so it verifies actual browser/UI behavior but not the live FastAPI/provider stack.
+- Added a dedicated GitHub Actions browser-smoke job. The browser test launches the real FastAPI app and exercises its HTTP endpoints with deterministic fake provider adapters; it verifies browser-to-API behavior but not live upstream provider connectivity.
 - CI has been configured; acceptance remains pending until the browser job and full workflow pass. Manual/live end-to-end validation remains open.
 
 
@@ -372,3 +372,9 @@ This section supersedes older statements above that say live provider smoke was 
 - Local default allows localhost, 127.0.0.1, and TestClient's testserver host. Empty allowlist fails application startup.
 - Added a regression test proving untrusted Host values are rejected and an allowed local host is accepted.
 - Added `ANIME_PICKER_ALLOWED_HOSTS` to `.env.example` and documented production configuration. CI is pending; Gate 7 remains IN PROGRESS.
+
+
+## Playwright integration scope correction — 2026-12-28
+
+- The browser smoke now starts the actual FastAPI application in-process and drives its HTTP endpoints from Chromium. AniList, NekoBT, TsukiHime, and SeaDex are deterministic fake adapters for this test.
+- This is a real browser-to-FastAPI integration test with mocked upstream provider boundaries, not an API-response stub. Live upstream provider smoke remains a separate CI job.
