@@ -358,3 +358,26 @@ Before editing any source-of-truth document, fetch its latest branch version and
 - هذا يؤكد إصلاح regex والاختبارين السابقين، ولا يعني اكتمال Gate 6 بالكامل.
 - Process log نفسه أُضيف في commit 79c67777217d4663eb82c9895a177170e73e65c1؛ لذلك يلزم انتظار CI على HEAD الذي يحتوي سجل العملية أيضاً.
 - TsukiHime S02 detail ID 26062 ما زال غير مضاف إلى live smoke، والتكامل الكامل للـ season crosswalk ما زال عملاً متبقياً.
+
+
+----------------------------------------------------------------------
+11. إضافة فحص TsukiHime S02 — 2026-12-28
+----------------------------------------------------------------------
+
+- تم توسيع .github/workflows/gate6-tests.yml بفحص مستقل لعملية:
+  GET https://api.tsukihime.org/v1/torrents/26062
+- الفحص لا يختار S02 بالترتيب أو تشابه الاسم؛ يستخدم provider ID الموثق في عينة المستخدم.
+- شروط القبول في smoke:
+  * HTTP 200 وJSON.
+  * response torrent ID يساوي 26062.
+  * files array بها 10 ملفات بالضبط.
+  * لكل ملف filename غير فارغ وS02E token صريح وحيد.
+  * أرقام الحلقات هي 1..10 دون تكرار/نقص.
+  * أحجام الملفات موجبة، ومجموعها يساوي totalsize المعلن و3,206,426,111 bytes.
+  * artifact يحتفظ بمفاتيح metadata وعدد الملفات وأرقام الحلقات ومفاتيح anime metadata فقط؛ لا raw payload ولا hashes.
+- Commit workflow: 5b564e2a3d21e93eb27579257b67ccfe2692a4b9.
+- CI على هذا التعديل: queued وقت آخر تحقق؛ لا تسجل نتيجة حتى اكتمال run.
+- CI على PROCESS commit السابق 6f6d2c1b220ac0e9d3d73505ae5a8e68f615593f:
+  * PR Run #275 — SUCCESS.
+  * هذا يؤكد أن سجل العملية السابق لا يكسر regression، لكنه لا يغطي تعديل smoke الجديد.
+- الخطوة التالية: انتظر CI على commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، ثم راجع live-provider-smoke logs/artifact تحديداً.
