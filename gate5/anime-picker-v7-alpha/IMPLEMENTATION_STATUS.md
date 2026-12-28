@@ -103,19 +103,19 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 
 ### Gate 6 verification status
 
-- Implementation commits are present on gate6/release-discovery-ranking.
-- GitHub Actions run #4 on commit dcdbb57bea90f06772f40d36b6cf98cb10dabb62 passed on Python 3.14.10: **85 passed in 0.23s**. Run: https://github.com/askarne/anime-picker/actions/runs/52214770401
-- Important scope: run #4 predates the later absolute-number binding and release_discovery integration commits. Those newer changes still require a fresh full-suite run before Gate 6 can be considered verified.
-- Live provider tests remain separate from deterministic offline tests and must not be represented as passing without evidence.
+- Implementation commits are isolated on `gate6/release-discovery-ranking`; the draft PR is #1 and remains unmerged.
+- GitHub Actions run #38 on commit `f24382846ff0e2c1af388101e95080c8f83b6a74` passed on Python 3.14.10: **96 passed in 0.34s**. Run: https://github.com/askarne/anime-picker/actions/runs/52216076867
+- The run above includes the end-to-end provider normalization → confirmed identity → EpisodeKey binding → BTIH deduplication → ranking pipeline test.
+- A subsequent hardening change adds defensive validation for malformed release/file sizes, malformed seeder counts, unknown episode types, and mismatched batch seasons. Its full-suite CI result is pending and must be recorded separately.
+- All current tests are deterministic/offline. No live provider contract test or production API verification is claimed.
 
 ### Remaining Gate 6 work
 
-1. Run the new Python 3.14.10 GitHub Actions workflow and fix any failures.
-2. Add end-to-end tests joining provider normalization, identity binding, Episode Resolver output, deduplication, and ranking.
-3. Confirm batch file manifests are populated by the upstream episode resolver/provider integration.
-4. Review provider-specific provenance collisions and hashless fingerprint behavior with representative fixtures.
-5. Update the accepted baseline test count only from an actual successful run.
-6. Re-run the full suite on the latest branch head after the episode-key integration changes.
+1. Obtain a fresh Python 3.14.10 full-suite result for the latest branch head after metadata hardening.
+2. Add/verify regression coverage for provenance collisions and hashless fingerprint boundaries.
+3. Verify batch file manifests are populated by the upstream Episode Resolver/provider integration, not merely by direct helper calls.
+4. Review ranking semantics for quality-vs-seeder weighting and document the explicit policy.
+5. Update this status only from completed CI evidence; keep the PR in draft until the acceptance criteria are met.
 
 
 ### Gate 6 review branch
