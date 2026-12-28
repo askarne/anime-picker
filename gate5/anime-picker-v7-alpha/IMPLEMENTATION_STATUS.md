@@ -364,3 +364,11 @@ This section supersedes older statements above that say live provider smoke was 
 - Added a restrictive same-origin Content-Security-Policy with no `unsafe-inline` or `unsafe-eval`.
 - Added tests for external asset delivery and CSP headers; Playwright smoke now serves the external asset paths.
 - Application-level CSP is implemented. Production reverse-proxy behavior, trusted-host/proxy configuration, and deployment-specific security review remain open. CI for this change is pending.
+
+
+## Gate 7 trusted-host hardening — 2026-12-28 (CI pending)
+
+- Added Starlette TrustedHostMiddleware with configurable exact host allowlist through `ANIME_PICKER_ALLOWED_HOSTS`.
+- Local default allows localhost, 127.0.0.1, and TestClient's testserver host. Empty allowlist fails application startup.
+- Added a regression test proving untrusted Host values are rejected and an allowed local host is accepted.
+- Added `ANIME_PICKER_ALLOWED_HOSTS` to `.env.example` and documented production configuration. CI is pending; Gate 7 remains IN PROGRESS.
