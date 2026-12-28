@@ -25,7 +25,7 @@ Public search is intended to work without a session. If an authorized account se
 
 This Gate 7 alpha is a same-origin, single-process prototype. Do not expose it directly to the public internet yet. Before production deployment, add and verify:
 
-- reverse-proxy TLS and trusted-host configuration;
+- reverse-proxy TLS and explicit `ANIME_PICKER_ALLOWED_HOSTS` configuration for every accepted public hostname;
 - reverse-proxy rate limits sized for the deployment and tested with multiple workers; the in-process limiter below is only a single-worker safety net;
 - bounded concurrency and cache policy across workers;
 - review and validate the restrictive same-origin CSP and security headers against the production reverse proxy and any added assets;
@@ -54,3 +54,8 @@ CI includes a Playwright Chromium smoke test for the static UI. It exercises the
 ## Content Security Policy
 
 The static UI no longer uses inline script or style blocks. FastAPI serves `/static/app.css` and `/static/app.js`, and applies a restrictive same-origin CSP to responses. API tests assert the policy and verify the external assets are delivered. This is baseline application CSP coverage; production reverse-proxy headers, deployment host configuration, and any future external integrations still require review.
+
+
+## Trusted hosts
+
+FastAPI enforces `TrustedHostMiddleware`. The local default is `localhost,127.0.0.1,testserver`. Set `ANIME_PICKER_ALLOWED_HOSTS` to a comma-separated list of exact production hostnames (for example, `picker.example.com,api.example.com`). Do not use `*` in production. The middleware does not trust forwarded host headers; configure the reverse proxy and application host values deliberately.
