@@ -1,0 +1,155 @@
+from __future__ import annotations
+import os
+from pathlib import Path
+from typing import Any
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from .domain import ExternalId, ProviderResult, ProviderStatus
+from .identity import IdentityQuery, IdentityResolver
+from .orchestrator import SearchOrchestrator
+from .providers import AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
+from .release_discovery import apply_seadex_lookup, build_discovery_report
+
+class CandidateRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=100)
+    year: int | None = Field(default=None, ge=1900, le=2200)
+    format: str = Field(default="", max_length=32)
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=100)
+    selected_anilist_id: int = Field(gt=0)
+    season_number: int | None = Field(default=None, ge=1, le=99)
+    limit: int = Field(default=30, ge=1, le=100)
+
+def _candidate(item: Any, score: float | None = None, reasons=()) -> dict:
+    t = item.title
+    result = {"anilist_id": item.anilist_id, "title": {"romaji": t.romaji, "english": t.english,
+        "native": t.native, "user_preferred": t.user_preferred}, "synonyms": list(item.synonyms),
+        "format": item.format, "status": item.status, "season_year": item.season_year,
+        "episodes": item.episodes, "country_of_origin": item.country_of_origin,
+        "external_ids": [{"namespace": x.namespace, "value": x.value} for x in item.external_ids]}
+    if score is not None:
+        result["score"], result["reasons"] = score, list(reasons)
+    return result
+
+def _anilist_ids(value: Any) -> set[int]:
+    found: set[int] = set()
+    if isinstance(value, dict):
+        for key in ("anilist_id", "anilistId", "anilist_ids", "anilist"):
+            raw = value.get(key)
+            if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0:
+                found.add(raw)
+            elif isinstance(raw, str) and raw.strip().isdigit() and int(raw.strip()) > 0:
+                found.add(int(raw.strip()))
+            elif isinstance(raw, list):
+                for x in raw:
+                    if isinstance(x, int) and not isinstance(x, bool) and x > 0: found.add(x)
+                    elif isinstance(x, str) and x.strip().isdigit() and int(x.strip()) > 0: found.add(int(x.strip()))
+            elif isinstance(raw, dict):
+                for k in ("id", "value"):
+                    x = raw.get(k)
+                    if isinstance(x, int) and not isinstance(x, bool) and x > 0: found.add(x)
+                    elif isinstance(x, str) and x.strip().isdigit() and int(x.strip()) > 0: found.add(int(x.strip()))
+        for child in value.values():
+            if isinstance(child, dict): found.update(_anilist_ids(child))
+    return found
+
+def _public_release(r: Any) -> dict:
+    return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
+        "season": r.season_number, "episode_type": r.episode_type.value, "episodes": list(r.episodes),
+        "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
+        "page_url": r.page_url if r.page_url.startswith("https://") else "", "identity_verified": False}
+
+def _status(r: Any) -> dict:
+    return {"provider": r.provider, "status": r.status.value, "received": len(getattr(r, "items", []) or []),
+        "error": r.error, "retry_after_seconds": r.retry_after_seconds, "warnings": list(r.warnings)}
+
+def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
+    app = FastAPI(title="Anime Picker API", version="7.0.0-alpha")
+    if provider_bundle is None:
+        import httpx
+        client = httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0), follow_redirects=False,
+            headers={"User-Agent": "AnimePicker/7.0 (+api)"})
+        bundle = {"client": client, "anilist": AniListProvider(client=client),
+            "nekobt": NekoBTProvider(client=client), "tsukihime": TsukiHimeProvider(client=client),
+            "seadex": SeaDexProvider(client=client)}
+    else:
+        bundle = dict(provider_bundle)
+    app.state.providers, app.state.last_provider_status = bundle, {}
+
+    @app.on_event("shutdown")
+    async def close_client():
+        if bundle.get("client") is not None: await bundle["client"].aclose()
+
+    @app.get("/healthz")
+    async def health():
+        return {"status": "ok", "service": "anime-picker-api", "version": "7.0.0-alpha"}
+
+    @app.get("/api/providers/status")
+    async def providers_status():
+        return {"providers": list(app.state.last_provider_status.values())}
+
+    @app.post("/api/meta/candidates")
+    async def candidates(request: CandidateRequest):
+        query = IdentityQuery(title=request.query.strip(), year=request.year, format=request.format.strip())
+        lookup = await bundle["anilist"].search(query.title)
+        app.state.last_provider_status["anilist"] = {"provider": "anilist", "status": lookup.status.value,
+            "received": len(lookup.candidates), "error": lookup.error,
+            "retry_after_seconds": lookup.retry_after_seconds, "warnings": list(lookup.warnings)}
+        if not lookup.candidates and lookup.status not in {ProviderStatus.EMPTY}:
+            raise HTTPException(status_code=503, detail={"provider": "anilist", "status": lookup.status.value,
+                "error": lookup.error, "retry_after_seconds": lookup.retry_after_seconds})
+        resolution = IdentityResolver().resolve(query, lookup.candidates)
+        return {"status": resolution.status, "recommended_anilist_id": resolution.recommended_anilist_id,
+            "candidates": [_candidate(x.candidate, x.score, x.reasons) for x in resolution.ranked[:15]],
+            "warnings": list(resolution.warnings) + list(lookup.warnings)}
+
+    @app.post("/api/search")
+    async def search(request: SearchRequest):
+        lookup = await bundle["anilist"].search(request.query.strip())
+        app.state.last_provider_status["anilist"] = {"provider": "anilist", "status": lookup.status.value,
+            "received": len(lookup.candidates), "error": lookup.error,
+            "retry_after_seconds": lookup.retry_after_seconds, "warnings": list(lookup.warnings)}
+        selected = next((x for x in lookup.candidates if x.anilist_id == request.selected_anilist_id), None)
+        if selected is None:
+            raise HTTPException(status_code=409, detail="Selected AniList candidate is not present in current query results.")
+        exact = IdentityQuery(external_ids=(ExternalId("anilist", str(request.selected_anilist_id)),))
+        identity = IdentityResolver.confirm(IdentityResolver().resolve(exact, [selected]),
+                                             request.selected_anilist_id).identity
+        orchestrator = SearchOrchestrator([bundle["nekobt"], bundle["tsukihime"]],
+            timeout_seconds=14.0, max_concurrency=2)
+        opts = {}
+        ssid = os.getenv("NEKOBT_SSID", "").strip()
+        if ssid: opts["nekobt"] = {"ssid": ssid}
+        report = await orchestrator.search(request.query.strip(), provider_options=opts, limit=request.limit)
+        verified, unverified = [], []
+        for release in report.releases:
+            if request.selected_anilist_id in _anilist_ids(release.external_ids.get("raw", {})):
+                release.anime_identity = identity.identity_key
+                verified.append(release)
+            else:
+                unverified.append(_public_release(release))
+        sea = await bundle["seadex"].lookup(request.selected_anilist_id)
+        warnings = apply_seadex_lookup(verified, sea, anime_identity=identity.identity_key) if verified else []
+        report.providers["seadex"] = ProviderResult("seadex", sea.status, error=sea.error,
+            retry_after_seconds=sea.retry_after_seconds, warnings=list(sea.warnings) + warnings)
+        app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
+        ranked = build_discovery_report(report, anime_identity=identity.identity_key,
+            season_number=request.season_number)
+        return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
+            "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
+            "episodes": identity.episodes, "confirmed_by": "user"},
+            "report": ranked, "unverified_releases": unverified[:50],
+            "provider_status": list(app.state.last_provider_status.values()),
+            "warnings": list(lookup.warnings) + warnings}
+
+    static_dir = Path(__file__).with_name("static")
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    @app.get("/", include_in_schema=False)
+    async def index():
+        return FileResponse(static_dir / "index.html")
+    return app
+
+app = create_app()
