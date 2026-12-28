@@ -34,6 +34,7 @@ class TokyoToshoProvider(HttpProvider):
         if not query.strip():
             return ProviderResult(self.name, ProviderStatus.ERROR, error="Search query required")
         attempts = []
+        saw_success = False
         for base in self.HOSTS:
             # Strategy 1: discover RSS/Atom feed from the homepage.
             try:
@@ -62,9 +63,17 @@ class TokyoToshoProvider(HttpProvider):
                 url = base + route; attempts.append(url)
                 try:
                     response = await self.client.get(url, headers={"Accept":"application/rss+xml, application/atom+xml, text/html"})
-                    if response.status_code in (403, 429, 503, 404):
+                    if response.status_code == 429:
+                        return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
+                            retry_after_seconds=self._retry_after(response))
+                    if response.status_code == 403:
+                        return ProviderResult(self.name, ProviderStatus.DISABLED,
+                            error="TokyoTosho access blocked (HTTP 403)",
+                            warnings=["Provider disabled for this search; no access-control bypass attempted."])
+                    if response.status_code in (503, 404):
                         continue
                     response.raise_for_status()
+                    saw_success = True
                     releases = self._parse(response.text, str(response.url), limit)
                     if releases:
                         return ProviderResult(self.name, ProviderStatus.PARTIAL, releases,
@@ -72,8 +81,12 @@ class TokyoToshoProvider(HttpProvider):
                                       f"Successful route: {route}", f"Fallback attempts: {len(attempts)-1}"])
                 except (httpx.HTTPError, ValueError):
                     continue
+        if saw_success:
+            return ProviderResult(self.name, ProviderStatus.EMPTY,
+                warnings=["TokyoTosho responded, but no matching releases were parsed.",
+                          f"Checked {len(attempts)} fallback routes across {len(self.HOSTS)} hostname variants."])
         return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
-            error="TokyoTosho unavailable or no supported response after fallback attempts",
+            error="TokyoTosho unavailable after fallback attempts",
             warnings=[f"Checked {len(attempts)} routes across {len(self.HOSTS)} hostname variants.",
                       "Provider marked unavailable; remaining providers continue normally."])
 
