@@ -254,3 +254,13 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Provider status remains `OK` because search/detail transport and schema handling succeeded; manifest eligibility is a separate ranking decision.
 - Python 3.14.10 full regression suite: **143 passed in 0.29s**.
 - CI run #216: https://github.com/askarne/anime-picker/actions/runs/52233106805
+
+
+### SeaDex duplicate-BTIH manifest conflict handling (2026-12-28)
+
+- When multiple SeaDex torrent records share an exact canonical BTIH, conflicting curation states remain unapplied (existing behavior).
+- When the curation state agrees but non-empty normalized file manifests or positive aggregate sizes disagree, the curation state may be retained, but no arbitrary file manifest is attached; a warning identifies the BTIH conflict.
+- When duplicate exact-BTIH rows agree and only one row carries a file manifest, that available manifest is used. Provider file metadata remains at confidence 0.0.
+- Regression tests: `test_seadex_same_btih_conflicting_manifests_are_diagnosed_and_not_applied` and `test_seadex_uses_available_manifest_when_duplicate_exact_hash_row_is_empty`.
+- Python 3.14.10 full regression suite: **145 passed in 0.50s**.
+- CI run #223: https://github.com/askarne/anime-picker/actions/runs/52233255390
