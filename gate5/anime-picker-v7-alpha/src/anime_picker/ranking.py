@@ -53,12 +53,23 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
     return result
 
 
+def _positive_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _seeders(release: Release) -> int:
+    value = release.seeders
+    return max(0, value) if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
 def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, str | None]:
     if release.anime_identity != anime_identity:
         return False, "identity_missing" if release.anime_identity is None else "identity_mismatch"
-    if release.size_bytes <= 0:
+    if not _positive_int(release.size_bytes):
         return False, "invalid_size"
-    if any(not isinstance(ep, int) or isinstance(ep, bool) or ep <= 0 for ep in release.episodes):
+    if release.season_number is not None and not _positive_int(release.season_number):
+        return False, "invalid_season_number"
+    if any(not _positive_int(ep) for ep in release.episodes):
         return False, "invalid_episode_number"
     for key in release.resolved_episode_keys:
         if key.anime_identity != anime_identity:
@@ -67,11 +78,11 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
             key.episode_number is None and key.absolute_number is None
         ):
             return False, "invalid_resolved_episode_key"
-        if any(value is not None and (
-            not isinstance(value, int) or isinstance(value, bool) or value <= 0
-        ) for value in (key.season_number, key.episode_number, key.absolute_number)):
+        if any(value is not None and not _positive_int(value) for value in (
+            key.season_number, key.episode_number, key.absolute_number
+        )):
             return False, "invalid_resolved_episode_key"
-    if release.is_batch and any(item.size_bytes < 0 for item in release.files):
+    if release.is_batch and any(not _positive_int(item.size_bytes) for item in release.files):
         return False, "invalid_batch_file_size"
     return True, None
 
@@ -91,7 +102,7 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
     if any(item.episode_type.value == "UNKNOWN" or
            (item.episode_number is None and item.absolute_number is None) for item in release.files):
         return False, "unresolved_batch_file_episode"
-    if any(item.size_bytes <= 0 for item in release.files):
+    if any(not _positive_int(item.size_bytes) for item in release.files):
         return False, "invalid_batch_file_size"
     return True, "single_season_batch"
 
@@ -112,7 +123,7 @@ def _best_rank(release: Release) -> tuple:
     return (
         seadex_rank,
         kind_rank,
-        -max(0, release.seeders),
+        -_seeders(release),
         release.size_bytes,
         release.title.casefold(),
         release.provider.casefold(),
@@ -132,7 +143,7 @@ def _best_explanation(release: Release) -> str:
     else:
         quality = "no verified SeaDex quality designation"
     return (
-        f"{quality}; release kind={kind}; seeders={max(0, release.seeders)}; "
+        f"{quality}; release kind={kind}; seeders={_seeders(release)}; "
         f"size_bytes={release.size_bytes}; SeaDex state={state}"
     )
 
@@ -161,7 +172,7 @@ def build_ranked_report(
             continue
         if release.resolved_episode_keys:
             keys = release.resolved_episode_keys
-        elif len(release.episodes) == 1:
+        elif len(release.episodes) == 1 and release.episode_type.value != "UNKNOWN":
             fallback = release.episode_key(release.episodes[0])
             keys = [fallback] if fallback is not None else []
         else:
