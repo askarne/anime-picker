@@ -46,9 +46,9 @@ def _fingerprint(release: Release) -> tuple:
         tuple(sorted(set(release.episodes))),
         release.is_batch,
         tuple(sorted((key.season_number, key.episode_type.value, key.episode_number, key.absolute_number)
-                     for key in release.resolved_episode_keys)),
+                     for key in release.resolved_episode_keys), key=repr)),
         tuple(sorted((item.path, item.size_bytes, item.season_number, item.episode_type.value,
-                      item.episode_number, item.absolute_number) for item in release.files)),
+                      item.episode_number, item.absolute_number) for item in release.files), key=repr)),
     )
 
 
