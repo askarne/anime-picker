@@ -39,6 +39,7 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
             {
                 "path": item.path,
                 "size_bytes": item.size_bytes,
+                "offset_bytes": item.offset_bytes,
                 "season": item.season_number,
                 "episode_type": item.episode_type.value,
                 "episode": item.episode_number,
