@@ -320,3 +320,13 @@ continues to establish curation provenance only, not per-file episode identity.
 - Evidence boundary: live provider smoke validates HTTP/schema/manifest integrity, not a complete live provider → AniDB → EpisodeResolver mapping.
 - Frieren AniList season IDs are verified (154587 = S01/28; 182255 = S02/10). The AniDB 18886 crosswalk is not accepted yet because an external third-party cross-reference conflicts with the proposed MAL/AniList pair. Require an official AniDB XML resource type 2 match or an independently authoritative mapping before adding it to production identity data.
 - Gate 6 is still in progress; UI/API integration and release hardening remain outside this gate.
+
+
+## 12. Frieren S02 synthetic resolver contract test (2026-12-28)
+
+- A synthetic AniDB XML contract fixture covers AniDB record ID 18886 and an exact MAL resource identifier 59978, paired with AniList candidate ID 182255.
+- The fixture is explicitly synthetic: episode IDs 880001..880010 are test-only and are not claimed to be real AniDB episode IDs.
+- The regression test passes through `map_from_anidb_xml`, Gate 5 `EpisodeResolver`, and Gate 6 `resolve_batch_manifest`.
+- Ten explicit S02E01..S02E10 files resolve only when season-2 EpisodeBinding values are supplied; OP3/ED3 remain unbound extras; a mismatched MAL ID is rejected.
+- Verification: **153 passed in 0.57s** on Python 3.14.10, plus live provider smoke **6/6**. Push #296: https://github.com/askarne/anime-picker/actions/runs/52239858775; PR #297: https://github.com/askarne/anime-picker/actions/runs/52239864841.
+- The test validates adapter/resolver contract behavior, not live AniDB resource data. Official AniDB HTTP XML verification remains pending because the provider requires a registered client name/version.
