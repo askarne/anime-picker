@@ -14,11 +14,11 @@ This is an implementation inventory, not a claim of live availability.
 | Kitsu anime | metadata and crosswalk | optional crosswalk adapter; ANIME_METADATA_CROSSWALKS=1; https://hummingbird-me.github.io/api-docs/ |
 | MAL official | metadata | optional read-only lookup; MAL_CLIENT_ID required |
 | Aniworks | ID mapping | optional anime ID mapping adapter; ANIME_METADATA_CROSSWALKS=1; https://aniworks.net/docs/mapping |
-| AniSearch | metadata | pending access verification |
+| AniSearch | metadata and ID crosswalk | AniMap-backed optional crosswalk; exact AniList/MAL/AniDB checks; metadata snapshot only |
 | Tenrai | MAL-derived metadata | optional episode adapter; TENRAI_EPISODE_METADATA=1 |
-| AnimeTosho | historical releases | optional feed adapter; ANIMETOSHO_ARCHIVE=1; not a fresh source |
-| TokyoTosho | release listing | pending Pico schema and access verification |
-| TokyoInsider | release listing | pending; no verified API contract |
+| AnimeTosho | historical/archive releases | AnimeTosho.xyz successor adapter; JSON + Newznab fallbacks; disabled if all endpoints return 404/410 |
+| TokyoTosho | release listing | RSS autodiscovery, RSS query variants, HTML search; three hostname variants; unverified title candidates |
+| TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403 or unknown search contract; no bypass |
 | AniRena | release listing | optional search adapter; ANIRENA_BEARER_TOKEN required; title-only candidates |
 
 Jikan is MAL-derived, not independent confirmation of MAL. Its public service availability must be checked; the adapter is disabled by default. Episode numbers from this source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
@@ -43,12 +43,20 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 - TokyoTosho Pico, TokyoInsider, AniSearch, Tenrai and official MAL remain pending; do not enable guessed endpoints.
 - Kitsu API reference: https://hummingbird-me.github.io/api-docs/ ; Aniworks mapping: https://aniworks.net/docs/mapping ; AniRena guide: https://www.anirena.com/guide ; archive notice: https://animetosho.org/about/shutdown2 .
 
+## Source recovery and fallback research (2026-12-28)
+- AniSearch: direct database access is not assumed. AniMap provides exact AniList-ID map lookup at /api/v1/map/anilist/{id}, then cached aniSearch metadata at /api/anisearch/{id}. Both directions' MAL/AniDB IDs are checked before reporting an OK crosswalk. AniMap data is a snapshot and cannot replace the selected AniList identity. https://animap.id/docs/map ; https://animap.id/docs/anisearch
+- Five recovery paths were researched and encoded where supported: (1) AniMap's documented ID mapping; (2) Fribb/anime-lists cross-service mapping dataset; (3) TokyoTosho RSS autodiscovery; (4) TokyoTosho RSS query and HTML search across its three published hostnames; (5) AnimeTosho.xyz successor JSON/Newznab endpoint patterns. TokyoInsider remains disabled rather than bypassing Cloudflare. https://github.com/Fribb/anime-lists
+- AnimeTosho original .org updates stopped 2026-05-09 and its feed/storage server was scheduled to expire in October 2026. The separate AnimeTosho.xyz continuation advertises a successor feed; this adapter tries JSON and Newznab forms. The actual service is not yet live-verified. https://animetosho.org/about/shutdown2 ; https://github.com/rurin1x/animetosho-shiru-extension
+- TokyoTosho RSS autodiscovery and hostname fallbacks are best-effort. Its current response schema and identity fields are not verified; all hits remain unverified.
+- TokyoInsider does not expose a verified public API in this review. HTTP 403/Cloudflare is reported as DISABLED; network failures as UNAVAILABLE. No challenge bypass or session-cookie scraping is implemented.
+- Tenrai's own docs confirm Jikan-compatible anime/episode endpoints and public rate limits. Tenrai is a third-party MAL-derived source, not an independent identity authority. https://api.tenrai.org/documentation ; https://api.tenrai.org/documentation/endpoints
+
 ## Follow-up (2026-12-28)
 - MAL public anime details use the selected MAL ID and a registered application client ID (MAL_CLIENT_ID); no account mutations.
 - Tenrai is optional MAL-derived episode metadata, not independent corroboration. Mock tests do not establish live availability. https://api.tenrai.org/documentation/endpoints
-- AnimeTosho feed/API server was reported shut down in October 2026; do not rely on the archive adapter. https://otakudown.com/anime-tosho-shuts-down-downloads-feeds/ . Adapter remains opt-in.
-- TokyoInsider: no supported API verified; no automated integration implemented. Respect site terms and access controls.
-- TokyoTosho: RSS advertised, but exact feed contract and identity mapping remain unverified; no guessed parser enabled.
-- AniSearch: documentation access blocked; no integration implemented.
+- The original AnimeTosho .org feed is retired; the successor adapter targets AnimeTosho.xyz with fallbacks and marks the provider disabled if all known endpoints return 404/410.
+- TokyoInsider is integrated as a conservative probe and reports DISABLED when Cloudflare blocks access or the search contract is unknown.
+- TokyoTosho has RSS autodiscovery, RSS/HTML fallback attempts and hostname variants; title-only results remain unverified.
+- AniSearch metadata is available through AniMap snapshot crosswalk when exact IDs match; otherwise it reports EMPTY/PARTIAL/UNAVAILABLE.
 - Title-only AniRena and AnimeTosho hits are always unverified, even if their raw payload contains an AniList ID.
-- Added offline MAL and Tenrai tests; execution and live verification still required.
+- Added offline tests for MAL, Tenrai, AniMap, TokyoTosho, TokyoInsider, AnimeTosho and AniRena token rotation. Execution and live verification still required.
