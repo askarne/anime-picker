@@ -5,6 +5,7 @@ from collections.abc import Iterable
 import math
 from .domain import EpisodeKey, EpisodeType, ProviderResult, Release
 from .ranking import build_ranked_report
+from .deduplication import canonical_btih
 
 
 def bind_episode_key(
@@ -103,6 +104,45 @@ def _validate_key(release: Release, key: EpisodeKey) -> None:
     if release.episode_type != EpisodeType.UNKNOWN and release.episode_type != key.episode_type:
         raise ValueError("Resolved episode type conflicts with release type")
 
+
+
+def apply_seadex_lookup(releases: Iterable[Release], lookup: object) -> list[str]:
+    """Attach SeaDex curation only by exact, valid BTIH match.
+
+    This does not infer anime identity and does not match by title, group, or URL.
+    Private/redacted hashes cannot be joined. Conflicting SeaDex states for one
+    hash are left unapplied and returned as diagnostics.
+    """
+    torrents = getattr(lookup, "torrents", None)
+    if not isinstance(torrents, list):
+        raise TypeError("lookup must expose a list-valued torrents property")
+    by_hash: dict[str, list[tuple[object, object]]] = {}
+    for torrent in torrents:
+        info_hash = canonical_btih(getattr(torrent, "info_hash", ""))
+        if not info_hash:
+            continue
+        by_hash.setdefault(info_hash, []).append((torrent, getattr(torrent, "state", None)))
+
+    warnings: list[str] = []
+    for release in releases:
+        info_hash = canonical_btih(release.info_hash)
+        if not info_hash or info_hash not in by_hash:
+            continue
+        matches = by_hash[info_hash]
+        states = {state for _, state in matches if state is not None}
+        if len(states) != 1:
+            warnings.append(f"SeaDex conflicting curation states for BTIH {info_hash}; designation not applied")
+            continue
+        state = next(iter(states))
+        release.seadex_state = state
+        if not release.files:
+            torrent = matches[0][0]
+            raw_files = getattr(torrent, "files", ())
+            if isinstance(raw_files, (list, tuple)) and raw_files:
+                from .providers.normalization import _normalize_file_entry
+                release.files = [_normalize_file_entry(item) for item in raw_files]
+                release.external_ids["seadex_file_manifest"] = True
+    return warnings
 
 def build_discovery_report(
     provider_results: Iterable[ProviderResult] | dict[str, ProviderResult] | object,
