@@ -7,6 +7,8 @@ on:
     paths:
       - "gate5/anime-picker-v7-alpha/**"
       - ".github/workflows/anime-picker-gate7.yml"
+      - "docs/SOURCE_INTEGRATION_INVENTORY.md"
+      - "docs/anime-picker-sources.txt"
   pull_request:
     paths:
       - "gate5/anime-picker-v7-alpha/**"
