@@ -17,6 +17,7 @@ from .episode_resolver import EpisodeBinding, EpisodeResolver
 from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
 from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
+from .providers.jikan import JikanProvider
 from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
 
 class CandidateRequest(BaseModel):
@@ -136,6 +137,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         bundle = {"client": client, "anilist": AniListProvider(client=client),
             "nekobt": NekoBTProvider(client=client), "tsukihime": TsukiHimeProvider(client=client),
             "seadex": SeaDexProvider(client=client)}
+        if os.getenv("JIKAN_EPISODE_METADATA", "").strip() == "1":
+            bundle["jikan"] = JikanProvider(client=client)
         # AniDB HTTP API access requires a registered client name. Keep the
         # provider disabled, rather than inventing credentials, when absent.
         anidb_client_name = os.getenv("ANIDB_CLIENT_NAME", "").strip()
@@ -472,12 +475,25 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         "anidb", ProviderStatus.OK, warnings=anidb_warnings,
                     )
             report.providers["anidb"] = anidb_result
+        # Optional supplementary MAL episode metadata. This is not an independent
+        # identity proof and is never used to bind files or override AniDB.
+        jikan_metadata = None
+        jikan = bundle.get("jikan")
+        if jikan is not None and len(mal_ids) == 1 and mal_ids[0].isdigit():
+            try:
+                episodes = await asyncio.wait_for(jikan.episodes(int(mal_ids[0])), timeout=25.0)
+                jikan_metadata = {"status": episodes.status.value, "mal_id": episodes.mal_id,
+                    "episodes": episodes.episodes, "warnings": episodes.warnings,
+                    "retry_after_seconds": episodes.retry_after_seconds}
+            except (asyncio.TimeoutError, ValueError):
+                jikan_metadata = {"status": "UNAVAILABLE", "warnings": ["Jikan metadata lookup failed"]}
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
         return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
+            "jikan_episode_metadata": jikan_metadata,
             "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
             "provider_status": list(app.state.last_provider_status.values()),
             "warnings": list(lookup.warnings) + warnings + anidb_warnings}
