@@ -112,6 +112,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         app.state.last_provider_status["anilist"] = {"provider": "anilist", "status": lookup.status.value,
             "received": len(lookup.candidates), "error": lookup.error,
             "retry_after_seconds": lookup.retry_after_seconds, "warnings": list(lookup.warnings)}
+        if not lookup.candidates and lookup.status != ProviderStatus.EMPTY:
+            raise HTTPException(status_code=503, detail={"provider": "anilist", "status": lookup.status.value,
+                "error": lookup.error, "retry_after_seconds": lookup.retry_after_seconds})
         selected = next((x for x in lookup.candidates if x.anilist_id == request.selected_anilist_id), None)
         if selected is None:
             raise HTTPException(status_code=409, detail="Selected AniList candidate is not present in current query results.")
