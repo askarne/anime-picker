@@ -241,7 +241,7 @@ This section supersedes older statements above that say live provider smoke was 
 - Batch manifest bridge now invokes Gate 5 EpisodeResolver only for explicit SxxEyy filename tokens and supplied verified EpisodeBinding records. OP/ED remain unbound. It does not infer mapping from provider media_episode_ids order.
 - A raw-regex escaping defect in the bridge was fixed; the regression tests now pass.
 - The live smoke verifies source response shape and manifest integrity. It does not prove AniDB crosswalk correctness or fully bind the live manifests into Gate 5 resolver.
-- Frieren AniList season identities are verified against AniList pages: 154587 is S01/28 episodes; 182255 is S02/10 episodes. AniDB 18886 ↔ MAL 59978 ↔ AniList 182255 remains NOT VERIFIED because public third-party cross-reference evidence conflicts. Do not hardcode this crosswalk until an official AniDB XML resource match or independently authoritative mapping is obtained.
+- Frieren AniList season identities and both AniDB crosswalks are now VERIFIED against official AniDB HTTP XML: S01 (AniDB 17617 ↔ MAL 52991 ↔ AniList 154587, 28 regular episodes) and S02 (AniDB 18886 ↔ MAL 59978 ↔ AniList 182255, 10 regular episodes). Actual AniDB episode IDs are preserved in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`; see the official live verification record appended below.
 - Gate 6 remains IN PROGRESS. Gate 7/8 have not started. PR #1 remains Draft/open/unmerged.
 
 
@@ -267,7 +267,7 @@ This section supersedes older statements above that say live provider smoke was 
 - PR run #314: SUCCESS; Python 3.14.10; **157 passed in 0.53s**; live provider smoke **6/6**.
 - Both runs test code commit `8ee98b8da0862051abb8a7764e167f3f1bcc79ac`.
 - The synthetic SeaDex test does not claim that live Frieren entry metadata contains theoreticalBest or incomplete.
-- Remaining Gate 6 blockers: authoritative official AniDB crosswalk verification; real episode bindings for representative live manifests; broader optional-field schema review. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
+- Remaining Gate 6 blockers: run representative live provider manifests through Gate 5 EpisodeResolver using the newly verified official bindings; broader optional-field schema review. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
 
 
 ### Optional official AniDB live crosswalk probe — 2026-12-28
@@ -275,5 +275,20 @@ This section supersedes older statements above that say live provider smoke was 
 - Added a read-only GitHub Actions job for official AniDB HTTP XML verification of the candidate S01/S02 AniDB↔MAL↔AniList crosswalks.
 - The job checks exact AniDB AID, TV Series type, exact MAL resource type 2 identifier, full regular episode numbering, and unique AniDB episode IDs; on successful verification it emits a sanitized artifact containing real `EpisodeBinding` rows.
 - The workflow code is active and passed CI validation. In Push #321 and PR #322, the AniDB job completed as **SKIPPED** because repository secrets `ANIDB_HTTP_CLIENT_NAME` and `ANIDB_HTTP_CLIENT_VERSION` are not configured. This is not an AniDB crosswalk pass.
-- Gate 6 crosswalk and real AniDB episode bindings therefore remain BLOCKED until a registered AniDB HTTP client name/version are configured as repository secrets and the job produces its evidence artifact.
+- Historical note: the crosswalk was BLOCKED at the time of Push #321 / PR #322 because the AniDB job was skipped. This blocker was subsequently resolved by the official live verification recorded below.
 - Push #321: 157 passed in 0.33s, live provider smoke 6/6. PR #322: 157 passed in 0.58s, live provider smoke 6/6.
+
+
+### Official AniDB live crosswalk and episode-binding verification — 2026-12-28
+
+- Root cause of the earlier XML parse failure: AniDB returned HTTP 200 with `Content-Type: text/xml`, but the body was gzip-compressed. The workflow used `urllib` and passed the compressed bytes directly to ElementTree. The workflow now decompresses gzip before XML parsing and records bounded, sanitized diagnostics.
+- Official AniDB HTTP XML verification passed for both seasons:
+  - S01: AniDB AID 17617 ↔ MAL 52991 ↔ AniList 154587; exactly 28 regular episodes.
+  - S02: AniDB AID 18886 ↔ MAL 59978 ↔ AniList 182255; exactly 10 regular episodes.
+- Validation enforced exact requested AID, `TV Series`, exact MAL identifier under resource type 2, complete regular episode numbers, and unique AniDB episode IDs.
+- Actual episode binding IDs are committed in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`. This is a verified official-data snapshot, not the synthetic XML fixture; it contains 28 S01 and 10 S02 mappings.
+- Push Run #334: SUCCESS on workflow commit `013a35adfa7afef99efe55d4f86969a069b9bb00`; Python 3.14.10 regression **157 passed in 0.35s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**. Run: https://github.com/askarne/anime-picker/actions/runs/52248104910
+- PR Run #336: SUCCESS on PR head `d4f10a8434683e1c79f806987f1f851fcbf95c19`; all three jobs passed (regression, provider smoke, AniDB crosswalk). Run: https://github.com/askarne/anime-picker/actions/runs/52248118960
+- AniDB evidence artifacts were uploaded in both runs: Push artifact ID `18030082822`; PR artifact ID `18031610200`. The Push artifact was downloaded and its 38 binding rows inspected.
+- The live AniDB job now has a verified crosswalk and real episode-ID evidence. This does not yet prove live provider filenames have been resolved end-to-end through Gate 5 using these IDs.
+- Gate 6 remains IN PROGRESS pending representative live-manifest resolver integration and the remaining schema review. PR #1 remains Draft/open/unmerged. Gate 7/8 have not started.
