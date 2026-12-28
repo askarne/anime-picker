@@ -21,7 +21,7 @@ This is an implementation inventory, not a claim of live availability.
 | TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403, server failure or unknown search contract; no bypass |
 | AniRena | release listing | optional search adapter; ANIRENA_BEARER_TOKEN required; title-only candidates |
 
-Jikan's public API was discontinued in October 2026; Tenrai is the maintained public fallback. Both Jikan/Tenrai data are MAL-derived, not independent confirmation of MAL. Episode numbers from either source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
+Jikan's public API was discontinued in October 2026; the adapter reports DISABLED unless JIKAN_BASE_URL explicitly points to a self-hosted endpoint; Tenrai remains the public fallback. Both Jikan/Tenrai data are MAL-derived, not independent confirmation of MAL. Episode numbers from either source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
 
 ## Acceptance gates for each new source
 1. Verify current official API, terms, authentication and rate limits; no bypass of access controls.
