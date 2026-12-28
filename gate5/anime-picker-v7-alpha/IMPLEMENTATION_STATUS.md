@@ -425,3 +425,16 @@ This section supersedes older statements above that say live provider smoke was 
 - Deterministic browser smoke, live-upstream browser smoke, live provider smoke, AniDB crosswalk, and live manifest EpisodeResolver also passed in both runs.
 - Per-process guardrails are CI-verified. Shared multi-worker admission control, reverse-proxy/TLS/forwarded-header behavior, observability, privacy/retention, and provider terms still require production review.
 - Gate 7 remains IN PROGRESS; Gate 8 has not started.
+
+
+## AniList-scoped native provider lookup — 2026-12-28 (local verification pending)
+
+- NekoBT adapter now resolves media_id through /api/v1/media/resolve?id=anilist-{id} and accepts it only when the returned anilist_id exactly matches the selected AniList ID.
+- TsukiHime adapter now resolves its numeric anime ID through /v1/animes/anilist/{id} and validates the response's anilist field before accepting id.
+- /api/search resolves both provider-native IDs before torrent search. Each provider is searched only when its mapping is confirmed; mapping failure suppresses that provider's unscoped search and reports it as UNAVAILABLE.
+- NekoBT receives the resolved media_id; TsukiHime receives the resolved anime_id. Existing downstream AniList identity verification remains mandatory before ranking.
+- Provider query term selection now chooses a compact informative title token (for the observed Frieren case, Frieren) to avoid full-title suffix matching misses. The native provider ID filter remains the scope boundary.
+- Added adapter tests for both resolver response shapes and mismatched-ID rejection; added API tests for provider option scoping, fail-closed behavior, and title-token selection.
+- The updated source is on gate7/ui-integration; the existing Draft PR #2 remains open and unmerged.
+- CI status checks have not yet appeared for the connector-authored commits. The local Python 3.14.10 regression suite and live browser/provider journey must be run after pulling the branch before this change is accepted.
+- Important: provider ID resolution failures intentionally do not trigger broad title-only searches. No ranking or identity-verification threshold was relaxed.
