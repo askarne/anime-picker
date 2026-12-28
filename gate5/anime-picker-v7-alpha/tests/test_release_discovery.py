@@ -178,3 +178,38 @@ def test_batch_file_binding_rejects_non_finite_confidence(confidence):
     assert release.files[0].season_number is None
     assert release.files[0].episode_number is None
     assert release.files[0].confidence == 0.0
+
+
+
+def test_provider_file_manifest_flows_through_episode_binding_into_batch_ranking():
+    from anime_picker.providers.normalization import normalize_release
+
+    batch = normalize_release("provider-a", {
+        "title": "[Group] Example Season 1 BluRay Batch",
+        "size": 5000,
+        "batch": True,
+        "files": [
+            {"path": "Example.S01E01.mkv", "size": 2500, "season": 1},
+            {"path": "Example.S01E02.mkv", "size": 2500, "season": 1},
+        ],
+    })
+    assert batch is not None
+    assert batch.is_batch is True
+    assert len(batch.files) == 2
+    batch.anime_identity = "anilist:10"
+
+    bind_batch_file_key(
+        batch, 0, EpisodeKey("anilist:10", 1, EpisodeType.TV, 1),
+        confidence=0.99, evidence="Episode Resolver fixture",
+    )
+    bind_batch_file_key(
+        batch, 1, EpisodeKey("anilist:10", 1, EpisodeType.TV, 2),
+        confidence=0.99, evidence="Episode Resolver fixture",
+    )
+    report = build_discovery_report(
+        [ProviderResult("provider-a", ProviderStatus.OK, items=[batch])],
+        anime_identity="anilist:10",
+        season_number=1,
+    )
+    assert report["smallest_bluray_batch"]["title"] == "[Group] Example Season 1 BluRay Batch"
+    assert [item["episode"] for item in report["smallest_bluray_batch"]["files"]] == [1, 2]
