@@ -296,3 +296,69 @@ def test_all_known_episode_types_have_independent_episode_pools():
     for episode_type in episode_types:
         key = f"1:{episode_type.value}:1"
         assert winners[key]["smallest"]["title"] == f"{episode_type.value} candidate"
+
+
+
+def test_batch_manifest_rejects_size_sum_mismatch():
+    batch = r("incomplete manifest", 1, None, 30, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99),
+        FileEntry("S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["manifest_size_mismatch"] == 1
+
+
+def test_batch_manifest_requires_contiguous_offsets_when_offsets_are_supplied():
+    batch = r("bad offsets", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, offset_bytes=0),
+        FileEntry("S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99, offset_bytes=11),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["noncontiguous_manifest_offsets"] == 1
+
+
+def test_batch_manifest_rejects_partially_missing_offsets():
+    batch = r("partial offsets", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, offset_bytes=0),
+        FileEntry("S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["incomplete_manifest_offsets"] == 1
+
+
+def test_op_ed_assets_are_not_required_to_have_episode_mapping():
+    batch = r("complete S01 batch", 1, None, 30, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("Show.S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, offset_bytes=0),
+        FileEntry("Show.S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99, offset_bytes=10),
+        FileEntry("Show.OP3.mkv", 5, offset_bytes=20),
+        FileEntry("Show.ED3.mkv", 5, offset_bytes=25),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"]["title"] == "complete S01 batch"
+    assert report["diagnostics"]["unresolved_batch_files"] == 0
+
+
+def test_batch_manifest_rejects_nonzero_first_offset():
+    batch = r("offset starts late", 1, None, 10, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, offset_bytes=5),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["noncontiguous_manifest_offsets"] == 1
