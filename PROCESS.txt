@@ -629,3 +629,13 @@ Synthetic resolver contract test added:
 - وثائق التحديث commit: f1502dfa4f0d6236d21f16211b7fc84743897f71.
 - هذا commit يغيّر وثائق داخل gate5 path، لذلك ينتظر CI جديد على هذا HEAD قبل اعتباره آخر HEAD أخضر.
 - PR #1 بقي Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.9 تحقق الوثائق المحدثة على CI — 2026-12-28
+- Push Run #316: SUCCESS على commit f1502dfa4f0d6236d21f16211b7fc84743897f71؛ Python 3.14.10؛ 157 passed in 0.33s؛ live smoke 6/6.
+  https://github.com/askarne/anime-picker/actions/runs/52241314677
+- PR Run #317: SUCCESS على نفس commit؛ Python 3.14.10؛ 157 passed in 0.44s؛ live smoke 6/6.
+  https://github.com/askarne/anime-picker/actions/runs/52241321517
+- بذلك تم التحقق من تحديثات IMPLEMENTATION_STATUS.md ومصفوفة القبول في Gate6 spec على commit f1502dfa.
+- Commit PROCESS التالي لا يغير runtime أو docs أو workflow؛ لذلك لا يحتاج إلى تشغيل CI جديد حسب path filters.
+- Gate 6 ما زال IN PROGRESS بسبب crosswalk AniDB الرسمي وربط manifests الحية عبر EpisodeResolver ببيانات حلقات حقيقية. Gate 7/8 لم يبدآ.
