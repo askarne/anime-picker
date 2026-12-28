@@ -264,3 +264,15 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Regression tests: `test_seadex_same_btih_conflicting_manifests_are_diagnosed_and_not_applied` and `test_seadex_uses_available_manifest_when_duplicate_exact_hash_row_is_empty`.
 - Python 3.14.10 full regression suite: **145 passed in 0.50s**.
 - CI run #223: https://github.com/askarne/anime-picker/actions/runs/52233255390
+
+
+### Live provider contract observations and TsukiHime root detail support (2026-12-28)
+
+- Live verification is performed by a read-only GitHub Actions workflow. Sanitized artifacts retain field names and counts only; raw payloads, magnet links, private hashes, and download URLs are not persisted.
+- Latest fully successful run at the time of this entry: #243, commit `a223b9c7de3e2faa7bdecec9529d0e9f43cea8da`, Python 3.14.10, **146 passed in 0.53s**, and **5/5 live operations passed**.
+- NekoBT search returned 2 rows (HTTP 200); its detail endpoint returned 12 file entries with observed `path`, `name`, `length`, and `offset` fields.
+- TsukiHime search returned 2 rows (HTTP 200); its detail endpoint returned 28 file entries with observed `filename`, `size`, `state`, language, checksum, link, and attachment fields.
+- TsukiHime detail was observed with a torrent object directly at the JSON root, not nested under `data`. The adapter now accepts both the root-object form and the `data` object form; a dedicated test covers the root-object variant.
+- SeaDex lookup returned one matching entry and two expanded torrent records, each with ten file entries. Observed torrent fields include `infoHash`, `isBest`, `dualAudio`, `releaseGroup`, `tracker`, `url`, and `files`; observed file fields include `name` and `length`.
+- These are live shape/field-presence observations, not a complete formal schema guarantee. Optional value types, every production record variant, all detail IDs, and file-to-episode identity mapping still require explicit validation.
+- The smoke workflow retries one transient 500/502/503/504 response once, in addition to its bounded 429 retry. A prior NekoBT HTTP 500 was followed by a successful subsequent five-operation run.
