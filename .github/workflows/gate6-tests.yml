@@ -254,7 +254,18 @@ jobs:
                       "detail_keys": safe_keys(detail),
                       "file_count": len(files),
                       "manifest_total_bytes": verified_total,
-                      "sample_file_keys": [safe_keys(item) for item in files[:3]],
+                      "manifest_files": [
+                  {
+                      "path": item.get("path") or item.get("filename") or item.get("name"),
+                      "size_bytes": positive_int(
+                          item.get("length") if name == "nekobt" else item.get("size", item.get("length")),
+                          f"{name} manifest file size",
+                      ),
+                      "offset_bytes": item.get("offset") if name == "nekobt" else None,
+                  }
+                  for item in files
+              ],
+              "sample_file_keys": [safe_keys(item) for item in files[:3]],
                   }
                   evidence.append(record)
                   print(f"PASS {name} detail: HTTP {status}; files={len(files)}")
@@ -312,7 +323,15 @@ jobs:
                   "manifest_total_bytes": total,
                   "episode_numbers": sorted(episode_tokens),
                   "anime_metadata_keys": safe_keys(detail.get("anime")),
-                  "sample_file_keys": [safe_keys(item) for item in files[:3]],
+                  "manifest_files": [
+                  {
+                      "path": item.get("filename") or item.get("name") or item.get("path"),
+                      "size_bytes": positive_int(item.get("size", item.get("length")), "TsukiHime S02 manifest file size"),
+                      "offset_bytes": None,
+                  }
+                  for item in files
+              ],
+              "sample_file_keys": [safe_keys(item) for item in files[:3]],
               })
               print(f"PASS tsukihime S02 detail: HTTP {status}; files={len(files)}")
           except Exception as exc:
@@ -562,5 +581,44 @@ jobs:
         with:
           name: gate6-anidb-crosswalk-evidence
           path: gate6-anidb-crosswalk-evidence.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  live-manifest-episode-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    needs:
+      - live-provider-smoke
+      - live-anidb-crosswalk
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install package
+        working-directory: gate5/anime-picker-v7-alpha
+        run: python -m pip install -e .
+      - name: Download sanitized provider manifests
+        uses: actions/download-artifact@v4
+        with:
+          name: gate6-live-provider-evidence
+          path: gate5/anime-picker-v7-alpha/artifacts/providers
+      - name: Download official AniDB episode bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: gate6-anidb-crosswalk-evidence
+          path: gate5/anime-picker-v7-alpha/artifacts/anidb
+      - name: Resolve live provider manifests through Gate 5
+        working-directory: gate5/anime-picker-v7-alpha
+        run: python scripts/live_manifest_episode_resolution.py
+      - name: Upload live resolver evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-live-manifest-resolution-evidence
+          path: gate5/anime-picker-v7-alpha/gate6-live-manifest-resolution-evidence.json
           if-no-files-found: ignore
           retention-days: 7
