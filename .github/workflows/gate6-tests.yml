@@ -6,6 +6,7 @@ on:
     branches:
       - "gate6/**"
       - "gate7/**"
+      - "fix/episode-quality-size-selection"
     paths:
       - "gate5/anime-picker-v7-alpha/**"
       - "docs/**"
