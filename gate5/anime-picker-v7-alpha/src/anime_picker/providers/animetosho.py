@@ -1,107 +1,152 @@
-"""AnimeTosho.xyz successor adapter with JSON and Newznab fallbacks."""
+"""AnimeTosho NEW v1 JSON API; exact AniDB ID search before title fallback."""
+import asyncio
 import os
-import xml.etree.ElementTree as ET
 import httpx
-from ..domain import ProviderStatus, ProviderResult, Release
+from ..domain import ProviderStatus, ProviderResult, Release, FileEntry
 from .base import HttpProvider
 
 class AnimeToshoProvider(HttpProvider):
     name = "animetosho"
-    BASE = "https://feed.animetosho.xyz"
+    BASE = "https://feed.animetosho.net"
+    MAX_PAGES = 5
+    MAX_DETAIL_REQUESTS = 8
 
-    async def search(self, query: str, *, limit: int = 30, **options) -> ProviderResult:
-        if not query.strip():
-            return ProviderResult(self.name, ProviderStatus.ERROR, error="Query required")
-        base = os.getenv("ANIMETOSHO_FEED_BASE", self.BASE).strip().rstrip("/")
-        if not base.startswith("https://"):
+    async def _json(self, url, *, params=None):
+        response = await self.client.get(url, params=params,
+            headers={"Accept": "application/json"})
+        if response.status_code == 429:
+            return response, None
+        if response.status_code == 404:
+            return response, None
+        response.raise_for_status()
+        payload = response.json()
+        if isinstance(payload, dict) and payload.get("ok") is False:
+            raise ValueError("AnimeTosho API returned an error envelope")
+        return response, payload.get("data") if isinstance(payload, dict) and "data" in payload else payload
+
+    async def search(self, query: str, *, limit: int = 30, anidb_aid: int | None = None,
+                     **options) -> ProviderResult:
+        if not query.strip() and anidb_aid is None:
+            return ProviderResult(self.name, ProviderStatus.ERROR, error="AniDB ID or title query required")
+        if anidb_aid is not None and (type(anidb_aid) is not int or anidb_aid <= 0):
+            return ProviderResult(self.name, ProviderStatus.ERROR, error="Invalid AniDB anime ID")
+        api = os.getenv("ANIMETOSHO_V1_URL", self.BASE + "/json/v1").strip().rstrip("/")
+        if not api.startswith("https://"):
             return ProviderResult(self.name, ProviderStatus.DISABLED,
-                error="AnimeTosho feed disabled: HTTPS endpoint required")
-        attempts = (
-            ("/feed/json", {"q": query[:200]}),
-            ("/api/newznab", {"t": "search", "cat": "5070", "extended": "1", "q": query[:160]}),
-            ("/api", {"t": "search", "cat": "5070", "extended": "1", "q": query[:160]}),
-            ("/json/v1/shiru", {"q": query[:160]}),
-        )
-        failures, saw_server = [], False
-        for path, params in attempts:
-            try:
-                response = await self.client.get(base + path, params=params,
-                    headers={"Accept": "application/json, application/xml, text/xml"})
+                error="AnimeTosho disabled: HTTPS API endpoint required")
+        rows, warnings = [], []
+        try:
+            if anidb_aid is not None:
+                # Identity-first path: provider-native AniDB anime ID, never title-scoped.
+                for page in range(self.MAX_PAGES):
+                    response, data = await self._json(
+                        f"{api}/series/anidb/{anidb_aid}",
+                        params={"limit": 100, "offset": page * 100})
+                    if response.status_code == 429:
+                        return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
+                            retry_after_seconds=self._retry_after(response), warnings=warnings)
+                    if response.status_code == 404:
+                        return ProviderResult(self.name, ProviderStatus.DISABLED,
+                            error="AnimeTosho NEW AniDB series endpoint returned 404")
+                    if not isinstance(data, dict) or not isinstance(data.get("releases", []), list):
+                        return ProviderResult(self.name, ProviderStatus.INVALID_SCHEMA,
+                            error="Invalid AnimeTosho series response")
+                    page_rows = data.get("releases", [])
+                    rows.extend(page_rows)
+                    if len(page_rows) < 100:
+                        break
+                else:
+                    warnings.append("AniDB series pagination safety limit reached.")
+            else:
+                # Candidate-only fallback. API title search cannot prove identity.
+                response, data = await self._json(f"{api}/search",
+                    params={"q": query[:180], "limit": min(max(limit, 1), 100)})
                 if response.status_code == 429:
                     return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
                         retry_after_seconds=self._retry_after(response))
-                if response.status_code in (401, 403):
-                    return ProviderResult(self.name, ProviderStatus.AUTH_REQUIRED,
-                        error=f"AnimeTosho successor rejected request (HTTP {response.status_code})")
-                if response.status_code in (404, 410):
-                    failures.append(response.status_code)
-                    continue
-                response.raise_for_status()
-                saw_server = True
-                releases = self._parse(response, limit)
-                if releases:
-                    return ProviderResult(self.name, ProviderStatus.PARTIAL, releases,
-                        warnings=["AnimeTosho.xyz successor/archive; results are title candidates, not identity proof.",
-                                  f"Matched fallback endpoint {path}. Verify season and episode before file binding."])
-                failures.append("empty or unrecognized response")
-            except (httpx.HTTPError, ValueError, ET.ParseError):
-                failures.append("connection or schema failure")
-        if failures and all(x in (404, 410) for x in failures):
-            return ProviderResult(self.name, ProviderStatus.DISABLED,
-                error="All known AnimeTosho.xyz feed endpoints returned 404/410",
-                warnings=["Source disabled for this search; remaining providers continue."])
-        return ProviderResult(self.name, ProviderStatus.UNAVAILABLE if not saw_server else ProviderStatus.INVALID_SCHEMA,
-            error="AnimeTosho.xyz endpoints unavailable or returned no supported schema",
-            warnings=[f"Tried {len(attempts)} documented/known endpoint patterns; source was not used."])
+                if response.status_code == 404:
+                    return ProviderResult(self.name, ProviderStatus.DISABLED,
+                        error="AnimeTosho NEW search endpoint returned 404")
+                if not isinstance(data, list):
+                    return ProviderResult(self.name, ProviderStatus.INVALID_SCHEMA,
+                        error="Invalid AnimeTosho search response")
+                rows = data
+                warnings.append("Title-only fallback: identity is unverified.")
+        except httpx.HTTPStatusError as exc:
+            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+                error=f"AnimeTosho NEW HTTP {exc.response.status_code}")
+        except (httpx.HTTPError, ValueError):
+            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+                error="AnimeTosho NEW API unavailable or response invalid")
+        if not isinstance(rows, list):
+            return ProviderResult(self.name, ProviderStatus.INVALID_SCHEMA,
+                error="AnimeTosho release list is not an array")
+        releases = []
+        for row in rows[:max(1, min(limit * 5, 500))]:
+            release = self._release(row)
+            if release is not None:
+                releases.append(release)
+        # Fetch file manifests for a bounded number of multi-file/batch releases.
+        details = [r for r in releases if r.is_batch and r.provider_ids.get("torrent_id") is not None]
+        semaphore = asyncio.Semaphore(3)
+        detail_warnings = []
+        async def enrich(release):
+            async with semaphore:
+                try:
+                    _, data = await self._json(self.BASE + "/json",
+                        params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                except (httpx.HTTPError, ValueError):
+                    detail_warnings.append(f"Manifest unavailable for release {release.provider_ids['torrent_id']}")
+                    return
+            if isinstance(data, dict):
+                raw_files = data.get("files")
+                if isinstance(raw_files, list):
+                    files = []
+                    for item in raw_files:
+                        if not isinstance(item, dict):
+                            continue
+                        name = item.get("filename") or item.get("name")
+                        if not isinstance(name, str) or not name.strip():
+                            continue
+                        size = item.get("size_bytes", item.get("size", item.get("length", 0)))
+                        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+                            size = 0
+                        files.append(FileEntry(path=name, size_bytes=size))
+                    release.files = files
+                    release.external_ids["manifest_declared_file_count"] = len(raw_files)
+                    release.external_ids["detail_enriched"] = True
+        await asyncio.gather(*(enrich(r) for r in details[:self.MAX_DETAIL_REQUESTS]))
+        warnings.extend(detail_warnings)
+        if len(details) > self.MAX_DETAIL_REQUESTS:
+            warnings.append("Manifest detail request cap reached; some batch manifests remain unavailable.")
+        if anidb_aid is None:
+            warnings.append("No AniDB native ID was available; results remain unverified.")
+        status = ProviderStatus.PARTIAL if warnings and releases else (
+            ProviderStatus.OK if releases else ProviderStatus.EMPTY)
+        return ProviderResult(self.name, status, releases, warnings=warnings)
 
     @staticmethod
-    def _parse(response, limit):
-        ctype = response.headers.get("content-type", "").casefold()
-        body = response.text
-        rows = []
-        if "json" in ctype or body.lstrip().startswith(("[", "{")):
-            payload = response.json()
-            if isinstance(payload, dict):
-                payload = payload.get("items", payload.get("results", payload.get("data", [])))
-            if not isinstance(payload, list):
-                return []
-            for row in payload:
-                if not isinstance(row, dict) or not isinstance(row.get("title"), str):
-                    continue
-                def integer(*keys):
-                    for key in keys:
-                        value = row.get(key)
-                        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-                            return value
-                    return 0
-                rows.append(Release(provider="animetosho", title=row["title"],
-                    size_bytes=integer("total_size", "size"), seeders=integer("seeders"),
-                    leechers=integer("leechers"),
-                    magnet=str(row.get("magnet_uri") or row.get("magnet") or ""),
-                    page_url=str(row.get("link") or ""), info_hash=str(row.get("info_hash") or ""),
-                    external_ids={"raw": row}))
-        else:
-            root = ET.fromstring(body)
-            for item in root.iter():
-                if item.tag.rsplit("}", 1)[-1] != "item":
-                    continue
-                title = item.findtext("title") or ""
-                link = item.findtext("link") or ""
-                attrs = {node.attrib.get("name"): node.attrib.get("value")
-                         for node in item.iter() if node.tag.rsplit("}", 1)[-1] == "attr"}
-                if not title:
-                    continue
-                def num(key):
-                    try: return max(0, int(attrs.get(key, "0")))
-                    except (TypeError, ValueError): return 0
-                rows.append(Release(provider="animetosho", title=title,
-                    size_bytes=num("size"), seeders=num("seeders"), leechers=num("leechers"),
-                    magnet=link if link.startswith("magnet:") else "",
-                    page_url="" if link.startswith("magnet:") else link,
-                    external_ids={"raw": attrs}))
-        unique, seen = [], set()
-        for row in rows:
-            key = row.info_hash or row.magnet or row.page_url or row.title
-            if key not in seen:
-                seen.add(key); unique.append(row)
-        return unique[:max(1, min(limit, 100))]
+    def _release(row):
+        if not isinstance(row, dict) or not isinstance(row.get("title"), str):
+            return None
+        series = row.get("series") if isinstance(row.get("series"), dict) else {}
+        aid, eid, episode = series.get("anidb_aid"), series.get("anidb_eid"), series.get("episode_number")
+        for value in (aid, eid, episode):
+            if value is not None and (type(value) is not int or value <= 0):
+                return None
+        size = row.get("size_bytes", 0)
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            size = 0
+        def count(key):
+            value = row.get(key, 0)
+            return value if type(value) is int and value >= 0 else 0
+        file_count = count("file_count")
+        is_batch = row.get("is_batch") is True or ("batch" in row["title"].casefold() and file_count > 1)
+        return Release(provider="animetosho", title=row["title"], size_bytes=size,
+            seeders=count("seeders"), leechers=count("leechers"), is_batch=is_batch,
+            episodes=[episode] if episode is not None else [],
+            info_hash=str(row.get("info_hash") or "").lower(),
+            magnet=str(row.get("magnet") or ""),
+            page_url=str(row.get("torrent_url") or ""),
+            external_ids={"raw": row, "raw_anidb_aid": aid, "raw_anidb_eid": eid},
+            provider_ids={"torrent_id": row.get("id"), "anidb_aid": aid, "anidb_eid": eid})
