@@ -227,6 +227,9 @@ def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
     title_only = Release(
         provider="provider-a", title="SeaDex title S01E01 WEB-DL", size_bytes=100,
         release_kind=ReleaseKind.WEB, anime_identity="anilist:1", info_hash="b" * 40,
+    )    wrong_identity = Release(
+        provider="provider-a", title="Same BTIH, different anime", size_bytes=100,
+        release_kind=ReleaseKind.WEB, anime_identity="anilist:2", info_hash="a" * 40,
     )
     lookup = SeaDexLookup(
         ProviderStatus.OK, 1, entries=[],
@@ -239,12 +242,32 @@ def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
             ),),
         )
     ]
-    warnings = apply_seadex_lookup([matched, title_only], lookup, anime_identity="anilist:1")
+    warnings = apply_seadex_lookup([matched, title_only, wrong_identity], lookup, anime_identity="anilist:1")
     assert warnings == []
     assert matched.seadex_state == SeaDexState.BEST
     assert matched.files[0].size_bytes == 4096
     assert matched.files[0].confidence == 0.0
     assert title_only.seadex_state == SeaDexState.NONE
+    assert wrong_identity.seadex_state == SeaDexState.NONE
+
+
+def test_seadex_failed_lookup_does_not_apply_stale_curation():
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:1", info_hash="d" * 40,
+    )
+    lookup = SeaDexLookup(
+        ProviderStatus.UNAVAILABLE, 1,
+        entries=[SeaDexEntry("entry-1", 1, (
+            SeaDexTorrent("best", info_hash="d" * 40, is_best=True),
+        ))],
+        error="offline",
+    )
+    warnings = apply_seadex_lookup([release], lookup, anime_identity="anilist:1")
+    assert warnings == ["SeaDex lookup was not successful; no curation metadata applied"]
+    assert release.seadex_state == SeaDexState.NONE
 
 
 def test_seadex_conflicting_states_are_not_applied():
