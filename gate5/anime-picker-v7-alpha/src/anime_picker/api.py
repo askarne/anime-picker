@@ -62,7 +62,10 @@ def _anilist_ids(value: Any) -> set[int]:
                     if isinstance(x, int) and not isinstance(x, bool) and x > 0: found.add(x)
                     elif isinstance(x, str) and x.strip().isdigit() and int(x.strip()) > 0: found.add(int(x.strip()))
         for child in value.values():
-            if isinstance(child, dict): found.update(_anilist_ids(child))
+            found.update(_anilist_ids(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.update(_anilist_ids(child))
     return found
 
 def _public_release(r: Any) -> dict:
