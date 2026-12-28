@@ -406,3 +406,12 @@ This section supersedes older statements above that say live provider smoke was 
 - G7-11 is now PASS for automated live browser/API integration. Manual cross-browser visual review remains a follow-up.
 - The dependent live-manifest EpisodeResolver jobs also completed SUCCESS in both runs: NekoBT S02 10/10 with 2 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
 - G7-12 remains PARTIAL: production proxy/TLS, multi-worker distributed throttling, observability, privacy/retention, and provider-terms validation remain outstanding.
+
+
+## Per-process capacity and cache guardrails — CI pending
+
+- Added a non-blocking semaphore limiting concurrent `/api/search` work to 4 requests per process by default; saturated requests receive HTTP 503 with `Retry-After: 2`.
+- Added `ANIME_PICKER_SEARCH_MAX_CONCURRENCY` to .env.example and deployment documentation.
+- API responses now send `Cache-Control: no-store`.
+- Added a concurrency regression test using two simultaneous TestClient requests and a no-store header assertion. CI must pass before this change is accepted.
+- Multi-worker admission control and reverse-proxy rate limiting remain production requirements.
