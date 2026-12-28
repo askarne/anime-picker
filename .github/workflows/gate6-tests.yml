@@ -71,7 +71,7 @@ jobs:
       - name: Serve static UI and run browser interaction smoke
         shell: bash
         run: |
-          python -m http.server 8765 --directory src/anime_picker/static >/tmp/anime-picker-ui.log 2>&1 &
+          python -m http.server 8765 --directory src/anime_picker >/tmp/anime-picker-ui.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do
