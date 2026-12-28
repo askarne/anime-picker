@@ -805,3 +805,10 @@ Synthetic resolver contract test added:
 - لا تدخل الإصدارات في ranking إلا عند وجود AniList ID صريح مطابق في metadata المصدر؛ generic IDs أو تطابق العنوان وحده لا يكفيان. الإصدارات الأخرى تظهر كـ unverified.
 - أضيفت اختبارات API وملف قبول Gate 7. جميع النتائج ما زالت بانتظار CI/browser validation.
 - تحديث workflow لتشغيل regression + live verification على فروع `gate7/**`.
+
+
+15.28 أول Gate 7 CI وتصحيح توقع diagnostics — 2026-12-28
+- Workflow run #370 و#371: اختبارات AniDB الرسمية وlive provider smoke نجحت؛ regression suite أظهرت فشلاً واحداً في test_api بسبب توقع input_candidates=1.
+- السلوك الفعلي صحيح: input_candidates=2 (كل نتائج المزودين) بينما eligible_candidates=1 فقط بعد exact AniList ID binding. تم تصحيح assertion ليختبر كلا العدادين، دون تغيير منطق المحرك.
+- Test correction commit: 0ed1c26b30398ddccd3bda56dda53076b560b0d6.
+- بقية Gate 7 acceptance ما زالت قيد التنفيذ، ولا يوجد إعلان اكتمال.
