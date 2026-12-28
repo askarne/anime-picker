@@ -574,3 +574,6 @@ Manifest declared-count verification (2026-12-28): Python 3.14.10 full suite **1
 
 
 End-to-end TsukiHime partial-manifest regression: the mocked search/detail adapter flow declares two files but returns one, with the returned file size intentionally equal to the release total. Gate 6 ranking rejects it as `incomplete_manifest_file_count` while preserving provider transport status as OK. Python 3.14.10: **143 passed in 0.29s**, CI run #216 (https://github.com/askarne/anime-picker/actions/runs/52233106805).
+
+
+SeaDex duplicate exact-BTIH conflict handling: matching curation states can still coexist with inconsistent file manifests or aggregate sizes. In that case the curation state is retained but no arbitrary file manifest is attached, and a warning identifies the BTIH. If duplicate rows agree and only one supplies files, that manifest is used. Python 3.14.10 regression: **145 passed in 0.50s**, CI run #223 (https://github.com/askarne/anime-picker/actions/runs/52233255390).
