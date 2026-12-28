@@ -113,7 +113,7 @@ class AnimeToshoProvider(HttpProvider):
                     if detail_response.status_code == 429:
                         detail_warnings.append(f"Manifest rate-limited for release {release.provider_ids['torrent_id']}")
                         return
-                except (httpx.HTTPError, ValueError):
+                except (httpx.HTTPError, ValueError, asyncio.TimeoutError):
                     detail_warnings.append(f"Manifest unavailable for release {release.provider_ids['torrent_id']}")
                     return
             if isinstance(data, dict):
