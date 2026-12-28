@@ -30,7 +30,7 @@
 | G7-08 | Per-provider status and partial-failure visibility | PASS CI #384 |
 | G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #384 |
 | G7-10 | Bounded input validation | PASS CI #384 |
-| G7-11 | Live UI/API and browser smoke | Playwright browser interaction smoke added with mocked API; CI and live backend/browser pass pending |
+| G7-11 | Live UI/API and browser smoke | PARTIAL — Playwright Chromium UI smoke PASS; live FastAPI/provider browser E2E and manual review pending |
 | G7-12 | Deployment documentation and security review | Local run/deployment notes updated; production security review pending |
 
 ## Deliberate limitations
@@ -89,3 +89,11 @@
 - Includes an XSS regression probe: an HTML-looking candidate title must remain text and must not create an image element or execute an event handler.
 - Added a dedicated `browser-smoke` GitHub Actions job that installs Chromium and runs the script against the served static UI.
 - This is a real browser interaction test but uses mocked API responses; it does not replace a live FastAPI + provider end-to-end test or manual cross-browser review. CI is pending.
+
+
+## Browser automation CI verification — 2026-12-28
+
+- Push Run #408: all five jobs SUCCESS. Python 3.14.10 regression: **185 passed in 1.08s** (27 warnings). Playwright Chromium browser smoke PASS. Live provider smoke PASS, official AniDB crosswalk PASS, live EpisodeResolver manifest integration PASS (3/3).
+- PR Run #409: all five jobs SUCCESS, including the same Playwright browser smoke, regression, live provider, AniDB, and manifest-resolution jobs.
+- Browser smoke confirms candidate discovery, explicit selection, search submission, result rendering, and XSS-safe text rendering in Chromium. API calls are mocked in this browser test; live backend/provider E2E and manual browser review remain outstanding.
+- Gate 7 remains IN PROGRESS. G7-11 is partial, not complete; G7-12 production security review remains open.
