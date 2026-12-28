@@ -400,7 +400,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and raw.get("media_id") == nekobt_media_id
             ) or (
                 release.provider == "animetosho_new" and tsukihime_identity is not None
-                and isinstance(raw, dict) and raw.get("raw_anidb_aid") == tsukihime_identity.anidb_id
+                and release.external_ids.get("raw_anidb_aid") == tsukihime_identity.anidb_id
             ) or (
                 release.provider == "tsukihime" and tsukihime_anime_id is not None
                 and isinstance(raw, dict)
@@ -433,7 +433,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             single_episode_releases = [release for release in verified
                 if release.provider == "animetosho_new" and not release.is_batch
                 and isinstance(release.external_ids.get("raw"), dict)
-                and type(release.external_ids["raw"].get("raw_anidb_eid")) is int]
+                and type(release.external_ids.get("raw_anidb_eid")) is int]
             if not batch_releases and not single_episode_releases:
                 anidb_result = ProviderResult(
                     "anidb", ProviderStatus.EMPTY,
@@ -502,7 +502,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         if release.provider != "animetosho_new" or release.is_batch:
                             continue
                         raw = release.external_ids.get("raw") or {}
-                        episode_id = raw.get("raw_anidb_eid") if isinstance(raw, dict) else None
+                        episode_id = release.external_ids.get("raw_anidb_eid")
                         if type(episode_id) is not int or episode_id <= 0:
                             continue
                         source_episode = episodes_by_id.get(episode_id)
