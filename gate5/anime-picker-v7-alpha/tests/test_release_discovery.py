@@ -477,6 +477,28 @@ def test_batch_manifest_bridge_uses_gate5_episode_resolver_and_keeps_op_unbound(
     assert release.files[2].episode_number is None
 
 
+def test_batch_manifest_excludes_episode_numbered_files_inside_extras_directory():
+    identity, mapping, anime = _gate5_fixture_identity_and_anime()
+    release = Release(
+        provider="nekobt", title="Fixture S02 multi-file release", size_bytes=300,
+        release_kind=ReleaseKind.BLURAY, anime_identity="anilist:21",
+        season_number=2, episode_type=EpisodeType.TV, is_batch=True,
+        files=[
+            FileEntry("Extras/[DB] Marumaru no Mahou - 13.mkv", 100),
+            FileEntry("Extras/[DB] Marumaru no Mahou - 14.mkv", 100),
+            FileEntry("Season 2/[DB] Sousou no Frieren - 01.mkv", 100),
+        ],
+    )
+    outcomes = resolve_batch_manifest(
+        release, identity, mapping, anime, EpisodeResolver(),
+        bindings=(EpisodeBinding(90001, 2, 1, "verified season/episode crosswalk"),),
+    )
+    assert [item["status"] for item in outcomes] == [
+        "NON_EPISODE_EXTRA", "NON_EPISODE_EXTRA", "RESOLVED",
+    ]
+    assert [item.episode_number for item in release.files] == [None, None, 1]
+
+
 def test_batch_manifest_bridge_rejects_filename_season_conflict_before_resolution():
     identity, mapping, anime = _gate5_fixture_identity_and_anime()
     release = Release(
