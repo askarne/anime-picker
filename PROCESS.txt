@@ -822,3 +822,16 @@ Synthetic resolver contract test added:
 - أضيفت بعد ذلك معالجة AniList rate-limit في /api/search، تضمين static HTML ضمن package data، واختبار الصفحة الرئيسية، واختبار 503 عند rate-limit، وحقل موسم مرن 1–99 مع إظهار أسباب ترشيح الهوية.
 - CI follow-up runs #375/#378 قيد التنفيذ وقت التسجيل؛ لا تعتبر التغييرات الأخيرة متحققة حتى انتهاء تلك التشغيلات.
 - Gate 7 لا تزال IN PROGRESS؛ التحقق اليدوي/المتصفح، rate limiting، security headers/CSP، واختبار النشر ما زالت بنوداً مفتوحة.
+
+
+15.30 Gate 7 API hardening and final CI verification checkpoint — 2026-12-28
+- أضيف التعامل مع AniList rate-limit كـ HTTP 503 مع retry_after بدلاً من إرجاع 409 مضلل.
+- أضيفت package-data configuration لضمان تضمين static/index.html في package builds.
+- أضيفت اختبارات homepage، rate-limit، exact BTIH SeaDex enrichment، وsecurity headers الأساسية.
+- API الآن تعرض relation evidence للمرشحين، وتضيف headers: X-Content-Type-Options، X-Frame-Options، Referrer-Policy، Permissions-Policy.
+- تم تنزيل JUnit artifact والتحقق منه: **184 tests، failures=0، errors=0، 0.831s** على Python 3.14.10 في Run #384.
+- Run #383: https://github.com/askarne/anime-picker/actions/runs/52252608876 — 4/4 jobs SUCCESS.
+- Run #384: https://github.com/askarne/anime-picker/actions/runs/52252615622 — 4/4 jobs SUCCESS.
+- AniDB official crosswalk وlive provider smoke وlive EpisodeResolver manifest integration اجتازت التشغيلين؛ resolver 3/3 (NekoBT S02 10/10 + 2 extras، TsukiHime S01 28/28، TsukiHime S02 10/10).
+- Gate 7 لا تزال IN PROGRESS: لم يتم إجراء browser manual/automation pass بعد؛ rate limiting وCSP وproduction hardening لم تكتمل.
+- PR #2 يبقى Draft/open/unmerged؛ PR #1 يبقى Draft/open/unmerged.
