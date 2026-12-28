@@ -86,6 +86,41 @@ jobs:
                   except httpx.HTTPError as exc:
                       evidence.append({"source": name, "state": "DISABLED",
                           "error_type": type(exc).__name__})
+          # Live identity-first chain: AniMap AniList -> MAL/AniDB crosswalk,
+          # then AnimeTosho NEW series -> torrent manifest. Only sanitized IDs/counts
+          # are written; no torrent hashes, magnets, or response payloads are logged.
+          try:
+              mapped = client.get("https://animap.id/api/v1/map/anilist/154587")
+              sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
+              import re
+              aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                  and (m := re.search(r"anidb.net/anime/(\\d+)", u))), None)
+              mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                  and (m := re.search(r"myanimelist.net/anime/(\\d+)", u))), None)
+              if aid and mal == 52991:
+                  series = client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
+                      params={"limit": 1, "offset": 0})
+                  series_data = series.json().get("data", {}) if series.status_code == 200 else {}
+                  releases = series_data.get("releases", []) if isinstance(series_data, dict) else []
+                  evidence.append({"source": "animetosho_new_exact_series",
+                      "state": "AVAILABLE" if series.status_code == 200 else "DISABLED",
+                      "http_status": series.status_code, "anidb_id": aid, "mal_id": mal,
+                      "sample_releases": len(releases) if isinstance(releases, list) else 0})
+                  if series.status_code == 200 and releases and isinstance(releases[0], dict) and releases[0].get("id"):
+                      detail = client.get("https://feed.animetosho.net/json",
+                          params={"show": "torrent", "id": releases[0]["id"]})
+                      detail_data = detail.json().get("data", {}) if detail.status_code == 200 else {}
+                      files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
+                      evidence.append({"source": "animetosho_new_manifest",
+                          "state": "AVAILABLE" if detail.status_code == 200 and isinstance(files, list) else "DISABLED",
+                          "http_status": detail.status_code, "manifest_files": len(files) if isinstance(files, list) else 0})
+              else:
+                  evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
+                      "note": "AniMap did not return the expected exact AniList/MAL crosswalk."})
+          except Exception as exc:
+              evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
+                  "error_type": type(exc).__name__})
+
           evidence.extend([
               {"source": "anirena", "state": "AUTH_REQUIRED",
                "note": "No bearer token supplied to this public health probe."},
