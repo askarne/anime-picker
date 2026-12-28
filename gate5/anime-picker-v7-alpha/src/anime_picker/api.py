@@ -18,6 +18,8 @@ from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
 from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
 from .providers.jikan import JikanProvider
+from .providers.anirena import AniRenaProvider
+from .providers.animetosho import AnimeToshoProvider
 from .providers.kitsu import KitsuProvider
 from .providers.aniworks import AniworksProvider
 from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
@@ -144,6 +146,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if os.getenv("ANIME_METADATA_CROSSWALKS", "").strip() == "1":
             bundle["kitsu"] = KitsuProvider(client=client)
             bundle["aniworks"] = AniworksProvider(client=client)
+        if os.getenv("ANIRENA_BEARER_TOKEN", "").strip():
+            bundle["anirena"] = AniRenaProvider(client=client)
+        if os.getenv("ANIMETOSHO_ARCHIVE", "").strip() == "1":
+            bundle["animetosho"] = AnimeToshoProvider(client=client)
         # AniDB HTTP API access requires a registered client name. Keep the
         # provider disabled, rather than inventing credentials, when absent.
         anidb_client_name = os.getenv("ANIDB_CLIENT_NAME", "").strip()
@@ -350,8 +356,15 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 warnings=["No title-only fallback was attempted."],
             )
 
+        # These title-search-only sources cannot establish an identity join.
+        # Keep their results in the unverified section until a native crosswalk exists.
+        if bundle.get("anirena") is not None:
+            searchable_providers.append(bundle["anirena"])
+            opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
+        if bundle.get("animetosho") is not None:
+            searchable_providers.append(bundle["animetosho"])
         orchestrator = SearchOrchestrator(
-            searchable_providers, timeout_seconds=90.0, max_concurrency=2
+            searchable_providers, timeout_seconds=90.0, max_concurrency=4
         )
         provider_query = _provider_search_query(request.query.strip(), selected)
         report = await orchestrator.search(
