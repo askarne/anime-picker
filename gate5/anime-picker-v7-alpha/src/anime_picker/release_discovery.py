@@ -107,7 +107,9 @@ def _validate_key(release: Release, key: EpisodeKey) -> None:
 
 
 
-def apply_seadex_lookup(\n    releases: Iterable[Release], lookup: object, *, anime_identity: str\n) -> list[str]:
+def apply_seadex_lookup(
+    releases: Iterable[Release], lookup: object, *, anime_identity: str
+) -> list[str]:
     """Attach SeaDex curation only by exact, valid BTIH match.
 
     This does not infer anime identity and does not match by title, group, or URL.
