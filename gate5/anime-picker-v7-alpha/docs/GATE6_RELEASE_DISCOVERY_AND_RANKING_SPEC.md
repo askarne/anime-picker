@@ -215,3 +215,12 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Exact valid BTIH matching remains mandatory after the identity check.
 - Regression coverage: a SeaDex lookup for AniList ID 2 must not enrich a release whose confirmed identity is `anilist:1`, even when the BTIH strings match.
 - This guard prevents cross-anime enrichment caused by passing a valid but incorrectly scoped lookup object.
+
+
+### SeaDex lookup identity binding (2026-12-28)
+
+- A successful SeaDex lookup is eligible for enrichment only when its positive integer `anilist_id` exactly matches the AniList ID encoded in the confirmed canonical `anime_identity` key (`anilist:<id>`).
+- A mismatch, malformed identity key, or invalid lookup ID returns a diagnostic and applies neither curation state nor file manifest.
+- Exact valid BTIH matching remains mandatory after the identity check.
+- Regression coverage: a SeaDex lookup for AniList ID 2 must not enrich a release whose confirmed identity is `anilist:1`, even when the BTIH strings match.
+- This guard prevents cross-anime enrichment caused by passing a valid but incorrectly scoped lookup object.
