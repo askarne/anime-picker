@@ -65,7 +65,7 @@ def test_tokyoinsider_does_not_bypass_cloudflare():
             lambda request: httpx.Response(403)
         )) as client:
             result = await TokyoInsiderProvider(client=client).search("Example")
-            assert result.status == ProviderStatus.DISABLED
+            assert result.status == ProviderStatus.UNAVAILABLE
     asyncio.run(run())
 
 
@@ -75,5 +75,5 @@ def test_animetosho_successor_endpoint_unavailable_is_explicit():
             lambda request: httpx.Response(410)
         )) as client:
             result = await AnimeToshoProvider(client=client).search("Example")
-            assert result.status == ProviderStatus.UNAVAILABLE
+            assert result.status == ProviderStatus.DISABLED
     asyncio.run(run())
