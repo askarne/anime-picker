@@ -352,7 +352,23 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         report.providers.update(provider_resolution_failures)
         verified, unverified = [], []
         for release in report.releases:
-            if request.selected_anilist_id in _anilist_ids(release.external_ids.get("raw", {})):
+            raw = release.external_ids.get("raw", {})
+            # NekoBT search rows expose media_id, not an AniList ID. The
+            # independently resolved native ID is the authoritative join.
+            # Require an exact match, never a title match or mere query scope.
+            native_match = (
+                release.provider == "nekobt" and nekobt_media_id is not None
+                and isinstance(raw, dict)
+                and raw.get("media_id") == nekobt_media_id
+            ) or (
+                release.provider == "tsukihime" and tsukihime_anime_id is not None
+                and isinstance(raw, dict)
+                and str(raw.get("anime_id", "")) == tsukihime_anime_id
+            )
+            reported_ids = _anilist_ids(raw)
+            if (not reported_ids or reported_ids == {request.selected_anilist_id}) and (
+                request.selected_anilist_id in reported_ids or native_match
+            ):
                 release.anime_identity = identity.identity_key
                 verified.append(release)
             else:
