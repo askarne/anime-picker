@@ -33,5 +33,7 @@ jobs:
           cache-dependency-path: gate5/anime-picker-v7-alpha/pyproject.toml
       - name: Install package and test dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Verify exact Python version
+        run: python -c "import sys; assert sys.version_info[:3] == (3, 14, 10), sys.version"
       - name: Run full regression suite
         run: python -m pytest -q
