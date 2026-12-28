@@ -49,7 +49,7 @@ The UI assets are externalized under `/static/app.css` and `/static/app.js`. The
 
 ## Current status
 
-This is deployment guidance for local evaluation, not a production-readiness certification. Gate 7 acceptance remains open until live-upstream browser E2E, manual cross-browser review, and production deployment/security validation are complete.
+This is deployment guidance for local evaluation, not a production-readiness certification. Live-upstream browser E2E is now CI-verified (Push #485/#521 and PR #486/#522). Manual cross-browser visual review remains a quality follow-up. Gate 7 acceptance remains open because production deployment/security validation is incomplete.
 
 
 ## Browser verification
@@ -69,7 +69,7 @@ FastAPI enforces `TrustedHostMiddleware`. The local default is `localhost,127.0.
 
 ## Latest CI evidence
 
-PR #2 Run #468 passed all five jobs on 2026-12-28: 187 Python tests, wheel asset packaging, Chromium + FastAPI browser integration, live provider smoke, official AniDB crosswalk, and live manifest episode resolution. The browser integration uses fake provider adapters; it is not a live-upstream browser journey. Production deployment remains explicitly unsupported until the reverse-proxy, multi-worker, observability, and privacy/retention checks above are completed.
+Latest capacity-guardrail CI: Push #521 and PR #522 both passed all six jobs; Python 3.14.10 regression was 189 passed, 35 warnings. The suite includes deterministic Chromium browser regression, live-upstream Chromium browser journey, live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver. Production deployment remains unsupported until reverse-proxy, multi-worker, observability, and privacy/retention checks above are completed.
 
 
 ## API schema and CSP
