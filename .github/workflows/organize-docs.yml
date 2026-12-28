@@ -1,0 +1,68 @@
+name: Organize technical documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/organize-docs.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract the documentation archive into docs
+        run: |
+          test -f ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip
+          python - <<'PY'
+          from pathlib import PurePosixPath, Path
+          from zipfile import ZipFile
+          archive = Path("ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip")
+          destination = Path("docs")
+          destination.mkdir(exist_ok=True)
+          with ZipFile(archive) as z:
+              entries = z.infolist()
+              for item in entries:
+                  path = PurePosixPath(item.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+              z.extractall(destination)
+          print(f"Extracted {len(entries)} archive entries into docs/")
+          PY
+      - name: Add documentation index
+        run: |
+          cat > docs/INDEX.md <<'EOF'
+          # Anime Picker Documentation
+
+          This directory contains the technical documentation archive expanded from the original
+          ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
+
+          ## Main entry points
+
+          - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/00_MASTER_INDEX.md — documentation master index.
+          - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/README.md — archive documentation overview.
+          - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/SOURCE_REGISTER.md — source register.
+          - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/schemas-and-design/ — schemas and design notes.
+          - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/sources/ — provider/source documentation.
+
+          The original ZIP is retained at the repository root as the unmodified source archive.
+          EOF
+      - name: Commit organized documentation
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if ! git diff --cached --quiet; then
+            git commit -m "Organize technical documentation under docs"
+            git push
+          fi
+      - name: Verify docs tree
+        run: |
+          test -f docs/INDEX.md
+          test -f docs/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/00_MASTER_INDEX.md
+          find docs -type f | sort
