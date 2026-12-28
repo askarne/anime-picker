@@ -31,7 +31,7 @@
 | G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #384 |
 | G7-10 | Bounded input validation | PASS CI #384 |
 | G7-11 | Live UI/API and browser smoke | API test coverage added; browser automation/manual verification pending |
-| G7-12 | Deployment documentation and security review | Local run/deployment notes added; production security review pending |
+| G7-12 | Deployment documentation and security review | Local run/deployment notes updated; production security review pending |
 
 ## Deliberate limitations
 
@@ -70,3 +70,13 @@
 - Live resolver evidence: NekoBT S02 10/10 with OP3/ED3 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
 - API coverage includes exact AniList identity gating, explicit candidate confirmation, unverified-result isolation, provider failure/rate-limit handling, exact-BTIH SeaDex enrichment, no magnet output, homepage serving, and baseline security headers.
 - Gate 7 remains **IN PROGRESS** because a real browser/manual interaction pass, browser automation, request rate limiting, CSP, and production deployment hardening remain open.
+
+
+## CI checkpoint — API rate limiting
+
+- Added a per-socket-peer-IP fixed-window limiter for `/api/*` routes, defaulting to 60 requests per 60 seconds.
+- Supports `ANIME_PICKER_RATE_LIMIT` and `ANIME_PICKER_RATE_WINDOW_SECONDS`; returns HTTP 429 and `Retry-After` plus rate-limit headers.
+- Health endpoint is excluded. Forwarded headers are not trusted. The limiter is process-local and does not replace reverse-proxy/distributed limits.
+- Added a deterministic API test that verifies allowed requests, quota headers, 429, and health endpoint exclusion.
+- CSP remains deliberately pending because the current static UI has inline style/script assets; deploy notes specify externalization or nonce/hash policy before production.
+- Code and docs have been pushed; CI for the resulting branch head is required before marking this acceptance item PASS.
