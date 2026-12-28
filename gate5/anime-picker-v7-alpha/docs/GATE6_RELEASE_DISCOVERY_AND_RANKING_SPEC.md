@@ -183,3 +183,11 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Commit `f08eeeb58280390df7f7f948c7e3b185a167d2bf` adds a direct all-known-types isolation test covering TV, SPECIAL, OVA, ONA, and MOVIE under the same season and episode number.
 - Push CI run #154 passed on Python 3.14.10: **131 passed in 0.41s**. Run: https://github.com/askarne/anime-picker/actions/runs/52220985493
 - The matrix now marks all known episode-type isolation as covered. This is a deterministic unit-test guarantee, not evidence about provider-side classification accuracy.
+
+
+### Provider fixture provenance audit (2026-12-28)
+
+- The committed SeaDex JSON files are explicitly synthetic; the entries fixture contains placeholder identifiers and hashes, while the release-group and torrent fixtures intentionally omit relationship fields.
+- NekoBT and TsukiHime adapter payloads are inline `httpx.MockTransport` examples, not captured provider responses.
+- Existing tests exercise the documented response envelopes and important negative cases, including rate limits, invalid schemas, redacted SeaDex hashes, conflicting curation states, and incomplete/unresolved batch eligibility.
+- **Fixture source review: COMPLETE. Real-payload validation: NOT VERIFIED.** No live response is represented as a fixture, and synthetic tests do not prove current production API behavior.
