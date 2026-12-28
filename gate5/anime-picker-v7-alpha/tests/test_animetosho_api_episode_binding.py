@@ -8,6 +8,7 @@ from anime_picker.providers.anidb import (
 )
 from anime_picker.providers.tsukihime import TsukiHimeAnimeIdentity
 from anime_picker.providers.seadex import SeaDexLookup
+from anime_picker.providers.animap import AniSearchMapping
 
 
 class FakeAniList:
@@ -74,3 +75,35 @@ def test_animetosho_single_release_binds_by_exact_anidb_episode_id():
     assert choices[0]["episode"] == 1
     assert choices[0]["recommended"]["provider"] == "animetosho_new"
     assert "exact-ID single releases" in " ".join(payload["warnings"])
+
+
+class FakeTsukiUnavailable:
+    name = "tsukihime"
+    async def resolve_anime_identity(self, anilist_id, mal_id):
+        return None
+    async def search(self, query, **options):
+        return ProviderResult(self.name, ProviderStatus.EMPTY)
+
+
+class FakeAniMap:
+    async def anisearch(self, anilist_id, *, expected_mal_id=None, expected_anidb_id=None):
+        assert anilist_id == 101
+        assert expected_mal_id == 202
+        return AniSearchMapping(ProviderStatus.OK, 101, anisearch_id=404,
+            mal_id=202, anidb_id=303, record={"id": 404})
+
+
+def test_animap_crosswalk_falls_back_to_anidb_scoped_animetosho():
+    app = create_app(provider_bundle={
+        "anilist": FakeAniList(), "nekobt": FakeNeko(), "tsukihime": FakeTsukiUnavailable(),
+        "animetosho_new": FakeAnimeTosho(), "anidb": FakeAniDB(),
+        "seadex": FakeSeaDex(), "animap": FakeAniMap(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101, "season_number": 2,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["metadata_crosswalks"]["anisearch"]["status"] == "OK"
+    choice = payload["report"]["episode_choices"][0]
+    assert choice["recommended"]["provider"] == "animetosho_new"
