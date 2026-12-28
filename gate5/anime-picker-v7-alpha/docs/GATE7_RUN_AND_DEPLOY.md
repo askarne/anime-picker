@@ -44,3 +44,8 @@ Do not enable permissive CORS. The bundled UI calls the API on the same origin. 
 ## Current status
 
 This is deployment guidance for local evaluation, not a production-readiness certification. Gate 7 acceptance remains open until CI, browser interaction, and security review are complete.
+
+
+## Browser verification
+
+CI includes a Playwright Chromium smoke test for the static UI. It exercises the explicit identity-selection flow and checks that HTML-looking external title text is not interpreted as markup. The current test stubs API responses; it verifies browser/UI behavior, not live provider connectivity. Production approval still requires a live backend end-to-end check and manual review on supported browsers.
