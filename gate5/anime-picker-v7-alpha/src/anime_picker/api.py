@@ -472,7 +472,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     "anidb", ProviderStatus.EMPTY,
                     warnings=["Episode resolution skipped: the request did not specify a season number."],
                 )
-            elif tsukihime_identity is None:
+            elif anime_tosho_anidb_id is None:
                 anidb_result = ProviderResult(
                     "anidb", ProviderStatus.UNAVAILABLE,
                     error="Exact AniList/MAL/AniDB crosswalk unavailable; episode resolution suppressed.",
@@ -485,7 +485,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             else:
                 try:
                     anidb_lookup = await asyncio.wait_for(
-                        anidb_provider.get_anime_for_candidate(selected, tsukihime_identity.anidb_id),
+                        anidb_provider.get_anime_for_candidate(selected, anime_tosho_anidb_id),
                         timeout=20.0,
                     )
                 except Exception:
@@ -493,7 +493,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 if (anidb_lookup is None or anidb_lookup.status != ProviderStatus.OK
                         or anidb_lookup.anime is None or anidb_lookup.mapping is None
                         or anidb_lookup.mapping.anilist_id != request.selected_anilist_id
-                        or anidb_lookup.mapping.anidb_id != tsukihime_identity.anidb_id
+                        or anidb_lookup.mapping.anidb_id != anime_tosho_anidb_id
                         or anidb_lookup.mapping.matched_namespace.casefold() != "mal"
                         or len(mal_ids) != 1 or anidb_lookup.mapping.matched_value != mal_ids[0]):
                     status = anidb_lookup.status if anidb_lookup is not None else ProviderStatus.UNAVAILABLE
