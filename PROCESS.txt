@@ -955,3 +955,16 @@ Synthetic resolver contract test added:
 - TrustedHostMiddleware وbounded rate-limiter implementation موجودان في branch head اللاحق، لكن test job في #457 كان على commit سابق لتعديل max-client capacity؛ run #448/#449 مطلوب لتأكيد آخر limiter code.
 - live-manifest-episode-resolution في #457 ما زال queued عند تسجيل هذا التحديث؛ لا نسجلها PASS في #457 حتى اكتمالها.
 - PR Run #458 قيد الانتظار لتكرار التحقق على PR head.
+
+
+15.43 نتيجة CI لآخر limiter/TrustedHost commit — 2026-12-28
+- Push Run #448: all five jobs SUCCESS:
+  * Python 3.14.10 regression: **187 passed in 0.79s**، 31 warnings.
+  * Wheel assets: PASS.
+  * Browser smoke: PASS.
+  * Live provider smoke: PASS.
+  * Official AniDB crosswalk: PASS.
+  * Live manifest EpisodeResolver: PASS (3/3).
+- هذا التشغيل على commit 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1، ويشمل TrustedHostMiddleware واختبار Host header وحد سعة rate-limiter buckets.
+- PR Run #449: regression/browser/live provider/AniDB نجحت؛ live manifest resolver كان queued عند تسجيل هذه النتيجة. يلزم فحصه قبل اعتبار PR workflow كاملاً.
+- Run #457 نجح كذلك في browser E2E مع FastAPI الحقيقي وfake provider adapters، لكنه لا يحتوي تعديل max-client capacity الذي جاء لاحقاً؛ #448 يغطي آخر limiter source.
