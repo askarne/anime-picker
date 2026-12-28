@@ -94,3 +94,9 @@ async def test_provider_options_reject_unknown_provider_names():
         await SearchOrchestrator([GoodProvider()]).search(
             "query", provider_options={"missing": {"token": "x"}}
         )
+
+
+@pytest.mark.asyncio
+async def test_provider_options_reject_non_mapping_values_even_when_empty():
+    with pytest.raises(TypeError, match="provider_options must map"):
+        await SearchOrchestrator([GoodProvider()]).search("query", provider_options=[])
