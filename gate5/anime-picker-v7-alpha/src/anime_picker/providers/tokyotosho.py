@@ -1,4 +1,5 @@
 """Tokyo Toshokan search with bounded RSS/HTML fallbacks; no access-control bypass."""
+import asyncio
 from html.parser import HTMLParser
 from html import unescape
 from urllib.parse import quote, urljoin, urlparse, parse_qs
@@ -25,6 +26,16 @@ class _Links(HTMLParser):
             if href: self.links.append((href, title.strip()))
             self._anchor = None
 
+class _DetailPage(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.parts = []; self.magnets = []
+    def handle_data(self, data):
+        if data.strip(): self.parts.append(data.strip())
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            href = dict(attrs).get("href", "")
+            if href.startswith("magnet:?"): self.magnets.append(href)
+
 class TokyoToshoProvider(HttpProvider):
     name = "tokyotosho"
     HOSTS = ("https://www.tokyotosho.info", "https://www.tokyotosho.se",
@@ -49,8 +60,9 @@ class TokyoToshoProvider(HttpProvider):
                             if feed.status_code == 200:
                                 found = self._parse(feed.text, str(feed.url), limit)
                                 if found:
+                                    detail_warnings = await self._enrich_details(found[:20])
                                     return ProviderResult(self.name, ProviderStatus.PARTIAL, found,
-                                        warnings=["RSS autodiscovery results are title candidates, not identity proof."])
+                                        warnings=["RSS autodiscovery results are title candidates, not identity proof."] + detail_warnings)
                         except httpx.HTTPError:
                             pass
             except httpx.HTTPError:
@@ -76,9 +88,10 @@ class TokyoToshoProvider(HttpProvider):
                     saw_success = True
                     releases = self._parse(response.text, str(response.url), limit)
                     if releases:
+                        detail_warnings = await self._enrich_details(releases[:20])
                         return ProviderResult(self.name, ProviderStatus.PARTIAL, releases,
                             warnings=["TokyoTosho title-search results are unverified; no native AniList crosswalk.",
-                                      f"Successful route: {route}", f"Fallback attempts: {len(attempts)-1}"])
+                                      f"Successful route: {route}", f"Fallback attempts: {len(attempts)-1}"] + detail_warnings)
                 except (httpx.HTTPError, ValueError):
                     continue
         if saw_success:
@@ -89,6 +102,47 @@ class TokyoToshoProvider(HttpProvider):
             error="TokyoTosho disabled: server or supported endpoints unavailable after fallback attempts",
             warnings=[f"Checked {len(attempts)} routes across {len(self.HOSTS)} hostname variants.",
                       "Provider marked unavailable; remaining providers continue normally."])
+
+
+    async def _enrich_details(self, releases):
+        warnings = []
+        semaphore = asyncio.Semaphore(4)
+        allowed_hosts = {urlparse(host).hostname for host in self.HOSTS}
+
+        async def enrich(release):
+            parsed = urlparse(release.page_url or "")
+            if parsed.hostname not in allowed_hosts or not parsed.path.endswith("details.php"):
+                return
+            async with semaphore:
+                try:
+                    response = await self.client.get(release.page_url, headers={"Accept": "text/html"})
+                    if response.status_code in (403, 404, 429, 503):
+                        warnings.append(f"TokyoTosho details unavailable for {release.title} (HTTP {response.status_code})")
+                        return
+                    response.raise_for_status()
+                except httpx.HTTPError:
+                    warnings.append(f"TokyoTosho details request failed for {release.title}")
+                    return
+            page = _DetailPage()
+            page.feed(response.text)
+            body = " ".join(page.parts)
+            size_match = re.search(r"Filesize:\s*([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)", body, re.I)
+            if size_match:
+                amount, unit = float(size_match.group(1)), size_match.group(2).upper()
+                factors = {"B": 1, "KB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4,
+                           "KIB": 1024, "MIB": 1024**2, "GIB": 1024**3, "TIB": 1024**4}
+                release.size_bytes = int(amount * factors[unit])
+            hash_match = re.search(r"BT Info Hash:\s*([0-9a-f]{40})", body, re.I)
+            if hash_match:
+                release.info_hash = hash_match.group(1).lower()
+            seed_match = re.search(r"Seeders:\s*(\d+)", body, re.I)
+            leech_match = re.search(r"Leechers:\s*(\d+)", body, re.I)
+            if seed_match: release.seeders = int(seed_match.group(1))
+            if leech_match: release.leechers = int(leech_match.group(1))
+            if page.magnets: release.magnet = page.magnets[0]
+
+        await asyncio.gather(*(enrich(release) for release in releases))
+        return warnings
 
     @staticmethod
     def _parse(body, page_url, limit):
