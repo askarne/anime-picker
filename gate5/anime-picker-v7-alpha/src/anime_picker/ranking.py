@@ -24,6 +24,16 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
         "provider_ids": {**dict(release.external_ids), **dict(release.provider_ids)},
         "is_batch": release.is_batch,
+        "resolved_episode_keys": [
+            {
+                "anime_identity": key.anime_identity,
+                "season": key.season_number,
+                "episode_type": key.episode_type.value,
+                "episode": key.episode_number,
+                "absolute_number": key.absolute_number,
+            }
+            for key in release.resolved_episode_keys
+        ],
         "files": [
             {
                 "path": item.path,
@@ -136,12 +146,22 @@ def build_ranked_report(
 
     pools: dict[EpisodeKey, list[Release]] = defaultdict(list)
     for release in eligible:
-        if release.is_batch or len(release.episodes) != 1:
+        if release.is_batch:
             continue
-        if season_number is not None and release.season_number != season_number:
-            continue
-        key = release.episode_key(release.episodes[0])
-        if key is not None:
+        if release.resolved_episode_keys:
+            keys = release.resolved_episode_keys
+        elif len(release.episodes) == 1:
+            fallback = release.episode_key(release.episodes[0])
+            keys = [fallback] if fallback is not None else []
+        else:
+            keys = []
+        for key in keys:
+            if key.anime_identity != anime_identity:
+                continue
+            if season_number is not None and key.season_number != season_number:
+                continue
+            if key.episode_number is None and key.absolute_number is None:
+                continue
             pools[key].append(release)
 
     smallest_web: dict[str, dict] = {}
@@ -151,6 +171,7 @@ def build_ranked_report(
             item[0].season_number if item[0].season_number is not None else -1,
             item[0].episode_type.value,
             item[0].episode_number if item[0].episode_number is not None else -1,
+            item[0].absolute_number if item[0].absolute_number is not None else -1,
         ),
     ):
         web = [release for release in pool if release.release_kind == ReleaseKind.WEB]
@@ -162,6 +183,8 @@ def build_ranked_report(
         ))
         winner = ordered[0]
         bucket_key = f"{key.season_number}:{key.episode_type.value}:{key.episode_number}"
+        if key.absolute_number is not None:
+            bucket_key += f":abs{key.absolute_number}"
         smallest_web[bucket_key] = {
             "smallest": _public(winner),
             "alternatives": [_public(item) for item in ordered[1:]],
