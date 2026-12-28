@@ -472,7 +472,7 @@ jobs:
                       f"AniDB {target['anidb_id']} network failure: reason_type={reason_type}"
                   ) from None
               payload = raw_payload
-              if content_encoding in ("gzip", "x-gzip") or raw_payload.startswith(b"\\x1f\\x8b"):
+              if content_encoding in ("gzip", "x-gzip") or raw_payload.startswith(b"\x1f\x8b"):
                   try:
                       payload = gzip.decompress(raw_payload)
                   except (OSError, EOFError) as exc:
