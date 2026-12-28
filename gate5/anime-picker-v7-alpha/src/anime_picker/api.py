@@ -1,9 +1,12 @@
 from __future__ import annotations
 import os
+import time
+from collections import deque
 from pathlib import Path
+from threading import Lock
 from typing import Any
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .domain import ExternalId, ProviderResult, ProviderStatus
@@ -83,6 +86,36 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     else:
         bundle = dict(provider_bundle)
     app.state.providers, app.state.last_provider_status = bundle, {}
+
+    # Per-process, per-client-IP fixed-window limiter for API routes. Only the
+    # socket peer is trusted; forwarded headers are deliberately ignored.
+    limit = max(1, int(os.getenv("ANIME_PICKER_RATE_LIMIT", "60")))
+    window = max(1, int(os.getenv("ANIME_PICKER_RATE_WINDOW_SECONDS", "60")))
+    buckets: dict[str, deque[float]] = {}
+    bucket_lock = Lock()
+
+    @app.middleware("http")
+    async def api_rate_limit(request: Request, call_next):
+        if not request.url.path.startswith("/api/"):
+            return await call_next(request)
+        peer = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        with bucket_lock:
+            bucket = buckets.setdefault(peer, deque())
+            while bucket and now - bucket[0] >= window:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                retry_after = max(1, int(window - (now - bucket[0]) + 0.999))
+                response = JSONResponse(status_code=429, content={"detail": "API request rate limit exceeded."},
+                    headers={"Retry-After": str(retry_after), "X-RateLimit-Limit": str(limit),
+                        "X-RateLimit-Remaining": "0"})
+                return response
+            bucket.append(now)
+            remaining = max(0, limit - len(bucket))
+        response = await call_next(request)
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        return response
 
     @app.middleware("http")
     async def security_headers(request, call_next):
