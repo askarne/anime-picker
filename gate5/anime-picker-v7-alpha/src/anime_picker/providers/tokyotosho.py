@@ -85,8 +85,8 @@ class TokyoToshoProvider(HttpProvider):
             return ProviderResult(self.name, ProviderStatus.EMPTY,
                 warnings=["TokyoTosho responded, but no matching releases were parsed.",
                           f"Checked {len(attempts)} fallback routes across {len(self.HOSTS)} hostname variants."])
-        return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
-            error="TokyoTosho unavailable after fallback attempts",
+        return ProviderResult(self.name, ProviderStatus.DISABLED,
+            error="TokyoTosho disabled: server or supported endpoints unavailable after fallback attempts",
             warnings=[f"Checked {len(attempts)} routes across {len(self.HOSTS)} hostname variants.",
                       "Provider marked unavailable; remaining providers continue normally."])
 
