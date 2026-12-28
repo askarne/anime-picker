@@ -234,3 +234,13 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Invalid declared counts are retained for validation and rejected as `invalid_manifest_declared_file_count`; they are not silently treated as absent.
 - Regression coverage includes an intentionally partial TsukiHime detail manifest and invalid boolean count input.
 - This count check supplements aggregate-size and offset-contiguity checks; it does not establish episode mapping confidence.
+
+
+### Declared manifest-count regression result (2026-12-28)
+
+- Code under test includes commits `191b213`, `b979313`, `93481f0`, `951d733`, `51e91f3`, `4559554`, and `7595136`.
+- Python version: **3.14.10**.
+- Full regression suite: **142 passed in 0.49s**.
+- CI run #208: https://github.com/askarne/anime-picker/actions/runs/52232869639
+- The tested cases explicitly reject a declared file count mismatch even when file sizes sum to the release total, and reject invalid declared count values.
+- The suite uses synthetic/mock HTTP payloads; it does not establish live API availability or claim the full user-provided partial TsukiHime response was captured as a fixture.
