@@ -96,7 +96,9 @@ async def test_tsukihime_fetches_detail_file_manifest_for_batch():
         calls.append(request.url.path)
         if request.url.path.endswith("/search/torrents"):
             return httpx.Response(200, json={"results": [{"id": 12, "title": "Example Batch 01-02 WEB-DL", "totalsize": 9000}]})
-        return httpx.Response(200, json={"total": 1, "results": [{"id": 12, "title": "Example Batch 01-02 WEB-DL", "totalsize": 9000, "files": [{"path": "Example.S01E01.mkv", "length": 4000}]}]})
+        # Match the user-supplied TsukiHime detail response shape:
+        # a single torrent object under data, not a search results array.
+        return httpx.Response(200, json={"error": False, "data": {"id": 12, "title": "Example Batch 01-02 WEB-DL", "totalsize": 9000, "files": [{"path": "Example.S01E01.mkv", "length": 4000}]}})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     result = await TsukiHimeProvider(client).search("Example")
     assert result.status == ProviderStatus.OK
