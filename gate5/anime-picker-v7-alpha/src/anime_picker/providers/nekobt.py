@@ -69,6 +69,11 @@ class NekoBTProvider(HttpProvider):
                 warnings.append(f"batch {provider_id}: file manifest could not be normalized")
                 return
             release.files = enriched.files
+            # Keep the complete provider detail payload: NekoBT exposes the
+            # authoritative AniList identity here, not necessarily in search rows.
+            release.external_ids["raw"] = merged
+            release.external_ids["raw_episode_ids"] = merged.get("media_episode_ids")
+            release.external_ids["raw_media_id"] = merged.get("media_id")
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
             release.external_ids["detail_enriched"] = True
 
