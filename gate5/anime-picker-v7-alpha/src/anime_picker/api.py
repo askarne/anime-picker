@@ -373,7 +373,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             searchable_providers.append(bundle["anirena"])
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
         if bundle.get("animetosho_new") is not None:
-            searchable_providers.append(bundle["animetosho"])
+            searchable_providers.append(bundle["animetosho_new"])
             if tsukihime_identity is not None:
                 opts["animetosho_new"] = {"anidb_aid": tsukihime_identity.anidb_id}
         if bundle.get("tokyotosho") is not None:
@@ -416,7 +416,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 request.selected_anilist_id in reported_ids or native_match
             ):
                 release.anime_identity = identity.identity_key
-                if release.provider == "animetosho" and release.season_number is None:
+                if release.provider == "animetosho_new" and release.season_number is None:
                     release.season_number = request.season_number
                 verified.append(release)
             else:
@@ -431,7 +431,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             anidb_provider = bundle.get("anidb")
             batch_releases = [release for release in verified if release.is_batch and release.files]
             single_episode_releases = [release for release in verified
-                if release.provider == "animetosho" and not release.is_batch
+                if release.provider == "animetosho_new" and not release.is_batch
                 and isinstance(release.external_ids.get("raw"), dict)
                 and type(release.external_ids["raw"].get("raw_anidb_eid")) is int]
             if not batch_releases and not single_episode_releases:
