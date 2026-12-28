@@ -103,19 +103,19 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 
 ### Gate 6 verification status
 
-- Implementation commits are isolated on `gate6/release-discovery-ranking`; the draft PR is #1 and remains unmerged.
-- GitHub Actions run #38 on commit `f24382846ff0e2c1af388101e95080c8f83b6a74` passed on Python 3.14.10: **96 passed in 0.34s**. Run: https://github.com/askarne/anime-picker/actions/runs/52216076867
-- The run above includes the end-to-end provider normalization → confirmed identity → EpisodeKey binding → BTIH deduplication → ranking pipeline test.
-- A subsequent hardening change adds defensive validation for malformed release/file sizes, malformed seeder counts, unknown episode types, and mismatched batch seasons. Its full-suite CI result is pending and must be recorded separately.
-- All current tests are deterministic/offline. No live provider contract test or production API verification is claimed.
+- Implementation commits are isolated on `gate6/release-discovery-ranking`; draft PR #1 remains open and unmerged.
+- Pre-Gate-6 baseline reported by the user: **77/77 tests** on Python 3.14.10. This is retained as the user's Gate 1–5 regression baseline.
+- GitHub Actions run #72 on commit `85ff86d33d06f2c6dc80ad22fdd3048349121ce1` passed on Python 3.14.10: **113 passed in 0.31s**. Run: https://github.com/askarne/anime-picker/actions/runs/52217019683
+- This passing run includes provider normalization → confirmed identity → EpisodeKey binding → BTIH deduplication → ranking, plus adversarial checks for malformed sizes, seeders, episode values, hash values, batch seasons, duplicate provider names, non-finite mapping confidence, and SeaDex state preservation through deduplication.
+- A documentation-only commit follows that tested code head; its branch CI is running separately. No live provider contract test or production API verification is claimed.
+- The previous failed CI attempts exposed and led to fixes for unsafe seeder sorting and a missing diagnostics argument in hashless provenance merging. The passing run includes both fixes.
 
 ### Remaining Gate 6 work
 
-1. Obtain a fresh Python 3.14.10 full-suite result for the latest branch head after metadata hardening.
-2. Add/verify regression coverage for provenance collisions and hashless fingerprint boundaries.
-3. Verify batch file manifests are populated by the upstream Episode Resolver/provider integration, not merely by direct helper calls.
-4. Review ranking semantics for quality-vs-seeder weighting and document the explicit policy.
-5. Update this status only from completed CI evidence; keep the PR in draft until the acceptance criteria are met.
+1. Verify batch file manifests are populated by the actual upstream Episode Resolver/provider integration, not merely by direct binding-helper tests.
+2. Review the ranking policy with representative real provider fixtures, especially SeaDex designation conflicts and the balance between release kind, seeders, and size.
+3. Complete the Gate 6 acceptance-matrix review and document any live-contract checks that remain blocked.
+4. Keep the PR in draft until these integration and acceptance checks are complete; do not merge into `main` yet.
 
 
 ### Gate 6 review branch
