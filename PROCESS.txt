@@ -1,0 +1,343 @@
+ANIME PICKER — PROCESS LOG
+==========================
+
+الغرض
+-----
+هذا الملف هو سجل الحالة الهندسية المستمر للمشروع. يجب قراءته قبل أي عمل جديد وتحديثه بعد كل تغيير ذي معنى. لا يُسمح باعتبار مهمة مكتملة لمجرد كتابة الكود؛ يلزم دليل تنفيذ واختبار مناسب.
+
+آخر تحديث: 2026-12-28
+المستودع: askarne/anime-picker
+فرع العمل: gate6/release-discovery-ranking
+PR: #1 — Draft، مفتوح، ممنوع الدمج أو الإغلاق دون موافقة المستخدم.
+آخر HEAD معروف قبل إصلاح Regex: 79b16eae19342e63875147d27e56d3acd903dcde
+Commit إصلاح Regex: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f
+حالة Commit الإصلاح: أُرسل إلى الفرع؛ CI الخاص به لم يُتحقق منه بعد.
+النطاق الحالي: Gate 6 فقط. لا تبدأ Gate 7 قبل موافقة المستخدم.
+
+----------------------------------------------------------------------
+0. قواعد تشغيل إلزامية لمنع النسيان والتخمين
+----------------------------------------------------------------------
+
+1. ابدأ كل جلسة بقراءة PROCESS.txt والتحقق من HEAD الحقيقي للفرع ونتائج CI الحديثة.
+2. لا تعتمد على ملخص محادثة قديم إذا أمكن التحقق من GitHub أو الملفات مباشرة.
+3. فرّق دائماً بين:
+   - DONE / VERIFIED: التنفيذ موجود والاختبار المطلوب نجح.
+   - IMPLEMENTED / CI PENDING: الكود أُرسل لكن لم ينجح CI على نفس HEAD بعد.
+   - IN PROGRESS: العمل بدأ ولم يكتمل.
+   - PLANNED: لم يبدأ.
+   - BLOCKED / NOT VERIFIED: لا توجد أدلة كافية.
+4. لا تضع PASS بناءً على fixtures وحدها عندما يكون المطلوب التحقق من API حي.
+5. لا تغيّر الاختبارات لتوافق خطأ في التنفيذ. أصلح التنفيذ ما لم يثبت أن الاختبار نفسه خاطئ بعقد موثق.
+6. لا تخترع APIs أو IDs أو mapping أو URLs أو حقائق عن مزود. كل mapping يحتاج مصدراً واضحاً.
+7. لا تخلط بين AniList ID وMAL ID وAniDB ID وTsukiHime anime_id وNekoBT media_id وSeaDex alID. خزّن namespace مع value.
+8. لا تربط media_episode_ids بملفات batch حسب ترتيب المصفوفة. لا توجد قرينة كافية لذلك.
+9. لا تُصدر أو تسجل magnet/private_magnet أو hashes الخاصة/المخفية أو raw payloads في artifacts العامة. احفظ metadata schema/counts فقط.
+10. لا تدمج المواسم أو الأعمال لمجرد تشابه العنوان أو رقم الحلقة.
+11. OP/ED وNCOP/NCED والملفات الإضافية تبقى في manifest integrity/size accounting لكنها لا تأخذ EpisodeKey إلا بقرينة مستقلة.
+12. لا تعتبر SeaDex BEST/ALT/UNMUXED/NONE حالة Boolean واحدة، ولا تستخدم الحجم كمعيار Best.
+13. لا تبدأ Gate 7 (UI & Integration) أو Gate 8 (Regression & Release) دون إذن المستخدم.
+14. PR #1 يبقى Draft ومفتوحاً؛ لا merge/close.
+15. بعد كل تعديل: شغّل الاختبارات ذات الصلة ثم full CI على آخر commit، ثم حدّث هذا السجل برقم commit/run والنتيجة الدقيقة.
+
+----------------------------------------------------------------------
+1. الأصول والنسخ المرجعية التي تم فحصها
+----------------------------------------------------------------------
+
+ملفات مرفوعة وفُحصت:
+- anime-picker-v5.8.15-tested-fixes-and-demo.zip
+  * يحتوي app.py واحداً بحجم 87,156 bytes.
+  * compileall نجح في التدقيق الأولي.
+  * لا يحتوي suite اختبارات مرفق.
+  * فيه أخطاء موثقة في fallback infohash إلى رقم صفحة Nyaa، وافتراض S01 عند غياب الموسم، وتقدير 12 حلقة، وcache غير محدود/حالة cache غير متسقة، وهشاشة scraping.
+- anime-picker-v6.2.0-guided-meta.zip
+  * 15 ملفاً (12 Python وواجهة HTML وREADME/requirements).
+  * compileall نجح.
+  * unittest فشل لأن test_app.py يستورد VERSION ودوال قديمة غير موجودة.
+  * تدقيقه كشف SSRF في RSS URL، تسريب API key في URL، XSS/inline handlers، عقد NekoBT غير صحيح (sort بدل sort_by، مصادقة إجبارية للبحث العام، معاملات media resolve)، فقد media_episode_ids، تداخل الموسم/الحلقة، التقاط رقم الموسم كحلقة، وتصنيف specials الخاطئ.
+- ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip
+  * مرجع 20 ملفاً: Master Index، سجل المصادر، وثائق TsukiHime/NekoBT/SeaDex/AniList/AniDB وغيرها، وتصميم normalization/ranking/Python integration.
+- ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md
+  * تقرير التدقيق الأولي؛ قراءته تمت.
+- gate6-live-provider-evidence.zip
+  * artifact حي sanitized بتاريخ 2026-12-28.
+- gate6-regression-junit.zip
+  * JUnit artifact لنتيجة 146 اختباراً سابقة (06:02 UTC).
+
+التوصية المعمارية الأصلية: V6 أفضل كأساس طبقي من V5، لكن لا تُدمج النسختان مباشرة. V7 يبنى على طبقات وهوية وموسم وحلقة ومزودين مستقلين، مع نقل الوظائف المفيدة بعد عزلها واختبارها.
+
+----------------------------------------------------------------------
+2. خارطة المراحل
+----------------------------------------------------------------------
+
+Gate 1 — SeaDex
+- الحالة: مكتملة وفق سجل المشروع السابق.
+- يجب الحفاظ على provenance وقيود exact hash.
+- SeaDex lookup لا يطبق على release إلا بعد تطابق هوية AniList المطلوبة وBTIH canonical exact.
+- BEST/ALT/UNMUXED/NONE حالات مستقلة.
+- عدم استنتاج UNMUXED من غياب التورنتات.
+
+Gate 2 — (اسم/نطاق التنفيذ السابق محفوظ في تاريخ المشروع)
+- الحالة: مكتملة وفق تسلسل المشروع السابق.
+- لا توجد تفاصيل تنفيذ إضافية في هذا السجل الحالي؛ لا تُخترع تفاصيل. راجع commits والوثائق إن احتجت وصفاً أدق.
+
+Gate 3 — (اسم/نطاق التنفيذ السابق محفوظ في تاريخ المشروع)
+- الحالة: مكتملة وفق تسلسل المشروع السابق.
+- التفاصيل الدقيقة يجب استرجاعها من مستودع Gate 5/سجل commits قبل إعادة وصفها.
+
+Gate 4 — (اسم/نطاق التنفيذ السابق محفوظ في تاريخ المشروع)
+- الحالة: مكتملة وفق تسلسل المشروع السابق.
+- التفاصيل الدقيقة يجب استرجاعها من المستودع عند الحاجة.
+
+Gate 5 — Episode Resolver
+- الحالة: مكتملة وفق سجل المشروع السابق.
+- baseline تاريخي ذكره المستخدم: 77/77 على Python 3.14.10.
+- يتضمن هوية أنمي/ربط AniDB وحل الحلقة مع EpisodeBinding/EpisodeResolver.
+- يجب عدم إعادة فتح Gate 5 إلا عند اكتشاف regression مثبت.
+- أي استخدام في Gate 6 يجب أن يمر عبر الهوية المؤكدة وEpisodeResolver، لا عبر تخمين العنوان.
+
+Gate 6 — Release Discovery & Ranking
+- الحالة: IN PROGRESS.
+- نطاقه: provider discovery, normalization, release deduplication, file manifests, SeaDex enrichment, episode mapping, ranking, diagnostics, live smoke.
+- لا يُعد مكتملاً قبل full suite أخضر على آخر HEAD + تحقق معقول من مصادر الحياة + توثيق قبول واضح.
+- آخر تعديل حالياً: إصلاح Regex في bridge؛ ينتظر CI.
+
+Gate 7 — UI & Integration
+- الحالة: PLANNED / NOT STARTED.
+- لا تبدأ قبل موافقة المستخدم وبعد إغلاق Gate 6.
+
+Gate 8 — Regression & Release
+- الحالة: PLANNED / NOT STARTED.
+- لا تبدأ قبل Gate 7 وموافقة المستخدم على خطة الإصدار.
+
+----------------------------------------------------------------------
+3. Gate 6 — ما تم تنفيذه
+----------------------------------------------------------------------
+
+3.1 Provider adapters / normalization
+- TsukiHime search/detail adapters.
+- NekoBT search/detail adapters.
+- SeaDex lookup adapter.
+- توحيد نتائج المصادر إلى domain models.
+- NekoBT public search لا يتطلب API key؛ adapter يستخدم sort_by حسب العقد.
+- احترام Retry-After عند 429، وإعادة محاولة محدودة لبعض أخطاء 5xx/429.
+- NekoBT detail وTsukiHime detail يدعمان استخراج file manifests.
+- TsukiHime detail قد يعيد كائن torrent مباشرة في JSON root وليس دائماً تحت data؛ adapter يدعم الأشكال التي اختُبرت.
+- file manifests تحفظ name/path/length/offset عند توافرها، مع رفض الأرقام غير الصحيحة.
+- لا يتم كشف raw provider payload أو private magnets في public report.
+
+3.2 Release normalization and integrity
+- canonical BTIH handling، بما في ذلك Base32 إلى Hex.
+- رفض تمثيل SHA-256 على أنه BTIH.
+- تعارض hash صريح مع magnet لا يُكشف كهوية موثوقة.
+- file length/offset تطبع كقيم bytes صحيحة وغير سالبة.
+- manifest integrity:
+  * عدد الملفات المعلن يجب أن يطابق.
+  * مجموع file lengths يجب أن يطابق aggregate release size عند وجود البيانات اللازمة.
+  * offsets عند توفيرها يجب أن تبدأ من صفر وتكون متصلة حسب ترتيب manifest.
+  * OP/ED extras لا تحتاج EpisodeKey لكنها تبقى ضمن حساب الحجم/الملفات.
+
+3.3 Ranking and deduplication
+- هوية الأنمي exact شرط التوصية؛ missing/mismatched identity لا يدخل.
+- episode pool key لا يعتمد رقم الحلقة وحده؛ يحافظ على identity/season/type/number.
+- لا يوجد WEB fallback إلى Blu-ray/OTHER في smallest WEB.
+- smallest Blu-ray batch يتطلب batch صالحاً وموسماً واحداً معروفاً وmanifest صالحاً وتعيين EpisodeKey مؤكد.
+- Best Overall lexicographic مع تفسير القرار؛ SeaDex state ثم release kind ثم seeders ثم size وفق السياسة الموثقة.
+- لا يُستخدم الحجم كبديل عن جودة SeaDex.
+- deduplication عبر BTIH canonical exact مع provenance؛ hashless fingerprint محافظ؛ لا دمج بالعنوان وحده.
+- تعارضات hashes/manifests/SeaDex states تظهر كتشخيص ولا تُطمس.
+
+3.4 Provider orchestration and diagnostics
+- provider failures/partial results تبقى ظاهرة.
+- duplicate provider names مرفوضة.
+- mismatch بين اسم provider والنتيجة يُظهر INVALID_SCHEMA.
+- خيارات provider-specific لا تُبث إلى مزودين آخرين.
+- detail fetch محدود التوازي وفق المواصفة، والفشل لا يمحو نتائج search.
+
+3.5 Batch manifest bridge إلى Gate 5
+- أضيف resolve_batch_manifest في:
+  gate5/anime-picker-v7-alpha/src/anime_picker/release_discovery.py
+- يطلب release.is_batch.
+- يطلب تطابق identity.identity_key مع release.anime_identity.
+- يطلب bindings كـ tuple من EpisodeBinding.
+- يستخرج فقط نمط SxxEyy الصريح من basename.
+- يتحقق من season token ضد release.season_number قبل resolver.
+- يستدعي EpisodeResolver مع EpisodeQuery وbindings المؤكدة.
+- يربط فقط RESOLVED؛ غير ذلك يبقى unresolved مع status/warnings.
+- OP/ED extras تظل NON_EPISODE_EXTRA بلا EpisodeKey.
+- لا يربط media_episode_ids حسب الترتيب.
+- bridge الحالي محافظ ويدعم SxxEyy فقط؛ لا يدعم كل naming schemes ولا يحوّل AniList إلى AniDB تلقائياً.
+
+----------------------------------------------------------------------
+4. بيانات حيّة وfixtures مرجعية (Frieren)
+----------------------------------------------------------------------
+
+هذه البيانات أرسلها المستخدم أو ظهرت في live smoke. يجب استخدامها كبيانات اختبار/تحقق، لا كافتراضات عامة لكل الأنميات.
+
+4.1 NekoBT search
+- endpoint: https://nekobt.to/api/v1/torrents/search?query=Frieren&limit=2
+- result 1 ID 13161015825677:
+  * S02 BD 1080p AV1، batch=true، media_id=s462.
+  * anilist_id=182255، infohash كان موجوداً في payload لكن لا تكرر hash في وثائق عامة.
+  * filesize=6107202578 bytes.
+  * media_episode_ids تضم IDs: 12020 و52734–52742 (10 حلقات).
+  * detail file count=12: OP3 + ED3 + S02E01..S02E10.
+  * مجموع lengths=6,107,202,578 bytes، offsets متصلة.
+  * OP/ED لا تأخذ EpisodeKey.
+  * mediainfo يصف ملفاً واحداً لا الحزمة كلها.
+  * audio/subtitle language release-level metadata وليست بالضرورة per-file.
+  * لا يوجد mapping صريح بين media_episode_ids وكل filename؛ ممنوع ربطها بالترتيب.
+- result 2 ID 13025142971655:
+  * إصدار مستقل S02 BD 1080p HEVC Opus.
+  * filesize=24,604,413,620 bytes.
+  * media_id=s462، batch=true.
+  * نفس media_episode_ids العشرة.
+  * seeders 36، completed 699 عند أخذ العينة.
+  * codec/type raw codes لا تفك دون وثائق.
+
+4.2 TsukiHime search
+- endpoint: https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=2&offset=0
+- result ID 26487:
+  * S01 Blu-ray.
+  * anime.id=19 في TsukiHime namespace.
+  * filecount=28، totalsize=8,423,228,390 bytes.
+  * detail يحوي 28 ملفاً، filename مثل S01E01، ومجموع sizes يطابق totalsize.
+  * anime metadata: AniList 154587، MAL 52991، AniDB 17617، total_episodes=28.
+- result ID 26062:
+  * S02 Blu-ray.
+  * totalsize=3,206,426,111 bytes، filecount=10.
+  * تفاصيل detail لم تُثبت بعد في هذا السجل/العينة الحية؛ يجب إضافتها إلى smoke والتحقق من manifest قبل استعمالها في تكامل كامل.
+  * هوية الموسم المتوقعة من entries: AniList 182255 / MAL 59978 / AniDB 18886، لكن لا تعتمد crosswalk في الكود قبل التحقق من مصدره.
+
+4.3 Anime identity entries supplied
+- season 0: ONA AniList 170068، 12 episodes.
+- season 1: AniList 154587، MAL 52991، AniDB 17617، 28 episodes.
+- season 2: AniList 182255، MAL 59978، AniDB 18886، 10 episodes.
+- season 3: AniList 209939، MAL 63816، AniDB 19977، 12 unreleased episodes.
+- recommended_media AniList 154587 وحده لا يحسم الموسم.
+- العلاقات prequel/sequel وONA side stories مهمة؛ لا تدمج franchise entries في عمل واحد.
+
+4.4 Live sanitized evidence artifact (2026-12-28)
+- NekoBT search: HTTP 200، row_count=2.
+- TsukiHime search: HTTP 200، row_count=2.
+- NekoBT detail: HTTP 200، file_count=12، manifest_total_bytes=6,107,202,578.
+- TsukiHime detail: HTTP 200، file_count=28، manifest_total_bytes=8,423,228,390.
+- SeaDex lookup: HTTP 200، entry_count=1، expanded torrent_count=2، file_count=10 لكل من التورنتين.
+- evidence sanitized: keys/counts/statuses فقط؛ لا raw payload أو hashes.
+- هذا يثبت الوصول الحي لتلك العمليات/العينات وقت تنفيذ الـ runner، ولا يثبت كل endpoints أو كل المواسم.
+- TsukiHime S02 detail ID 26062 غير ظاهر ضمن هذا artifact؛ يجب إضافته لاحقاً.
+
+----------------------------------------------------------------------
+5. Frieren season identity — قواعد عدم الخلط
+----------------------------------------------------------------------
+
+- AniList 154587 = S01 (28 eps)، وليس S02.
+- AniList 182255 = S02 (10 eps).
+- AniList 170068 = ONA side entry، لا تدمجه تلقائياً في TV S01.
+- AniList 209939 = موسم تالٍ غير منشور وقت العينة.
+- NekoBT media_episode_ids العشرة compatible مع S02 entry من حيث العدد/الهوية، لكن لا يوجد دليل index-to-filename.
+- TsukiHime anime.id=19 هو provider-local ID، وليس AniList ID.
+- TsukiHime S01 details تحمل cross refs صريحة في metadata.
+- TsukiHime S02 يحتاج detail إضافي وتحقق crosswalk مستقل.
+- SeaDex alID هو AniList namespace حسب contract، ويجب فحص exact anime identity قبل exact BTIH join.
+- لا تستخدم title similarity أو رقم الحلقة وحده أو ترتيب array لعمل crosswalk.
+
+----------------------------------------------------------------------
+6. CI / commits — سجل تحقق زمني
+----------------------------------------------------------------------
+
+Historical:
+- user-reported Gate 1–5 baseline: 77/77 on Python 3.14.10.
+- Gate 6 suite reached 146 tests; artifact gate6-regression-junit.zip from 2026-12-28 06:02 reports 146 tests, 0 failures.
+- commits before bridge had successful runs:
+  * 669b74bdcaf947f306eddcf0cc29a9090c1b3ab2 — Run #263/#264 success (per prior verified project record).
+- Bridge commits:
+  * 4553c914940ea2f36553aee809a0a47abde4c46e — initial bridge.
+  * f85634528b68d6c18552ca5ade1263f1aa7a2366 — filename parsing/extra hardening.
+  * fbadcf70cb48633854326411ccea5e089b709aaf — bridge tests.
+  * 79b16eae19342e63875147d27e56d3acd903dcde — bridge documentation.
+- CI for 79b16eae:
+  * Run #271 ID 52237769668: regression job FAILURE; live-provider-smoke SUCCESS.
+  * Run #272 ID 52237775029: regression job FAILURE; live-provider-smoke SUCCESS.
+  * Python 3.14.10.
+  * 150 passed, 2 failed.
+  * Both failures in tests/test_release_discovery.py:
+    - test_batch_manifest_bridge_uses_gate5_episode_resolver_and_keeps_op_unbound
+    - test_batch_manifest_bridge_rejects_filename_season_conflict_before_resolution
+  * Actual cause: regex was written with double-escaped digit tokens inside a raw string: \\d instead of \d. Therefore S02E01/S01E01 did not parse.
+- Fix applied:
+  * commit 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f
+  * changed only the regex escape tokens from double slash to single slash in release_discovery.py.
+  * corrected source pattern should be:
+    r"(?i)(?<![A-Z0-9])S(\d{1,2})E(\d{1,3})(?!\d)"
+  * Status: CI on this commit not yet checked at time of writing. Do not mark fixed/verified until CI passes.
+- Latest observed branch HEAD before/at fix: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f (verify again).
+- PR #1 remains draft/open.
+
+----------------------------------------------------------------------
+7. Known unresolved work — Gate 6
+----------------------------------------------------------------------
+
+P0 — CI for regex fix:
+- Verify branch HEAD equals expected fix commit or newer.
+- Check push and pull_request workflow runs for that exact HEAD.
+- If failure, fetch logs; fix source, not tests.
+- Acceptance: both bridge tests pass and full suite passes on Python 3.14.10.
+
+P1 — TsukiHime S02 detail:
+- Extend live smoke to fetch torrent detail ID 26062 in addition to S01 ID 26487.
+- Validate filecount=10, total bytes=3,206,426,111, filename list, sizes positive, sum matches.
+- Validate returned anime cross references before enabling S02 identity crosswalk.
+- Artifact must remain sanitized.
+
+P1 — Real provider to resolver integration:
+- Use confirmed AniList/MAL/AniDB crosswalks and explicit EpisodeBinding records.
+- Test NekoBT S02 E01–E10 only when mapping independently validated.
+- Test TsukiHime S01 E01–E28 and S02 E01–E10 with their own identity mappings.
+- Verify OP/ED remain extras.
+- Verify no title-only or array-order association.
+- Verify separate seasons/releases are never merged.
+
+P1 — SeaDex end-to-end:
+- Confirm exact AniList identity, then exact canonical BTIH join.
+- Preserve BEST/ALT/UNMUXED/NONE and conflict diagnostics.
+- Confirm file manifest enrichment does not fabricate episode confidence.
+- Existing live smoke observed one collection and two torrents with ten files each; must not infer file-to-episode mapping unless resolver validates it.
+
+P2 — Broaden filename support carefully:
+- Current bridge only supports one explicit SxxEyy token per basename.
+- Add patterns only with separate tests and evidence; ambiguous filenames must remain unresolved.
+- Never default missing season to S01.
+- Never infer 12 episodes from a season label.
+
+P2 — Gate 6 docs and acceptance matrix:
+- Update IMPLEMENTATION_STATUS.md and GATE6 spec only after CI results.
+- Record test counts and exact run links.
+- Distinguish offline tests from live smoke.
+
+Not yet started:
+- UI, API integration, persistence, deployment, release packaging (Gate 7/8).
+
+----------------------------------------------------------------------
+8. Current source-of-truth files
+----------------------------------------------------------------------
+
+- This file: PROCESS.txt (cross-session state and work log).
+- gate5/anime-picker-v7-alpha/IMPLEMENTATION_STATUS.md (implementation status).
+- gate5/anime-picker-v7-alpha/docs/GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md (Gate 6 behavior/acceptance).
+- gate5/anime-picker-v7-alpha/src/anime_picker/release_discovery.py (bridge and provider integration helpers).
+- tests/test_release_discovery.py (integration and bridge regression tests).
+- .github/workflows/gate6-tests.yml (CI and sanitized live smoke).
+- ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md (initial audit of V5/V6).
+- ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip (source reference pack).
+
+Before editing any source-of-truth document, fetch its latest branch version and SHA. Never overwrite a newer edit with stale content.
+
+----------------------------------------------------------------------
+9. Next exact action
+----------------------------------------------------------------------
+
+1. Check GitHub Actions for commit 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f.
+2. If green, record test count and smoke checks in this file, then add TsukiHime S02 detail to live smoke.
+3. If red, inspect failed job logs and correct the underlying implementation.
+4. Do not begin Gate 7.
+5. Keep this PROCESS.txt updated after every commit and CI run.
