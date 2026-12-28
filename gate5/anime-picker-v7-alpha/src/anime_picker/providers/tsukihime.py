@@ -1,10 +1,19 @@
 from __future__ import annotations
 from typing import Any
+from dataclasses import dataclass
 import asyncio
 import httpx
 from ..domain import ProviderResult, ProviderStatus
 from .base import HttpProvider
 from .normalization import rows_from_payload, normalize_release, invalid_result
+
+@dataclass(frozen=True, slots=True)
+class TsukiHimeAnimeIdentity:
+    tsukihime_id: int
+    anilist_id: int
+    mal_id: int
+    anidb_id: int
+
 
 class TsukiHimeProvider(HttpProvider):
     name = "tsukihime"
@@ -36,6 +45,44 @@ class TsukiHimeProvider(HttpProvider):
         if returned_anilist != int(anilist_id) or provider_id <= 0:
             return None
         return str(provider_id)
+
+    async def resolve_anime_identity(self, anilist_id: int, mal_id: int) -> TsukiHimeAnimeIdentity | None:
+        """Resolve an exact AniList/MAL crosswalk and require its AniDB ID.
+
+        The MAL endpoint is used because its response exposes all three external
+        identifiers. No title-based fallback or partial-ID match is accepted.
+        """
+        if any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
+               for value in (anilist_id, mal_id)):
+            return None
+        try:
+            response = await self.client.get(f"{self.BASE}/animes/mal/{mal_id}")
+            if response.status_code == 429:
+                return None
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+        if not isinstance(payload, dict):
+            return None
+
+        def positive_id(value: object) -> int | None:
+            if isinstance(value, bool):
+                return None
+            if isinstance(value, int) and value > 0:
+                return value
+            if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) > 0:
+                return int(value.strip())
+            return None
+
+        provider_id = positive_id(payload.get("id"))
+        returned_anilist = positive_id(payload.get("anilist"))
+        returned_mal = positive_id(payload.get("mal"))
+        returned_anidb = positive_id(payload.get("anidb"))
+        if (provider_id is None or returned_anilist != anilist_id
+                or returned_mal != mal_id or returned_anidb is None):
+            return None
+        return TsukiHimeAnimeIdentity(provider_id, returned_anilist, returned_mal, returned_anidb)
 
     async def search(self, query: str, *, limit: int = 50, offset: int = 0, anime_id: str | None = None,
                      group_id: str | None = None, audiolang: str | None = None, sublang: str | None = None) -> ProviderResult:

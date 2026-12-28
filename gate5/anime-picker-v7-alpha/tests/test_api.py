@@ -1,9 +1,13 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Event
 from fastapi.testclient import TestClient
 from anime_picker.api import create_app
-from anime_picker.domain import ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
+from anime_picker.domain import EpisodeType, ExternalId, FileEntry, ProviderResult, ProviderStatus, Release, ReleaseKind
+from anime_picker.episode_resolver import EpisodeBinding
+from anime_picker.providers.anidb import AniDBLookup, map_from_anidb_xml, parse_anime_xml
+from anime_picker.providers.tsukihime import TsukiHimeAnimeIdentity
 from anime_picker.providers.anilist import AniListCandidate, AniListLookup, AniListTitle
 from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
 
@@ -299,3 +303,65 @@ def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
         assert rejected.headers["content-security-policy"].startswith("default-src 'self'")
         assert rejected.headers["cache-control"] == "no-store"
         assert first.result(timeout=5).status_code == 200
+
+
+FRIEREN_S02_XML = (Path(__file__).parent / "fixtures/anidb/frieren_s02_contract.xml").read_bytes()
+
+
+class SeasonTwoAniList:
+    async def search(self, query):
+        return AniListLookup(ProviderStatus.OK, query, candidates=[
+            AniListCandidate(
+                182255,
+                (ExternalId("anilist", "182255"), ExternalId("mal", "59978")),
+                AniListTitle(romaji="Sousou no Frieren 2nd Season",
+                             english="Frieren: Beyond Journey's End Season 2"),
+                format="TV", season_year=2026, episodes=10,
+            ),
+        ])
+
+
+class SeasonTwoTsukiHime(FakeProvider):
+    async def resolve_anime_identity(self, anilist_id, mal_id):
+        assert (anilist_id, mal_id) == (182255, 59978)
+        return TsukiHimeAnimeIdentity(284, 182255, 59978, 18886)
+
+
+class SeasonTwoAniDB:
+    async def get_anime_for_candidate(self, candidate, anidb_id):
+        assert candidate.anilist_id == 182255
+        assert anidb_id == 18886
+        anime = parse_anime_xml(FRIEREN_S02_XML)
+        mapping = map_from_anidb_xml(candidate, FRIEREN_S02_XML)
+        return AniDBLookup(ProviderStatus.OK, anidb_id, anime=anime, mapping=mapping)
+
+
+def test_search_connects_exact_tsukihime_anidb_crosswalk_to_live_batch_episode_resolver():
+    files = [FileEntry(f"[Group] Sousou no Frieren - {28 + ep} (S02E{ep:02d}).mkv", 100)
+             for ep in range(1, 11)]
+    files.insert(0, FileEntry("[Group] OP3.mkv", 20))
+    batch = Release(
+        "nekobt", "[Group] Sousou no Frieren S02 Blu-ray batch", 1020,
+        release_kind=ReleaseKind.BLURAY, season_number=2, episode_type=EpisodeType.TV,
+        is_batch=True, files=files,
+        external_ids={"raw": {"anilist_id": 182255}},
+    )
+    nekobt = FakeProvider("nekobt", [batch])
+    tsukihime = SeasonTwoTsukiHime("tsukihime", [])
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
+        "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+    assert response.status_code == 200, response.text
+    assert [item.episode_number for item in batch.files[1:]] == list(range(1, 11))
+    assert all(item.season_number == 2 and item.confidence == 1.0 for item in batch.files[1:])
+    assert batch.files[0].episode_number is None
+    assert batch.external_ids["episode_resolution_outcomes"][0]["status"] == "NON_EPISODE_EXTRA"
+    assert sum(item["status"] == "RESOLVED" for item in batch.external_ids["episode_resolution_outcomes"]) == 10
+    statuses = {item["provider"]: item for item in response.json()["provider_status"]}
+    assert statuses["anidb"]["status"] == "OK"
+    assert "10 batch files" in statuses["anidb"]["warnings"][-1]

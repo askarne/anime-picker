@@ -12,11 +12,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
-from .domain import ExternalId, ProviderResult, ProviderStatus
+from .domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus
+from .episode_resolver import EpisodeBinding, EpisodeResolver
 from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
-from .providers import AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
-from .release_discovery import apply_seadex_lookup, build_discovery_report
+from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
+from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
 
 class CandidateRequest(BaseModel):
     query: str = Field(min_length=2, max_length=100)
@@ -135,6 +136,20 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         bundle = {"client": client, "anilist": AniListProvider(client=client),
             "nekobt": NekoBTProvider(client=client), "tsukihime": TsukiHimeProvider(client=client),
             "seadex": SeaDexProvider(client=client)}
+        # AniDB HTTP API access requires a registered client name. Keep the
+        # provider disabled, rather than inventing credentials, when absent.
+        anidb_client_name = os.getenv("ANIDB_CLIENT_NAME", "").strip()
+        if anidb_client_name:
+            try:
+                anidb_client_version = int(os.getenv("ANIDB_CLIENT_VERSION", "1"))
+            except ValueError as exc:
+                raise RuntimeError("ANIDB_CLIENT_VERSION must be a positive integer") from exc
+            bundle["anidb"] = AniDBProvider(
+                client=client, client_name=anidb_client_name,
+                client_version=anidb_client_version,
+            )
+        else:
+            bundle["anidb"] = None
     else:
         bundle = dict(provider_bundle)
     app.state.providers, app.state.last_provider_status = bundle, {}
@@ -268,10 +283,37 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 # exception text may contain request details and is not exposed.
                 return None
 
-        nekobt_media_id, tsukihime_anime_id = await asyncio.gather(
+        mal_ids = [item.value for item in selected.external_ids if item.namespace.casefold() == "mal"]
+
+        async def resolve_tsukihime_identity():
+            method = getattr(bundle.get("tsukihime"), "resolve_anime_identity", None)
+            if not callable(method) or len(mal_ids) != 1 or not mal_ids[0].isdigit():
+                return None
+            try:
+                return await asyncio.wait_for(
+                    method(request.selected_anilist_id, int(mal_ids[0])), timeout=5.0
+                )
+            except Exception:
+                return None
+
+        nekobt_media_id, tsukihime_identity = await asyncio.gather(
             resolve_provider("nekobt", "resolve_media_id"),
-            resolve_provider("tsukihime", "resolve_anime_id"),
+            resolve_tsukihime_identity(),
         )
+        if tsukihime_identity is not None and all(
+            isinstance(value, int) and not isinstance(value, bool) and value > 0
+            for value in (
+                getattr(tsukihime_identity, "tsukihime_id", None),
+                getattr(tsukihime_identity, "anilist_id", None),
+                getattr(tsukihime_identity, "mal_id", None),
+                getattr(tsukihime_identity, "anidb_id", None),
+            )
+        ) and tsukihime_identity.anilist_id == request.selected_anilist_id \
+                and len(mal_ids) == 1 and tsukihime_identity.mal_id == int(mal_ids[0]):
+            tsukihime_anime_id = str(tsukihime_identity.tsukihime_id)
+        else:
+            tsukihime_identity = None
+            tsukihime_anime_id = await resolve_provider("tsukihime", "resolve_anime_id")
 
         searchable_providers = []
         opts = {}
@@ -319,6 +361,97 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         warnings = apply_seadex_lookup(verified, sea, anime_identity=identity.identity_key) if verified else []
         report.providers["seadex"] = ProviderResult("seadex", sea.status, error=sea.error,
             retry_after_seconds=sea.retry_after_seconds, warnings=list(sea.warnings) + warnings)
+
+        anidb_warnings: list[str] = []
+        if "anidb" in bundle:
+            anidb_provider = bundle.get("anidb")
+            batch_releases = [release for release in verified if release.is_batch and release.files]
+            if not batch_releases:
+                anidb_result = ProviderResult(
+                    "anidb", ProviderStatus.EMPTY,
+                    warnings=["Episode resolution skipped: no verified batch manifest is available."],
+                )
+            elif request.season_number is None:
+                anidb_result = ProviderResult(
+                    "anidb", ProviderStatus.EMPTY,
+                    warnings=["Episode resolution skipped: the request did not specify a season number."],
+                )
+            elif tsukihime_identity is None:
+                anidb_result = ProviderResult(
+                    "anidb", ProviderStatus.UNAVAILABLE,
+                    error="Exact AniList/MAL/AniDB crosswalk unavailable; episode resolution suppressed.",
+                )
+            elif anidb_provider is None:
+                anidb_result = ProviderResult(
+                    "anidb", ProviderStatus.UNAVAILABLE,
+                    error="ANIDB_CLIENT_NAME is not configured with a registered AniDB HTTP API client.",
+                )
+            else:
+                try:
+                    anidb_lookup = await asyncio.wait_for(
+                        anidb_provider.get_anime_for_candidate(selected, tsukihime_identity.anidb_id),
+                        timeout=20.0,
+                    )
+                except Exception:
+                    anidb_lookup = None
+                if (anidb_lookup is None or anidb_lookup.status != ProviderStatus.OK
+                        or anidb_lookup.anime is None or anidb_lookup.mapping is None
+                        or anidb_lookup.mapping.anilist_id != request.selected_anilist_id
+                        or anidb_lookup.mapping.anidb_id != tsukihime_identity.anidb_id
+                        or anidb_lookup.mapping.matched_namespace.casefold() != "mal"
+                        or len(mal_ids) != 1 or anidb_lookup.mapping.matched_value != mal_ids[0]):
+                    status = anidb_lookup.status if anidb_lookup is not None else ProviderStatus.UNAVAILABLE
+                    error = anidb_lookup.error if anidb_lookup is not None else "AniDB lookup failed or timed out."
+                    anidb_result = ProviderResult(
+                        "anidb", status, error=error,
+                        retry_after_seconds=getattr(anidb_lookup, "retry_after_seconds", None),
+                        warnings=list(getattr(anidb_lookup, "warnings", ()) or ()) + [
+                            "No batch file was episode-bound because the exact AniDB/MAL mapping was not confirmed."
+                        ],
+                    )
+                else:
+                    binding_evidence = (
+                        f"AniDB anime {tsukihime_identity.anidb_id} exact MAL {mal_ids[0]} / "
+                        f"AniList {request.selected_anilist_id} crosswalk; season {request.season_number} "
+                        "is the explicitly selected search season."
+                    )
+                    bindings = tuple(
+                        EpisodeBinding(
+                            anidb_episode_id=episode.anidb_episode_id,
+                            season_number=request.season_number,
+                            evidence=binding_evidence,
+                        )
+                        for episode in anidb_lookup.anime.episodes
+                        if episode.episode_type == EpisodeType.TV and episode.episode_number is not None
+                    )
+                    resolver = EpisodeResolver()
+                    resolved_files = 0
+                    for release in batch_releases:
+                        if release.season_number is None:
+                            release.season_number = request.season_number
+                        if release.season_number != request.season_number:
+                            anidb_warnings.append(
+                                f"Skipped batch '{release.title}': release season conflicts with selected season."
+                            )
+                            continue
+                        try:
+                            outcomes = resolve_batch_manifest(
+                                release, identity, anidb_lookup.mapping, anidb_lookup.anime,
+                                resolver, bindings=bindings,
+                            )
+                        except (TypeError, ValueError) as exc:
+                            anidb_warnings.append(f"Batch '{release.title}' episode resolution rejected: {exc}")
+                            continue
+                        release.external_ids["episode_resolution_outcomes"] = outcomes
+                        resolved_files += sum(item.get("status") == "RESOLVED" for item in outcomes)
+                    anidb_warnings.extend(list(anidb_lookup.warnings))
+                    anidb_warnings.append(
+                        f"Episode resolver mapped {resolved_files} batch files across {len(batch_releases)} verified manifests."
+                    )
+                    anidb_result = ProviderResult(
+                        "anidb", ProviderStatus.OK, warnings=anidb_warnings,
+                    )
+            report.providers["anidb"] = anidb_result
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
@@ -327,7 +460,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             "episodes": identity.episodes, "confirmed_by": "user"},
             "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
             "provider_status": list(app.state.last_provider_status.values()),
-            "warnings": list(lookup.warnings) + warnings}
+            "warnings": list(lookup.warnings) + warnings + anidb_warnings}
 
     static_dir = Path(__file__).with_name("static")
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
