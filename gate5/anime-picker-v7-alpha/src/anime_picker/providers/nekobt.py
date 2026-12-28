@@ -10,6 +10,38 @@ class NekoBTProvider(HttpProvider):
     name = "nekobt"
     BASE = "https://nekobt.to/api/v1"
 
+    async def resolve_media_id(self, anilist_id: int) -> str | None:
+        """Resolve a provider-native media_id from an exact AniList ID.
+
+        Fail closed: an absent, malformed, or mismatched mapping is never
+        converted into an unscoped search.
+        """
+        if isinstance(anilist_id, bool) or int(anilist_id) <= 0:
+            return None
+        try:
+            response = await self.client.get(
+                f"{self.BASE}/media/resolve",
+                params={"id": f"anilist-{int(anilist_id)}"},
+            )
+            if response.status_code == 429:
+                return None
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict):
+            return None
+        returned_id = data.get("anilist_id")
+        try:
+            returned_id = int(returned_id)
+        except (TypeError, ValueError):
+            return None
+        media_id = data.get("media_id")
+        if returned_id != int(anilist_id) or not isinstance(media_id, str) or not media_id.strip():
+            return None
+        return media_id.strip()
+
     async def search(self, query: str, *, limit: int = 50, sort_by: str = "best", ssid: str | None = None,
                      batch: bool | None = None, media_id: str | None = None, hardsub: bool | None = None,
                      otl: bool | None = None, mtl: bool | None = None) -> ProviderResult:
