@@ -329,3 +329,14 @@ This section supersedes older statements above that say live provider smoke was 
 - PR Run #344: all four jobs SUCCESS; regression **157 passed in 0.35s**; provider smoke **6/6**; AniDB crosswalk PASS; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52248532547
 - Live resolver evidence artifacts: Push ID `18031515815`; PR ID `18030288018`. The Push artifact was downloaded and inspected; it contains the 10 NekoBT S02, 28 TsukiHime S01, and 10 TsukiHime S02 resolved AniDB episode IDs.
 - Gate 6 remaining work is the broader optional-field/type schema review; UI/API integration and release hardening remain Gate 7/8. PR #1 remains Draft/open/unmerged.
+
+
+## Gate 7 API rate-limit update — 2026-12-28
+
+- Added in-process per-peer-IP fixed-window throttling for `/api/*`, default 60 requests per 60 seconds.
+- Configuration: `ANIME_PICKER_RATE_LIMIT`, `ANIME_PICKER_RATE_WINDOW_SECONDS`.
+- Returns HTTP 429 with `Retry-After` and quota headers. `/healthz` is excluded. Forwarded IP headers are ignored.
+- Added API regression coverage for quota behavior and headers.
+- Deployment notes explicitly retain reverse-proxy/distributed rate limiting as a production requirement; in-memory counters are process-local.
+- CSP remains open pending externalization or nonce/hash-based treatment of inline UI assets.
+- Awaiting CI on this commit; Gate 7 remains IN PROGRESS.
