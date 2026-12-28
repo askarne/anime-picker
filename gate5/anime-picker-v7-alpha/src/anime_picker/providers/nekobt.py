@@ -69,6 +69,7 @@ class NekoBTProvider(HttpProvider):
                 warnings.append(f"batch {provider_id}: file manifest could not be normalized")
                 return
             release.files = enriched.files
+            release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
             release.external_ids["detail_enriched"] = True
 
         await asyncio.gather(*(enrich_batch(item) for item in items))
