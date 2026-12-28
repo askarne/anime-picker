@@ -122,12 +122,22 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
 
 
 def _is_non_episode_extra(path: str) -> bool:
-    """Recognize conventional OP/ED assets without treating them as episodes."""
-    name = path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].casefold()
+    """Recognize extras by directory as well as conventional OP/ED filenames."""
+    normalized = path.replace(chr(92), "/")
+    parts = [part.strip().casefold() for part in normalized.split("/") if part.strip()]
+    extra_dirs = {
+        "extra", "extras", "bonus", "bonus features", "featurettes",
+        "behind the scenes", "trailers", "samples",
+    }
+    if any(part in extra_dirs for part in parts[:-1]):
+        return True
+    name = parts[-1] if parts else ""
     return bool(re.search(
-        r"(?:^|[ ._\-\[\]()])(?:ncop|nced|op|ed)\d*(?:$|[ ._\-\[\]()])",
+        r"(?:^|[ ._\\-\\[\\]()])(?:ncop|nced|op|ed)\\d*(?:$|[ ._\\-\\[\\]()])",
         name,
-    ) or re.search(r"(?:^|[ ._\-])(?:opening|ending|creditless)(?:$|[ ._\-])", name))
+    ) or re.search(r"(?:^|[ ._\\-])(?:opening|ending|creditless)(?:$|[ ._\\-])", name))
+
+
 def _manifest_integrity_status(release: Release) -> str | None:
     files = release.files
     declared_count = release.external_ids.get("manifest_declared_file_count")
