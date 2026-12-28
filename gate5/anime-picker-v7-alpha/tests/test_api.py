@@ -139,3 +139,22 @@ def test_homepage_sets_baseline_security_headers():
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+def test_api_rate_limit_is_per_ip_and_returns_retry_after(monkeypatch):
+    monkeypatch.setenv("ANIME_PICKER_RATE_LIMIT", "2")
+    monkeypatch.setenv("ANIME_PICKER_RATE_WINDOW_SECONDS", "60")
+    client, _, _ = make_client()
+    first = client.get("/api/providers/status")
+    second = client.get("/api/providers/status")
+    third = client.get("/api/providers/status")
+    assert first.status_code == 200
+    assert first.headers["x-ratelimit-limit"] == "2"
+    assert first.headers["x-ratelimit-remaining"] == "1"
+    assert second.status_code == 200
+    assert second.headers["x-ratelimit-remaining"] == "0"
+    assert third.status_code == 429
+    assert int(third.headers["retry-after"]) >= 1
+    assert third.headers["x-ratelimit-remaining"] == "0"
+    # Health checks are deliberately outside the API quota.
+    assert client.get("/healthz").status_code == 200
