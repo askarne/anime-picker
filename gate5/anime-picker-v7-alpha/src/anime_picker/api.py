@@ -340,6 +340,23 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             tsukihime_identity = None
             tsukihime_anime_id = await resolve_provider("tsukihime", "resolve_anime_id")
 
+        # AniMap is a second exact-ID crosswalk path if TsukiHime's resolver is unavailable.
+        anime_tosho_anidb_id = tsukihime_identity.anidb_id if tsukihime_identity is not None else None
+        animap = bundle.get("animap")
+        animap_result = None
+        if animap is not None:
+            try:
+                expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
+                animap_result = await asyncio.wait_for(animap.anisearch(
+                    request.selected_anilist_id, expected_mal_id=expected_mal,
+                    expected_anidb_id=anime_tosho_anidb_id), timeout=15)
+                if (anime_tosho_anidb_id is None and animap_result.status == ProviderStatus.OK
+                        and type(animap_result.anidb_id) is int and animap_result.anidb_id > 0
+                        and expected_mal is not None and animap_result.mal_id == expected_mal):
+                    anime_tosho_anidb_id = animap_result.anidb_id
+            except (asyncio.TimeoutError, ValueError, TypeError):
+                animap_result = None
+
         searchable_providers = []
         opts = {}
         provider_resolution_failures = {}
@@ -374,8 +391,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
         if bundle.get("animetosho_new") is not None:
             searchable_providers.append(bundle["animetosho_new"])
-            if tsukihime_identity is not None:
-                opts["animetosho_new"] = {"anidb_aid": tsukihime_identity.anidb_id}
+            if anime_tosho_anidb_id is not None:
+                opts["animetosho_new"] = {"anidb_aid": anime_tosho_anidb_id}
         if bundle.get("tokyotosho") is not None:
             searchable_providers.append(bundle["tokyotosho"])
         if bundle.get("tokyoinsider") is not None:
@@ -399,8 +416,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and isinstance(raw, dict)
                 and raw.get("media_id") == nekobt_media_id
             ) or (
-                release.provider == "animetosho_new" and tsukihime_identity is not None
-                and release.external_ids.get("raw_anidb_aid") == tsukihime_identity.anidb_id
+                release.provider == "animetosho_new" and anime_tosho_anidb_id is not None
+                and release.external_ids.get("raw_anidb_aid") == anime_tosho_anidb_id
             ) or (
                 release.provider == "tsukihime" and tsukihime_anime_id is not None
                 and isinstance(raw, dict)
@@ -598,19 +615,13 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             except (asyncio.TimeoutError, ValueError, TypeError):
                 crosswalks[name] = {"status": "UNAVAILABLE"}
         await asyncio.gather(collect_crosswalk("kitsu"), collect_crosswalk("aniworks"))
-        animap = bundle.get("animap")
-        if animap is not None:
-            try:
-                expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
-                expected_anidb = tsukihime_identity.anidb_id if tsukihime_identity is not None else None
-                result = await asyncio.wait_for(animap.anisearch(request.selected_anilist_id,
-                    expected_mal_id=expected_mal, expected_anidb_id=expected_anidb), timeout=15)
-                from dataclasses import asdict
-                data = asdict(result)
-                data["status"] = result.status.value
-                crosswalks["anisearch"] = data
-            except (asyncio.TimeoutError, ValueError, TypeError):
-                crosswalks["anisearch"] = {"status": "UNAVAILABLE", "warnings": ["AniMap/aniSearch lookup failed"]}
+        if animap_result is not None:
+            from dataclasses import asdict
+            data = asdict(animap_result)
+            data["status"] = animap_result.status.value
+            crosswalks["anisearch"] = data
+        elif animap is not None:
+            crosswalks["anisearch"] = {"status": "UNAVAILABLE", "warnings": ["AniMap/aniSearch lookup failed"]}
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
