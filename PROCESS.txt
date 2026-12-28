@@ -381,3 +381,22 @@ Before editing any source-of-truth document, fetch its latest branch version and
   * PR Run #275 — SUCCESS.
   * هذا يؤكد أن سجل العملية السابق لا يكسر regression، لكنه لا يغطي تعديل smoke الجديد.
 - الخطوة التالية: انتظر CI على commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، ثم راجع live-provider-smoke logs/artifact تحديداً.
+
+
+11.1 نتيجة live smoke بعد إضافة TsukiHime S02 (run 2026-12-28)
+- Push Run #277 على workflow commit 5b564e2a3d21e93eb27579257b67ccfe2692a4b9:
+  https://github.com/askarne/anime-picker/actions/runs/52238257494
+- Pull Request Run #278 على نفس commit:
+  https://github.com/askarne/anime-picker/actions/runs/52238263494
+- live-provider-smoke job: SUCCESS في التشغيلين.
+- سجل logs للـ Push Run يثبت:
+  * NekoBT search HTTP 200، rows=2.
+  * TsukiHime search HTTP 200، rows=2.
+  * NekoBT detail HTTP 200، files=12.
+  * TsukiHime S01 detail HTTP 200، files=28.
+  * TsukiHime S02 detail ID 26062 HTTP 200، files=10.
+  * SeaDex lookup HTTP 200، entries=1.
+  * Live provider smoke passed: 6/6 operations.
+- TsukiHime S02 file manifest تحقق من الأسماء S02E01..S02E10 ومن مجموع 3,206,426,111 bytes.
+- Regression job في Run #277/#278 كان لا يزال IN_PROGRESS وقت هذا التحديث؛ لا تضع نتيجة full suite بعد.
+- آخر تحديث لهذا السجل: commit 98e85455c1ed82ec89785ea6f492a316dfcdc02c.
