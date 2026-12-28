@@ -36,7 +36,7 @@ def _title_key(title: str) -> str:
 
 
 def _fingerprint(release: Release) -> tuple:
-    resolved_keys = tuple(sorted(
+    resolved_keys = tuple(sorted([
         (
             key.season_number,
             key.episode_type.value,
@@ -44,8 +44,8 @@ def _fingerprint(release: Release) -> tuple:
             key.absolute_number,
         )
         for key in release.resolved_episode_keys
-    , key=repr))
-    file_manifest = tuple(sorted(
+    ], key=repr))
+    file_manifest = tuple(sorted([
         (
             item.path,
             item.size_bytes,
@@ -55,7 +55,7 @@ def _fingerprint(release: Release) -> tuple:
             item.absolute_number,
         )
         for item in release.files
-    , key=repr))
+    ], key=repr))
     return (
         release.anime_identity,
         _title_key(release.title),
@@ -68,7 +68,6 @@ def _fingerprint(release: Release) -> tuple:
         resolved_keys,
         file_manifest,
     )
-
 
 @dataclass(slots=True)
 class DeduplicationReport:
