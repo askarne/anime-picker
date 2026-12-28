@@ -341,3 +341,20 @@ Before editing any source-of-truth document, fetch its latest branch version and
 3. If red, inspect failed job logs and correct the underlying implementation.
 4. Do not begin Gate 7.
 5. Keep this PROCESS.txt updated after every commit and CI run.
+
+
+----------------------------------------------------------------------
+10. تحديث تحقق Regex bridge — 2026-12-28
+----------------------------------------------------------------------
+
+- تم تشخيص الفشل من logs مباشرة: raw regex كان يحتوي double-escaped digit tokens، ولذلك لم يلتقط SxxEyy.
+- Commit الإصلاح: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f.
+- تم التحقق على Python 3.14.10:
+  * Push Run #273 — SUCCESS: https://github.com/askarne/anime-picker/actions/runs/52238069784
+  * Pull Request Run #274 — SUCCESS: https://github.com/askarne/anime-picker/actions/runs/52238075352
+  * Full regression suite: 152 passed in 0.39s.
+  * live-provider-smoke: SUCCESS في كلا المسارين.
+  * artifacts regression JUnit وlive evidence تم رفعهما.
+- هذا يؤكد إصلاح regex والاختبارين السابقين، ولا يعني اكتمال Gate 6 بالكامل.
+- Process log نفسه أُضيف في commit 79c67777217d4663eb82c9895a177170e73e65c1؛ لذلك يلزم انتظار CI على HEAD الذي يحتوي سجل العملية أيضاً.
+- TsukiHime S02 detail ID 26062 ما زال غير مضاف إلى live smoke، والتكامل الكامل للـ season crosswalk ما زال عملاً متبقياً.
