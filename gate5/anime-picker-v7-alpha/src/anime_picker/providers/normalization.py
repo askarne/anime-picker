@@ -37,12 +37,14 @@ def normalize_release(provider: str, row: dict) -> Release | None:
                 magnet_hash = canonical_btih(xt)
                 if magnet_hash:
                     break
-    if info_hash and magnet_hash and info_hash != magnet_hash:
-        # Do not expose a magnet whose torrent identity conflicts with the explicit BTIH.
+    magnet_conflict = bool(info_hash and magnet_hash and info_hash != magnet_hash)
+    if magnet_conflict:
+        # Do not expose or reconstruct a magnet whose torrent identity conflicts
+        # with the explicit BTIH supplied by the provider.
         magnet = ""
     elif not info_hash and magnet_hash:
         info_hash = magnet_hash
-    if not magnet and info_hash:
+    if not magnet and info_hash and not magnet_conflict:
         magnet = f"magnet:?xt=urn:btih:{info_hash}"
     def nonnegative_int(*values):
         for value in values:
