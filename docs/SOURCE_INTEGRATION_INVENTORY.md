@@ -77,3 +77,5 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 - AniMap fallback order is now: AniList-keyed route → MAL-keyed route → Fribb static crosswalk. The AniDB ID is accepted for AnimeTosho NEW only when the crosswalk returns the selected AniList ID and selected MAL ID without conflict; official AniDB resource matching is then checked before episode resolution.
 
 - Live AnimeTosho NEW identity-to-manifest probe (2026-12-28): AniMap/Fribb crosswalk confirmed AniList 154587 ↔ MAL 52991 ↔ AniDB 17617; /json/v1/series/anidb/17617 returned HTTP 200 with one sample release; the BTIH-first torrent detail endpoint returned HTTP 200 with a 28-file manifest. The probe stores only IDs and file counts, not hashes or magnets.
+
+- Gate 7 regression on 2026-12-28: 266 tests passed; 49 non-failing dependency/deprecation warnings. The separate Gate 6 full run passed unit/regression, local browser smoke, live browser journey, live provider smoke, AniDB crosswalk and 3/3 live manifest episode-resolution checks.
