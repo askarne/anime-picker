@@ -76,7 +76,7 @@ def _has_multi_video_manifest(files: Any) -> bool:
             path = str(item.get("path") or item.get("name") or item.get("filename") or "")
         else:
             path = str(item or "")
-        suffix = path.replace("\\\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)
+        suffix = path.replace(chr(92), "/").rsplit("/", 1)[-1].rsplit(".", 1)
         if len(suffix) == 2 and suffix[-1].casefold() in _VIDEO_EXTENSIONS:
             video_count += 1
             if video_count > 1:
@@ -160,7 +160,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         source_providers=[provider], source_urls=[page_url] if page_url else [],
         provider_ids={provider: str(tid)} if tid is not None else {},
         external_ids={provider: str(tid) if tid is not None else None,
-        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _manifest_file_count(row.get("filecount", row.get("file_count"))), "raw": row})
+        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _manifest_file_count(row.get("filecount", row.get("file_count"))), "batch_classification_evidence": ("explicit_provider_batch_flag" if explicit_batch else "multi_video_file_manifest" if manifest_batch else None), "raw": row})
 
 
 def invalid_result(provider: str, message: str) -> ProviderResult:
