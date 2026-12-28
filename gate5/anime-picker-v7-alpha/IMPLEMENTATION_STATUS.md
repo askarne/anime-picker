@@ -1,5 +1,17 @@
 # Anime Picker v7 — Implementation Status
 
+## Current Gate 6 acceptance status — 2026-12-28
+
+- **Gate 6 acceptance: COMPLETE** on the defined acceptance matrix; latest PR head before this documentation update: `9d0d3046acc8ee7baaff38e36f239f048589a7cf`.
+- Push CI #360: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.40s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249147560
+- PR CI #363: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.61s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249186935
+- Official AniDB crosswalks: S01 AID 17617 / MAL 52991 / AniList 154587 (28 episodes); S02 AID 18886 / MAL 59978 / AniList 182255 (10 episodes). The 38 real episode IDs are preserved in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`.
+- Live manifest integration: NekoBT S02 10/10; TsukiHime S01 28/28; TsukiHime S02 10/10. OP3/ED3 remain non-episode extras. No positional use of NekoBT media_episode_ids.
+- Optional-field review: strict tests now reject malformed provider rows and malformed SeaDex optional fields; live smoke validates the observed NekoBT, TsukiHime, and all returned SeaDex entries/torrents/files. This is representative live-sample coverage, not a claim that every future provider record is schema-identical.
+- PR #1 remains **Draft/open/unmerged**. Gate 7 (UI & Integration) and Gate 8 (Regression & Release) have **not started** and require the user's approval.
+- The historical sections below document prior milestones; where their status differs, this current section and the later dated verification records supersede them.
+
+
 **Build:** Core Alpha + SeaDex Gate 1 + AniList Gate 2 + Identity Gate 3 + AniDB Gate 4  
 **Date:** 2026-12-27  
 **Status:** isolated development branch; v5/v6 archives remain unchanged.
