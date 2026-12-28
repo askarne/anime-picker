@@ -1,4 +1,4 @@
-from anime_picker.domain import EpisodeType, Release, ReleaseKind
+from anime_picker.domain import EpisodeType, FileEntry, Release, ReleaseKind, SeaDexState
 from anime_picker.ranking import build_ranked_report
 
 
@@ -16,14 +16,87 @@ def test_seasons_and_anime_identity_do_not_collide():
     assert report["smallest_web_per_episode"]["2:TV:1"]["smallest"]["size_bytes"] == 50
 
 
+def test_missing_identity_is_not_a_wildcard():
+    items = [r("identified", 1, 1, 100), r("unknown", 1, 1, 1, anime=None)]
+    report = build_ranked_report(items, anime_identity="anilist:1")
+    assert [x["title"] for x in report["best_overall"]] == ["identified"]
+    assert report["diagnostics"]["rejected_candidates"]["identity_missing"] == 1
+
+
 def test_smallest_web_never_falls_back_to_bluray():
     items = [r("S1E1 BD", 1, 1, 10, ReleaseKind.BLURAY)]
     report = build_ranked_report(items, anime_identity="anilist:1")
     assert report["smallest_web_per_episode"] == {}
 
 
-def test_bluray_batch_requires_known_matching_season():
-    items = [r("unknown batch", None, None, 10, ReleaseKind.BLURAY, batch=True),
-             r("season batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)]
-    report = build_ranked_report(items, anime_identity="anilist:1")
+def test_bluray_batch_requires_known_matching_season_and_resolved_manifest():
+    unknown = r("unknown batch", None, None, 10, ReleaseKind.BLURAY, batch=True)
+    resolved = r("season batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    resolved.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, evidence="fixture"),
+        FileEntry("S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99, evidence="fixture"),
+    ]
+    report = build_ranked_report([unknown, resolved], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"]["size_bytes"] == 20
+    assert report["diagnostics"]["batch_rejections"]["unknown_batch_season"] == 1
+
+
+def test_multiseason_batch_is_rejected():
+    batch = r("mixed batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_number=1),
+        FileEntry("S02E01.mkv", 10, season_number=2, episode_number=1),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["multi_season_or_mismatched_batch"] == 1
+
+
+def test_unresolved_batch_manifest_is_rejected():
+    batch = r("unresolved batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [FileEntry("unknown.mkv", 20, season_number=None)]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+
+
+def test_identical_hashes_deduplicate_and_preserve_provenance():
+    a = r("Release S01E01 WEB", 1, 1, 100)
+    b = r("Release S01E01 WEB", 1, 1, 100)
+    a.info_hash = "a" * 40
+    b.info_hash = "a" * 40
+    b.provider = "provider-b"
+    b.page_url = "https://provider-b.example/release"
+    report = build_ranked_report([a, b], anime_identity="anilist:1")
+    assert report["diagnostics"]["deduplicated_candidates"] == 1
+    assert report["best_overall"][0]["source_providers"] == ["provider-b", "test"]
+    assert report["best_overall"][0]["source_urls"] == ["https://provider-b.example/release"]
+
+
+def test_different_hashes_are_never_collapsed_by_title():
+    a = r("Same title S01E01 WEB", 1, 1, 100)
+    b = r("Same title S01E01 WEB", 1, 1, 100)
+    a.info_hash = "a" * 40
+    b.info_hash = "b" * 40
+    report = build_ranked_report([a, b], anime_identity="anilist:1")
+    assert len(report["best_overall"]) == 2
+
+
+def test_seadex_state_is_retained_and_explained():
+    best = r("best", 1, 1, 100)
+    alt = r("alt", 1, 2, 100)
+    unmuxed = r("unmuxed", 1, 3, 100)
+    best.seadex_state = SeaDexState.BEST
+    alt.seadex_state = SeaDexState.ALT
+    unmuxed.seadex_state = SeaDexState.UNMUXED
+    report = build_ranked_report([unmuxed, alt, best], anime_identity="anilist:1")
+    assert [x["seadex_state"] for x in report["best_overall"]] == ["BEST", "ALT", "UNMUXED"]
+    assert "requires processing" in report["best_overall"][2]["ranking_explanation"]
+
+
+def test_zero_size_cannot_win():
+    items = [r("zero", 1, 1, 0), r("valid", 1, 1, 10)]
+    report = build_ranked_report(items, anime_identity="anilist:1")
+    assert report["smallest_web_per_episode"]["1:TV:1"]["smallest"]["title"] == "valid"
+    assert report["diagnostics"]["rejected_candidates"]["invalid_size"] == 1
