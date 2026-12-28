@@ -17,6 +17,13 @@ class FakeAniList:
 class FakeProvider:
     def __init__(self, name, items):
         self.name, self.items, self.calls = name, items, []
+        self.resolution_calls = []
+    async def resolve_media_id(self, anilist_id):
+        self.resolution_calls.append(("media", anilist_id))
+        return f"media-{anilist_id}"
+    async def resolve_anime_id(self, anilist_id):
+        self.resolution_calls.append(("anime", anilist_id))
+        return str(anilist_id + 1000)
     async def search(self, query, **options):
         self.calls.append((query, options))
         return ProviderResult(self.name, ProviderStatus.OK, items=list(self.items))
@@ -78,6 +85,10 @@ def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
     assert payload["report"]["best_overall"][0]["provider"] == "nekobt"
     assert "magnet" not in response.text
     assert nekobt.calls and tsukihime.calls
+    assert nekobt.calls[0][1]["media_id"] == "media-101"
+    assert tsukihime.calls[0][1]["anime_id"] == "1101"
+    assert nekobt.resolution_calls == [("media", 101)]
+    assert tsukihime.resolution_calls == [("anime", 101)]
 
 def test_provider_options_are_isolated():
     client, nekobt, tsukihime = make_client([])
@@ -85,8 +96,35 @@ def test_provider_options_are_isolated():
     assert response.status_code == 200
     assert nekobt.calls[0][1].get("limit") == 30
     assert "ssid" not in nekobt.calls[0][1]
+    assert nekobt.calls[0][1]["media_id"] == "media-101"
     assert tsukihime.calls[0][1].get("limit") == 30
     assert "ssid" not in tsukihime.calls[0][1]
+    assert tsukihime.calls[0][1]["anime_id"] == "1101"
+
+def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
+    class NoResolver:
+        def __init__(self, name):
+            self.name = name
+            self.called = False
+        async def search(self, query, **options):
+            self.called = True
+            raise AssertionError("unscoped search must never run")
+
+    nekobt, tsukihime = NoResolver("nekobt"), NoResolver("tsukihime")
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": tsukihime, "seadex": FakeSeaDex()})
+    response = TestClient(app).post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101
+    })
+    assert response.status_code == 200
+    assert nekobt.called is False
+    assert tsukihime.called is False
+    statuses = {item["provider"]: item for item in response.json()["provider_status"]}
+    assert statuses["nekobt"]["status"] == "UNAVAILABLE"
+    assert statuses["tsukihime"]["status"] == "UNAVAILABLE"
+    assert "unscoped search suppressed" in statuses["nekobt"]["error"]
+    assert "unscoped search suppressed" in statuses["tsukihime"]["error"]
+
 
 def test_search_rejects_invalid_selected_anilist_id():
     client, _, _ = make_client()
@@ -218,6 +256,12 @@ def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
     class SlowProvider:
         def __init__(self, name):
             self.name = name
+
+        async def resolve_media_id(self, anilist_id):
+            return "s-test"
+
+        async def resolve_anime_id(self, anilist_id):
+            return "284"
 
         async def search(self, query, **options):
             started.set()
