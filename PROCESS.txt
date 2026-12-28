@@ -543,3 +543,16 @@ Synthetic resolver contract test added:
 - Fix commit: c1377ff2b61e11c6475410b50e12b2037c023e3b.
 - لا تعتبر اختبار S02 ناجحاً حتى CI على هذا الإصلاح يمر.
 - لا يوجد دليل على خلل في resolver أو bridge من هذا الفشل؛ traceback حدد خطأ assertion في test code.
+
+
+15.2 نتيجة إصلاح اختبار S02 — 2026-12-28
+- تم تصحيح assertion ليستخدم FileEntry dataclass attributes.
+- Push Run #296 على code commit c1377ff2b61e11c6475410b50e12b2037c023e3b: SUCCESS.
+  https://github.com/askarne/anime-picker/actions/runs/52239858775
+- PR Run #297 على نفس code commit: SUCCESS.
+  https://github.com/askarne/anime-picker/actions/runs/52239864841
+- Full regression suite: 153 passed in 0.57s على Python 3.14.10.
+- Live provider smoke: 6/6 operations passed في التشغيلين.
+- هذا يثبت synthetic S02 AniDB→Gate5 EpisodeResolver→Gate6 manifest contract test؛ لا يثبت أن episode IDs الاصطناعية هي AniDB IDs حقيقية أو أن live AniDB XML قد تم جلبه.
+- PROCESS-only follow-up commit بعد ذلك: aef0b19bf34fae9102b401f42706e46ced75a73f.
+- PR #1 ما زال Draft/open/unmerged.
