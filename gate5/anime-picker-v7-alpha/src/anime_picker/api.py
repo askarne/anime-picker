@@ -1,6 +1,7 @@
 from __future__ import annotations
 import asyncio
 import os
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -68,6 +69,45 @@ def _anilist_ids(value: Any) -> set[int]:
         for child in value:
             found.update(_anilist_ids(child))
     return found
+
+def _provider_search_query(query: str, candidate: Any) -> str:
+    """Choose a compact title token for provider search, alongside exact ID filters.
+
+    Provider search endpoints often use token/substring matching and can miss
+    releases when the user's full title contains season suffixes. The provider
+    native ID remains the actual scope; this term only broadens recall inside
+    that already-resolved anime.
+    """
+    stopwords = {
+        "a", "an", "and", "of", "the", "no", "to", "in", "on",
+        "season", "series", "part", "cour", "second", "third",
+        "first", "final", "movie", "special", "tv", "ova", "ona",
+        "s", "2nd", "3rd", "1st",
+    }
+    titles = [
+        query,
+        getattr(getattr(candidate, "title", None), "romaji", ""),
+        getattr(getattr(candidate, "title", None), "english", ""),
+        getattr(getattr(candidate, "title", None), "native", ""),
+        *getattr(candidate, "synonyms", ()),
+    ]
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for title in titles:
+        if not isinstance(title, str):
+            continue
+        for token in re.findall(r"[^\\W_]+", title, flags=re.UNICODE):
+            normalized = token.casefold()
+            if len(normalized) < 3 or normalized in stopwords or normalized.isdigit():
+                continue
+            if normalized not in seen:
+                seen.add(normalized)
+                tokens.append(token)
+    if not tokens:
+        return query.strip()[:200]
+    # Stable tie-break: prefer the first longest informative token encountered.
+    return max(tokens, key=len)[:200]
+
 
 def _public_release(r: Any) -> dict:
     return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
@@ -260,8 +300,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         orchestrator = SearchOrchestrator(
             searchable_providers, timeout_seconds=14.0, max_concurrency=2
         )
+        provider_query = _provider_search_query(request.query.strip(), selected)
         report = await orchestrator.search(
-            request.query.strip(), provider_options=opts, limit=request.limit
+            provider_query, provider_options=opts, limit=request.limit
         )
         report.providers.update(provider_resolution_failures)
         verified, unverified = [], []
