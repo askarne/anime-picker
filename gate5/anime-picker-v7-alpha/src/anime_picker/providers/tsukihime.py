@@ -54,8 +54,13 @@ class TsukiHimeProvider(HttpProvider):
             # fallback for compatible response variants.
             detail = detail_payload.get("data") if isinstance(detail_payload, dict) else None
             if not isinstance(detail, dict):
-                detail_rows = rows_from_payload(detail_payload)
-                detail = detail_rows[0] if detail_rows else None
+                # Some live TsukiHime responses expose the torrent detail object
+                # directly at the JSON root rather than under "data".
+                if isinstance(detail_payload, dict) and isinstance(detail_payload.get("files"), list):
+                    detail = detail_payload
+                else:
+                    detail_rows = rows_from_payload(detail_payload)
+                    detail = detail_rows[0] if detail_rows else None
             if not isinstance(detail, dict):
                 warnings.append(f"batch {provider_id}: invalid or empty detail response")
                 return
