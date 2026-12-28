@@ -10,6 +10,33 @@ class TsukiHimeProvider(HttpProvider):
     name = "tsukihime"
     BASE = "https://api.tsukihime.org/v1"
 
+    async def resolve_anime_id(self, anilist_id: int) -> str | None:
+        """Resolve TsukiHime's numeric anime ID from an exact AniList ID.
+
+        The mapping response is accepted only when it confirms the requested
+        AniList ID. Failure never falls back to an unfiltered torrent search.
+        """
+        if isinstance(anilist_id, bool) or int(anilist_id) <= 0:
+            return None
+        try:
+            response = await self.client.get(f"{self.BASE}/animes/anilist/{int(anilist_id)}")
+            if response.status_code == 429:
+                return None
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+        if not isinstance(payload, dict):
+            return None
+        try:
+            returned_anilist = int(payload.get("anilist"))
+            provider_id = int(payload.get("id"))
+        except (TypeError, ValueError):
+            return None
+        if returned_anilist != int(anilist_id) or provider_id <= 0:
+            return None
+        return str(provider_id)
+
     async def search(self, query: str, *, limit: int = 50, offset: int = 0, anime_id: str | None = None,
                      group_id: str | None = None, audiolang: str | None = None, sublang: str | None = None) -> ProviderResult:
         params: dict[str, Any] = {"q": query[:200], "limit": min(max(int(limit), 1), 100), "offset": max(0, int(offset))}
