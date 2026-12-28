@@ -63,8 +63,8 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     title = str(row.get("title") or row.get("name") or "").strip()
     if not title: return None
     size_raw = row.get("totalsize", row.get("filesize", row.get("total_size", row.get("size_bytes", row.get("size", 0)))))
-    try: size = max(0, int(size_raw or 0))
-    except (TypeError, ValueError): size = 0
+    parsed_release_size = _coerce_integer(size_raw)
+    size = max(0, parsed_release_size) if parsed_release_size is not None else 0
     parsed = parse_release_title(title, batch_hint=bool(row.get("batch") or row.get("is_batch")))
     raw_info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip()
     info_hash = canonical_btih(raw_info_hash) or ""
@@ -87,8 +87,9 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         magnet = f"magnet:?xt=urn:btih:{info_hash}"
     def nonnegative_int(*values):
         for value in values:
-            try: return max(0, int(value or 0))
-            except (TypeError, ValueError): pass
+            parsed_value = _coerce_integer(value)
+            if parsed_value is not None:
+                return max(0, parsed_value)
         return 0
     tid = row.get("id")
     page_url = str(row.get("url") or row.get("page_url") or "")
