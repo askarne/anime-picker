@@ -286,3 +286,22 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - SeaDex sample: one matching AniList entry, two expanded torrent records, ten files per torrent. `isBest` and `dualAudio` are boolean when present; each file has a non-empty name and positive integer length.
 - CI run #249 passed on Python 3.14.10 with **146 tests passed in 0.45s** and all **5/5** live operations passing: https://github.com/askarne/anime-picker/actions/runs/52236474634
 - These are sample-level manifest integrity checks. They do not establish Episode Resolver-confirmed season/episode/type mappings, validate every optional field value across all provider records, or guarantee future endpoint stability.
+
+
+## Gate 5 batch-manifest episode binding
+
+Batch file episode identities are attached only through
+`release_discovery.resolve_batch_manifest`. The bridge requires the already
+confirmed `AnimeIdentity`, an explicit AniDB identity mapping, the AniDB anime
+record, and any independently verified `EpisodeBinding` values needed to
+establish season/absolute numbering. Each filename must contain exactly one
+explicit `SxxEyy` token, and its season must equal the release season before
+the resolver is called.
+
+Only a Gate 5 `RESOLVED` result is bound to a file. Ambiguous, unmatched,
+unverified, malformed, or season-conflicting files remain unresolved and
+therefore cannot make a Blu-ray batch eligible. OP/ED assets remain in manifest
+size/offset validation but are not submitted to the episode resolver.
+Provider arrays such as NekoBT `media_episode_ids` are retained as provenance;
+they are never zipped to filenames by array position. SeaDex BTIH matching
+continues to establish curation provenance only, not per-file episode identity.
