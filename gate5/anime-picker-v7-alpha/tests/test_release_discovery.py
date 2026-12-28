@@ -239,7 +239,7 @@ def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
             ),),
         )
     ]
-    warnings = apply_seadex_lookup([matched, title_only], lookup)
+    warnings = apply_seadex_lookup([matched, title_only], lookup, anime_identity="anilist:1")
     assert warnings == []
     assert matched.seadex_state == SeaDexState.BEST
     assert matched.files[0].size_bytes == 4096
@@ -260,6 +260,6 @@ def test_seadex_conflicting_states_are_not_applied():
             SeaDexTorrent("alt", info_hash="c" * 40, is_best=False),
         )),
     ])
-    warnings = apply_seadex_lookup([release], lookup)
+    warnings = apply_seadex_lookup([release], lookup, anime_identity="anilist:1")
     assert len(warnings) == 1
     assert release.seadex_state == SeaDexState.NONE
