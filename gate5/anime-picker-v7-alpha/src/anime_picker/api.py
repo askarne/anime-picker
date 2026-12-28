@@ -507,7 +507,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     )
                 else:
                     binding_evidence = (
-                        f"AniDB anime {tsukihime_identity.anidb_id} exact MAL {mal_ids[0]} / "
+                        f"AniDB anime {anime_tosho_anidb_id} exact MAL {mal_ids[0]} / "
                         f"AniList {request.selected_anilist_id} crosswalk; season {request.season_number} "
                         "is the explicitly selected search season."
                     )
