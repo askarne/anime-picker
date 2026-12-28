@@ -49,7 +49,7 @@ jobs:
 
   live-provider-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - name: Probe public provider APIs (read-only)
         shell: bash
@@ -62,18 +62,18 @@ jobs:
           from urllib.error import HTTPError, URLError
           from urllib.request import Request, urlopen
 
-          TARGETS = [
-              ("nekobt", "https://nekobt.to/api/v1/torrents/search?query=Frieren&limit=2", "search"),
-              ("tsukihime", "https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=2&offset=0", "search"),
-              ("seadex", "https://seadex.moe/api/collections/entries/records?page=1&perPage=20&filter=alID%3D182255&expand=trs&skipTotal=true", "seadex"),
+          SEARCH_TARGETS = [
+              ("nekobt", "https://nekobt.to/api/v1/torrents/search?query=Frieren&limit=2"),
+              ("tsukihime", "https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=2&offset=0"),
           ]
+          SEADEX_URL = "https://seadex.moe/api/collections/entries/records?page=1&perPage=20&filter=alID%3D182255&expand=trs&skipTotal=true"
           SECRET_KEYS = {"magnet", "private_magnet", "download_url", "token", "ssid", "api_key", "apikey"}
 
           def request_json(url):
               for attempt in range(2):
                   req = Request(url, headers={
                       "Accept": "application/json",
-                      "User-Agent": "AnimePicker-Gate6-LiveSmoke/1.1",
+                      "User-Agent": "AnimePicker-Gate6-LiveSmoke/1.2",
                   })
                   try:
                       with urlopen(req, timeout=20) as response:
@@ -118,72 +118,128 @@ jobs:
 
           evidence = []
           failures = 0
-          for name, url, kind in TARGETS:
+          search_rows_by_provider = {}
+
+          for name, url in SEARCH_TARGETS:
               try:
                   status, content_type, payload, byte_count = request_json(url)
-                  if kind == "search":
-                      rows = search_rows(payload)
-                      if rows is None or any(not isinstance(row, dict) for row in rows):
-                          raise RuntimeError("JSON schema mismatch: results must be an array of objects")
-                      record = {
-                          "provider": name,
-                          "status": status,
-                          "content_type": content_type,
-                          "response_bytes": byte_count,
-                          "row_count": len(rows),
-                          "envelope_keys": safe_keys(payload),
-                          "sample_row_keys": [safe_keys(row) for row in rows[:2]],
-                      }
-                      print(f"PASS {name}: HTTP {status}; rows={len(rows)}; schema key metadata captured")
-                  else:
-                      if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
-                          raise RuntimeError("JSON schema mismatch: no PocketBase items array")
-                      items = payload["items"]
-                      if any(not isinstance(item, dict) for item in items):
-                          raise RuntimeError("JSON schema mismatch: PocketBase items must be objects")
-                      wrong_ids = [
-                          item.get("alID") for item in items
-                          if str(item.get("alID")) != "182255"
-                      ]
-                      if wrong_ids:
-                          raise RuntimeError("filter returned records with a different AniList ID")
-                      expanded_rows = []
-                      for item in items:
-                          expanded = item.get("expand")
-                          torrents = expanded.get("trs", []) if isinstance(expanded, dict) else []
-                          if isinstance(torrents, dict):
-                              torrents = [torrents]
-                          if not isinstance(torrents, list):
-                              raise RuntimeError("SeaDex expanded trs has an unexpected shape")
-                          expanded_rows.append({
-                              "torrent_count": len(torrents),
-                              "torrent_keys": [safe_keys(torrent) for torrent in torrents[:3]],
-                          })
-                      record = {
-                          "provider": name,
-                          "status": status,
-                          "content_type": content_type,
-                          "response_bytes": byte_count,
-                          "entry_count": len(items),
-                          "envelope_keys": safe_keys(payload),
-                          "sample_entry_keys": [safe_keys(item) for item in items[:3]],
-                          "expanded_torrents": expanded_rows[:3],
-                      }
-                      print(f"PASS {name}: HTTP {status}; entries={len(items)}; expanded schema key metadata captured")
+                  rows = search_rows(payload)
+                  if rows is None or any(not isinstance(row, dict) for row in rows):
+                      raise RuntimeError("JSON schema mismatch: results must be an array of objects")
+                  if isinstance(payload, dict) and payload.get("error") is True:
+                      raise RuntimeError("provider returned error=true")
+                  search_rows_by_provider[name] = rows
+                  record = {
+                      "provider": name,
+                      "operation": "search",
+                      "status": status,
+                      "content_type": content_type,
+                      "response_bytes": byte_count,
+                      "row_count": len(rows),
+                      "envelope_keys": safe_keys(payload),
+                      "sample_row_keys": [safe_keys(row) for row in rows[:2]],
+                  }
                   evidence.append(record)
+                  print(f"PASS {name} search: HTTP {status}; rows={len(rows)}")
               except Exception as exc:
                   failures += 1
-                  evidence.append({"provider": name, "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
-                  print(f"FAIL {name}: {exc}")
+                  evidence.append({"provider": name, "operation": "search", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+                  print(f"FAIL {name} search: {exc}")
+
+          detail_specs = [
+              ("nekobt", "https://nekobt.to/api/v1/torrents/", "data"),
+              ("tsukihime", "https://api.tsukihime.org/v1/torrents/", "data"),
+          ]
+          for name, base, data_key in detail_specs:
+              try:
+                  rows = search_rows_by_provider.get(name, [])
+                  candidates = [row for row in rows if row.get("batch") is True]
+                  candidate = (candidates or rows)[0] if (candidates or rows) else None
+                  if not isinstance(candidate, dict):
+                      raise RuntimeError("search returned no candidate for detail probe")
+                  provider_id = candidate.get("id")
+                  if not isinstance(provider_id, (str, int)) or not str(provider_id).isdigit():
+                      raise RuntimeError("search candidate has no numeric provider ID")
+                  status, content_type, payload, byte_count = request_json(base + str(provider_id))
+                  detail = payload.get(data_key) if isinstance(payload, dict) else None
+                  if not isinstance(detail, dict):
+                      raise RuntimeError("detail payload data is not an object")
+                  files = detail.get("files")
+                  if not isinstance(files, list) or any(not isinstance(item, dict) for item in files):
+                      raise RuntimeError("detail payload has no files array of objects")
+                  if not files:
+                      raise RuntimeError("detail payload files array is empty")
+                  record = {
+                      "provider": name,
+                      "operation": "detail",
+                      "status": status,
+                      "content_type": content_type,
+                      "response_bytes": byte_count,
+                      "candidate_id_present": True,
+                      "detail_keys": safe_keys(detail),
+                      "file_count": len(files),
+                      "sample_file_keys": [safe_keys(item) for item in files[:3]],
+                  }
+                  evidence.append(record)
+                  print(f"PASS {name} detail: HTTP {status}; files={len(files)}")
+              except Exception as exc:
+                  failures += 1
+                  evidence.append({"provider": name, "operation": "detail", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+                  print(f"FAIL {name} detail: {exc}")
+
+          try:
+              status, content_type, payload, byte_count = request_json(SEADEX_URL)
+              if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+                  raise RuntimeError("JSON schema mismatch: no PocketBase items array")
+              items = payload["items"]
+              if any(not isinstance(item, dict) for item in items):
+                  raise RuntimeError("PocketBase items must be objects")
+              if any(str(item.get("alID")) != "182255" for item in items):
+                  raise RuntimeError("filter returned records with a different AniList ID")
+              expanded_rows = []
+              for item in items:
+                  expanded = item.get("expand")
+                  torrents = expanded.get("trs", []) if isinstance(expanded, dict) else []
+                  if isinstance(torrents, dict):
+                      torrents = [torrents]
+                  if not isinstance(torrents, list) or any(not isinstance(t, dict) for t in torrents):
+                      raise RuntimeError("SeaDex expanded trs has an unexpected shape")
+                  torrent_rows = []
+                  for torrent in torrents[:3]:
+                      files = torrent.get("files", [])
+                      if files is not None and (not isinstance(files, list) or any(not isinstance(f, dict) for f in files)):
+                          raise RuntimeError("SeaDex torrent files has an unexpected shape")
+                      torrent_rows.append({
+                          "torrent_keys": safe_keys(torrent),
+                          "file_count": len(files or []),
+                          "sample_file_keys": [safe_keys(f) for f in (files or [])[:3]],
+                      })
+                  expanded_rows.append({"torrent_count": len(torrents), "torrents": torrent_rows})
+              evidence.append({
+                  "provider": "seadex",
+                  "operation": "lookup",
+                  "status": status,
+                  "content_type": content_type,
+                  "response_bytes": byte_count,
+                  "entry_count": len(items),
+                  "envelope_keys": safe_keys(payload),
+                  "sample_entry_keys": [safe_keys(item) for item in items[:3]],
+                  "expanded_torrents": expanded_rows[:3],
+              })
+              print(f"PASS seadex lookup: HTTP {status}; entries={len(items)}")
+          except Exception as exc:
+              failures += 1
+              evidence.append({"provider": "seadex", "operation": "lookup", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+              print(f"FAIL seadex lookup: {exc}")
 
           Path("gate6-live-provider-evidence.json").write_text(
-              json.dumps({"schema_version": 1, "checks": evidence}, indent=2),
+              json.dumps({"schema_version": 2, "checks": evidence}, indent=2),
               encoding="utf-8",
           )
           if failures:
-              print(f"Live provider smoke failed: {failures}/{len(TARGETS)} endpoints")
+              print(f"Live provider smoke failed: {failures}/5 operations")
               sys.exit(1)
-          print(f"Live provider smoke passed: {len(TARGETS)}/{len(TARGETS)} endpoints")
+          print("Live provider smoke passed: 5/5 operations")
           PY
       - name: Upload sanitized live evidence
         if: always()
