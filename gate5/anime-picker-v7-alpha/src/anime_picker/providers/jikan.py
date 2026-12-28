@@ -1,5 +1,6 @@
 """Optional MAL-derived episode metadata. Never treats titles as identity proof."""
 from dataclasses import dataclass, field
+import os
 import httpx
 from ..domain import ProviderStatus
 from .base import HttpProvider
@@ -16,15 +17,24 @@ class JikanProvider(HttpProvider):
     name = "jikan"
     BASE = "https://api.jikan.moe/v4"
 
+    def __init__(self, client=None, timeout: float = 10.0, *, base_url: str | None = None):
+        super().__init__(client=client, timeout=timeout)
+        configured = base_url or os.getenv("JIKAN_BASE_URL")
+        self.base_url = (configured or self.BASE).rstrip("/")
+        self._explicit_base = bool(configured)
+
     async def episodes(self, mal_id: int, *, max_pages: int = 8) -> JikanEpisodes:
         if isinstance(mal_id, bool) or not isinstance(mal_id, int) or mal_id <= 0:
             raise ValueError("A positive MAL anime ID is required")
+        if self.name == "jikan" and not self._explicit_base:
+            return JikanEpisodes(ProviderStatus.DISABLED, mal_id,
+                warnings=["Public Jikan API discontinued; configure JIKAN_BASE_URL for a self-hosted endpoint or use Tenrai."])
         if not 1 <= max_pages <= 20:
             raise ValueError("max_pages must be between 1 and 20")
         rows, seen = [], set()
         for page in range(1, max_pages + 1):
             try:
-                response = await self.client.get(f"{self.BASE}/anime/{mal_id}/episodes", params={"page": page})
+                response = await self.client.get(f"{self.base_url}/anime/{mal_id}/episodes", params={"page": page})
                 if response.status_code == 429:
                     return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.RATE_LIMITED,
                         mal_id, rows, ["Metadata provider rate limited"], self._retry_after(response))
