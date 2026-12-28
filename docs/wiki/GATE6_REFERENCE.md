@@ -63,7 +63,7 @@ The current PR records these implemented capabilities:
 - PR #1 is **open, draft, and not merged**.
 - Base: `main`.
 - Head branch: `gate6/release-discovery-ranking`.
-- PR head at snapshot time: `7182d4779d1f0bca6be1f546a77d569c445962ab`.
+- PR head at this wiki snapshot: `cdf4cc31e2ba00f18e0ff6af14d9904bde7b5845`.
 - The PR body says Gate 6 remains in progress.
 - Do not merge, close, mark ready, or start Gate 7 before explicit Gate 6 acceptance.
 
@@ -470,7 +470,7 @@ The supplied master index and audit converge on these boundaries:
 | PR run #155 | Success | https://github.com/askarne/anime-picker/actions/runs/52220990794 |
 | Docs commit `4f680d0aac0cbba07b3f10ddf90b9d71d19ffca0`, push run #161 | Success, 131 passed | Python 3.14.10; 0.43 s |
 | Same docs commit, PR run #162 | Success, 131 passed | Python 3.14.10; 0.26 s on PR merge ref |
-| Later docs-only head `7182d4779d1f0bca6be1f546a77d569c445962ab` | CI pending in previous record | Must verify latest head separately |
+| Docs/acceptance-matrix head `cdf4cc31e2ba00f18e0ff6af14d9904bde7b5845` | Success; 139 passed in 0.45 s | Python 3.14.10; push run https://github.com/askarne/anime-picker/actions/runs/52232009667; PR run https://github.com/askarne/anime-picker/actions/runs/52232018582 |
 
 ### File-manifest offset handling added after this wiki snapshot
 
@@ -489,6 +489,7 @@ The supplied master index and audit converge on these boundaries:
 - Public report serialization now filters internal raw provider payloads. This prevents `magnet`, `private_magnet`, API-key-like fields, and other unreviewed upstream properties from leaking through the `provider_ids` report object. Safe episode/media IDs and detail-enrichment flags remain available.
 - Added adversarial tests for aggregate-size mismatch, discontinuous/partial offsets, OP/ED exclusion, and raw-provider-payload redaction.
 - Pull Request CI: **success**, Python 3.14.10, **139 passed in 0.33s** — https://github.com/askarne/anime-picker/actions/runs/52231851595.
+- Final documentation/acceptance-matrix commit `cdf4cc31e2ba00f18e0ff6af14d9904bde7b5845` also passed both push and PR workflows; PR run reports **139 passed in 0.45s** — https://github.com/askarne/anime-picker/actions/runs/52232018582; push run https://github.com/askarne/anime-picker/actions/runs/52232009667.
 - Push CI: **success** — https://github.com/askarne/anime-picker/actions/runs/52231848347.
 
 ### Fixture provenance boundary
