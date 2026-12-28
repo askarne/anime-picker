@@ -27,18 +27,18 @@ class JikanProvider(HttpProvider):
                 response = await self.client.get(f"{self.BASE}/anime/{mal_id}/episodes", params={"page": page})
                 if response.status_code == 429:
                     return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.RATE_LIMITED,
-                        mal_id, rows, ["Jikan rate limited"], self._retry_after(response))
+                        mal_id, rows, ["Metadata provider rate limited"], self._retry_after(response))
                 if response.status_code in (401, 403):
                     return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.AUTH_REQUIRED,
-                        mal_id, rows, ["Jikan access denied"])
+                        mal_id, rows, ["Metadata provider access denied"])
                 response.raise_for_status()
                 payload = response.json()
             except (httpx.HTTPError, ValueError):
                 return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.UNAVAILABLE,
-                    mal_id, rows, ["Jikan request failed"])
+                    mal_id, rows, ["Metadata provider request failed"])
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or not isinstance(payload.get("pagination"), dict):
                 return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.INVALID_SCHEMA,
-                    mal_id, rows, ["Invalid Jikan episode response"])
+                    mal_id, rows, ["Invalid episode response"])
             more = payload["pagination"].get("has_next_page")
             if not isinstance(more, bool):
                 return JikanEpisodes(ProviderStatus.PARTIAL if rows else ProviderStatus.INVALID_SCHEMA,
@@ -55,4 +55,4 @@ class JikanProvider(HttpProvider):
                 rows.append({k: row.get(k) for k in ("mal_id", "title", "title_japanese", "aired", "filler", "recap")})
             if not more:
                 return JikanEpisodes(ProviderStatus.OK if rows else ProviderStatus.EMPTY, mal_id, rows)
-        return JikanEpisodes(ProviderStatus.PARTIAL, mal_id, rows, ["Jikan pagination limit reached"])
+        return JikanEpisodes(ProviderStatus.PARTIAL, mal_id, rows, ["Episode pagination limit reached"])
