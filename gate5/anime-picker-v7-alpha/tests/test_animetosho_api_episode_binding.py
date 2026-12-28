@@ -129,3 +129,4 @@ def test_verified_fribb_crosswalk_can_scope_anidb_search_without_anisearch_recor
     payload = response.json()
     assert payload["metadata_crosswalks"]["anisearch"]["status"] == "PARTIAL"
     assert payload["report"]["episode_choices"][0]["recommended"]["provider"] == "animetosho_new"
+    assert "exact-ID single releases" in " ".join(payload["warnings"])
