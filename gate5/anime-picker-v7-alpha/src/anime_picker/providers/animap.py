@@ -118,6 +118,16 @@ class AniMapProvider(HttpProvider):
                 api_error = True
         except (httpx.HTTPError, ValueError):
             api_error = True
+        if expected_mal_id is not None and api_ids is None:
+            # If the AniList-keyed route itself is down, try the documented
+            # MAL-keyed route before downloading the static crosswalk.
+            try:
+                mal_state, mal_ids = await fetch_map(f"{self.BASE}/api/v1/map/mal/{expected_mal_id}")
+                if mal_state == "OK" and mal_ids and mal_ids.get("anilist") == anilist_id and mal_ids.get("myanimelist") == expected_mal_id:
+                    api_ids = mal_ids
+                    api_error = False
+            except (httpx.HTTPError, ValueError):
+                pass
         fallback = await self._fribb_mapping(anilist_id) if api_ids is None or api_error or not api_ids.get("anisearch") else None
         if api_ids and api_ids.get("conflict"):
             return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
