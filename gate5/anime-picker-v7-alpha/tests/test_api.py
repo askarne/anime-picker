@@ -85,3 +85,27 @@ def test_candidates_reject_invalid_query_length():
     client, _, _ = make_client()
     response = client.post("/api/meta/candidates", json={"query": "x"})
     assert response.status_code == 422
+
+
+def test_homepage_serves_the_browser_ui():
+    client, _, _ = make_client()
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Anime Picker" in response.text
+    assert "Find candidates" in response.text
+
+
+class UnavailableAniList:
+    async def search(self, query):
+        return AniListLookup(ProviderStatus.RATE_LIMITED, query, error="rate limited", retry_after_seconds=3)
+
+
+def test_search_surfaces_anilist_rate_limit_as_service_unavailable():
+    app = create_app(provider_bundle={"anilist": UnavailableAniList(),
+        "nekobt": FakeProvider("nekobt", []), "tsukihime": FakeProvider("tsukihime", []),
+        "seadex": FakeSeaDex()})
+    client = TestClient(app)
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "RATE_LIMITED"
+    assert response.json()["detail"]["retry_after_seconds"] == 3
