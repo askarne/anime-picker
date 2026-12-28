@@ -85,46 +85,84 @@ class SeaDexProvider(HttpProvider):
         self.per_page = min(max(int(per_page), 1), 100)
 
     @staticmethod
-    def _optional_bool(value: Any) -> bool | None:
+    def _optional_bool(row: dict[str, Any], key: str) -> bool | None:
+        if key not in row:
+            return None
+        value = row[key]
         return value if isinstance(value, bool) else None
+
+    @staticmethod
+    def _optional_text(row: dict[str, Any], key: str) -> str | None:
+        if key not in row or row[key] is None:
+            return ""
+        value = row[key]
+        return value if isinstance(value, str) else None
+
+    @staticmethod
+    def _nonnegative_integer(value: Any) -> int | None:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value if value >= 0 else None
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value.strip())
+        return None
 
     @staticmethod
     def _parse_torrent(row: Any) -> SeaDexTorrent | None:
         if not isinstance(row, dict):
             return None
         record_id = row.get("id")
-        if not isinstance(record_id, (str, int)) or not str(record_id).strip():
+        if isinstance(record_id, bool) or not isinstance(record_id, (str, int)) or not str(record_id).strip():
             return None
+        for key in ("isBest", "dualAudio"):
+            if key in row and not isinstance(row[key], bool):
+                return None
+        release_group = SeaDexProvider._optional_text(row, "releaseGroup")
+        tracker = SeaDexProvider._optional_text(row, "tracker")
+        url = SeaDexProvider._optional_text(row, "url")
+        info_hash = SeaDexProvider._optional_text(row, "infoHash")
+        if None in (release_group, tracker, url, info_hash):
+            return None
+
         raw_files = row.get("files", [])
-        files: tuple[dict[str, Any], ...] = ()
-        if isinstance(raw_files, list):
-            files = tuple(dict(item) for item in raw_files if isinstance(item, dict))
-        raw_size = row.get("size", 0)
-        try:
-            size = max(0, int(raw_size or 0)) if not isinstance(raw_size, bool) else 0
-        except (TypeError, ValueError):
+        if raw_files is None:
+            raw_files = []
+        if not isinstance(raw_files, list):
+            return None
+        normalized_files: list[dict[str, Any]] = []
+        lengths: list[int] = []
+        for item in raw_files:
+            if not isinstance(item, dict):
+                return None
+            name = item.get("name")
+            length = SeaDexProvider._nonnegative_integer(item.get("length"))
+            if not isinstance(name, str) or not name.strip() or length is None or length <= 0:
+                return None
+            normalized_files.append(dict(item))
+            lengths.append(length)
+        files = tuple(normalized_files)
+
+        raw_size = row.get("size")
+        if raw_size is None:
             size = 0
-        # SeaDex records expose per-file byte lengths; some API payloads omit
-        # the aggregate size, so derive it only from validated file lengths.
+        else:
+            parsed_size = SeaDexProvider._nonnegative_integer(raw_size)
+            if parsed_size is None:
+                return None
+            size = parsed_size
+        # SeaDex may omit the aggregate size; derive it only from validated file lengths.
         if size <= 0:
-            lengths = []
-            for item in files:
-                raw_length = item.get("length")
-                if isinstance(raw_length, int) and not isinstance(raw_length, bool) and raw_length > 0:
-                    lengths.append(raw_length)
-                elif isinstance(raw_length, str) and raw_length.strip().isdigit() and int(raw_length) > 0:
-                    lengths.append(int(raw_length))
             size = sum(lengths)
-        info_hash = row.get("infoHash", "")
         return SeaDexTorrent(
             record_id=str(record_id),
-            release_group=str(row.get("releaseGroup") or ""),
-            tracker=str(row.get("tracker") or ""),
-            url=str(row.get("url") or ""),
-            info_hash=str(info_hash or ""),
+            release_group=release_group,
+            tracker=tracker,
+            url=url,
+            info_hash=info_hash,
             size_bytes=size,
-            is_best=SeaDexProvider._optional_bool(row.get("isBest")),
-            dual_audio=SeaDexProvider._optional_bool(row.get("dualAudio")),
+            is_best=SeaDexProvider._optional_bool(row, "isBest"),
+            dual_audio=SeaDexProvider._optional_bool(row, "dualAudio"),
             files=files,
             raw=dict(row),
         )
@@ -138,14 +176,18 @@ class SeaDexProvider(HttpProvider):
             if not isinstance(row, dict):
                 return None
             record_id = row.get("id")
-            if not isinstance(record_id, (str, int)) or not str(record_id).strip():
+            if isinstance(record_id, bool) or not isinstance(record_id, (str, int)) or not str(record_id).strip():
                 return None
             raw_anilist_id = row.get("alID")
-            try:
-                anilist_id = int(raw_anilist_id)
-            except (TypeError, ValueError):
+            if isinstance(raw_anilist_id, bool):
                 return None
-            if anilist_id != requested_anilist_id:
+            if isinstance(raw_anilist_id, int):
+                anilist_id = raw_anilist_id
+            elif isinstance(raw_anilist_id, str) and raw_anilist_id.strip().isdigit():
+                anilist_id = int(raw_anilist_id.strip())
+            else:
+                return None
+            if anilist_id <= 0 or anilist_id != requested_anilist_id:
                 # A mismatched record is a schema/contract violation, not a match.
                 return None
             theoretical_best = row.get("theoreticalBest", "")
@@ -157,10 +199,10 @@ class SeaDexProvider(HttpProvider):
                 return None
             if not isinstance(notes, str):
                 return None
-            expanded = row.get("expand", {})
-            if not isinstance(expanded, dict):
+            expanded = row.get("expand")
+            if not isinstance(expanded, dict) or "trs" not in expanded:
                 return None
-            raw_torrents = expanded.get("trs", [])
+            raw_torrents = expanded.get("trs")
             if raw_torrents is None:
                 raw_torrents = []
             if isinstance(raw_torrents, dict):
