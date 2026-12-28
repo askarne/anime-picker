@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from anime_picker.api import create_app
 from anime_picker.domain import ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
 from anime_picker.providers.anilist import AniListCandidate, AniListLookup, AniListTitle
-from anime_picker.providers.seadex import SeaDexLookup
+from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
 
 class FakeAniList:
     async def search(self, query):
@@ -109,3 +109,33 @@ def test_search_surfaces_anilist_rate_limit_as_service_unavailable():
     assert response.status_code == 503
     assert response.json()["detail"]["status"] == "RATE_LIMITED"
     assert response.json()["detail"]["retry_after_seconds"] == 3
+
+
+class CuratedSeaDex:
+    async def lookup(self, anilist_id):
+        return SeaDexLookup(ProviderStatus.OK, anilist_id, entries=[
+            SeaDexEntry("entry-101", anilist_id, (
+                SeaDexTorrent("torrent-101", info_hash="a" * 40, is_best=True),
+            )),
+        ])
+
+
+def test_search_applies_seadex_only_by_exact_btih_after_identity_confirmation():
+    release = Release("nekobt", "Example Anime S01E01 WEB-DL", 1000,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="a" * 40,
+        external_ids={"raw": {"media": {"anilist_id": 101}}})
+    nekobt = FakeProvider("nekobt", [release])
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": FakeProvider("tsukihime", []), "seadex": CuratedSeaDex()})
+    client = TestClient(app)
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 200
+    assert response.json()["report"]["best_overall"][0]["seadex_state"] == "BEST"
+
+
+def test_homepage_sets_baseline_security_headers():
+    client, _, _ = make_client()
+    response = client.get("/")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
