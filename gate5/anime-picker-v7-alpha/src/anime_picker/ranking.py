@@ -60,6 +60,17 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
         return False, "invalid_size"
     if any(not isinstance(ep, int) or isinstance(ep, bool) or ep <= 0 for ep in release.episodes):
         return False, "invalid_episode_number"
+    for key in release.resolved_episode_keys:
+        if key.anime_identity != anime_identity:
+            return False, "resolved_episode_identity_mismatch"
+        if key.episode_type.value == "UNKNOWN" or (
+            key.episode_number is None and key.absolute_number is None
+        ):
+            return False, "invalid_resolved_episode_key"
+        if any(value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or value <= 0
+        ) for value in (key.season_number, key.episode_number, key.absolute_number)):
+            return False, "invalid_resolved_episode_key"
     if release.is_batch and any(item.size_bytes < 0 for item in release.files):
         return False, "invalid_batch_file_size"
     return True, None
