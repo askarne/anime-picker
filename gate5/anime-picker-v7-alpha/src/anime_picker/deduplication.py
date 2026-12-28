@@ -77,6 +77,52 @@ class DeduplicationReport:
     input_count: int
     duplicate_count: int
     conflicts: list[str] = field(default_factory=list)
+    conflict_details: list[dict] = field(default_factory=list)
+
+
+def _conflict_snapshot(release: Release) -> dict:
+    """Return safe, source-attributed metadata for a BTIH conflict."""
+    safe_provider_ids = {
+        key: value for key, value in (release.provider_ids or {}).items()
+        if isinstance(value, (str, int, float, bool)) or value is None
+    }
+    return {
+        "provider": release.provider,
+        "title": release.title,
+        "size_bytes": release.size_bytes,
+        "anime_identity": release.anime_identity,
+        "release_kind": release.release_kind.value,
+        "season": release.season_number,
+        "episode_type": release.episode_type.value,
+        "episodes": list(release.episodes or []),
+        "is_batch": release.is_batch,
+        "seeders": release.seeders,
+        "page_url": release.page_url if isinstance(release.page_url, str) and release.page_url.startswith("https://") else "",
+        "provider_ids": safe_provider_ids,
+    }
+
+
+def _conflicting_fields(existing: Release, incoming: Release) -> list[str]:
+    fields: list[str] = []
+    if existing.size_bytes != incoming.size_bytes:
+        fields.append("size_bytes")
+    if existing.anime_identity != incoming.anime_identity:
+        fields.append("anime_identity")
+    if existing.release_kind != incoming.release_kind:
+        fields.append("release_kind")
+    if existing.season_number != incoming.season_number:
+        fields.append("season_number")
+    if existing.episode_type != incoming.episode_type:
+        fields.append("episode_type")
+    if existing.episodes != incoming.episodes:
+        fields.append("episodes")
+    if existing.is_batch != incoming.is_batch:
+        fields.append("is_batch")
+    if existing.resolved_episode_keys != incoming.resolved_episode_keys:
+        fields.append("resolved_episode_keys")
+    if _fingerprint(existing)[-1] != _fingerprint(incoming)[-1]:
+        fields.append("file_manifest")
+    return fields
 
 
 def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
@@ -90,6 +136,7 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
     by_hash: dict[str, Release] = {}
     by_fingerprint: dict[tuple, Release] = {}
     conflicts: list[str] = []
+    conflict_details: list[dict] = []
     duplicates = 0
 
     for release in releases:
@@ -97,14 +144,18 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
         if digest:
             existing = by_hash.get(digest)
             if existing is not None:
-                if (
-                    existing.size_bytes != release.size_bytes
-                    or existing.anime_identity != release.anime_identity
-                    or _fingerprint(existing)[3:] != _fingerprint(release)[3:]
-                ):
+                conflicting_fields = _conflicting_fields(existing, release)
+                if conflicting_fields:
                     conflicts.append(
-                        f"BTIH {digest}: conflicting size, identity, or episode metadata; kept separate"
+                        f"BTIH {digest}: conflicting {', '.join(conflicting_fields)}; kept separate"
                     )
+                    conflict_details.append({
+                        "info_hash": digest,
+                        "conflicting_fields": conflicting_fields,
+                        "kept_record": _conflict_snapshot(existing),
+                        "separate_record": _conflict_snapshot(release),
+                        "action": "kept_separate",
+                    })
                     output.append(release)
                     continue
                 _merge_provenance(existing, release, conflicts)
@@ -124,7 +175,9 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
         by_fingerprint[key] = release
         output.append(release)
 
-    return DeduplicationReport(output, len(releases), duplicates, conflicts)
+    return DeduplicationReport(
+        output, len(releases), duplicates, conflicts, conflict_details
+    )
 
 
 def _merge_provenance(target: Release, source: Release, conflicts: list[str]) -> None:
