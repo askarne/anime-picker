@@ -99,3 +99,30 @@ def test_animap_uses_fribb_crosswalk_when_ani_search_id_missing():
             assert result.status == ProviderStatus.OK
             assert result.anisearch_id == 404
     asyncio.run(run())
+
+
+def test_tokyotosho_details_enrich_size_hash_seeders_and_magnet():
+    async def run():
+        info_hash = "aabbccddeeff00112233445566778899aabbccdd"
+        def handler(request):
+            if request.url.path == "/":
+                return httpx.Response(404)
+            if request.url.path == "/rss.php":
+                return httpx.Response(404)
+            if request.url.path == "/search.php":
+                return httpx.Response(200, headers={"content-type": "text/html"},
+                    text='<a href="/details.php?id=7">[Group] Example S01E01 1080p</a>')
+            if request.url.path == "/details.php":
+                return httpx.Response(200, headers={"content-type": "text/html"},
+                    text=f'<div>Torrent Name: Example Filesize: 1.5 GiB BT Info Hash: {info_hash} Seeders: 8 Leechers: 2</div><a href="magnet:?xt=urn:btih:{info_hash}">Magnet</a>')
+            raise AssertionError(request.url)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await TokyoToshoProvider(client=client).search("Example")
+            assert result.status == ProviderStatus.PARTIAL
+            release = result.items[0]
+            assert release.size_bytes == int(1.5 * 1024**3)
+            assert release.info_hash == info_hash
+            assert release.seeders == 8
+            assert release.leechers == 2
+            assert release.magnet.startswith("magnet:")
+    asyncio.run(run())
