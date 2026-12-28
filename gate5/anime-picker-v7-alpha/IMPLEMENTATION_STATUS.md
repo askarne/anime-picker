@@ -389,3 +389,11 @@ This section supersedes older statements above that say live provider smoke was 
 - Live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver all PASS.
 - G7-01 through G7-10 have current CI evidence. G7-11 remains PARTIAL because the browser journey does not yet use live upstream adapters and manual cross-browser review is outstanding. G7-12 remains PARTIAL because production proxy/multi-worker/observability/privacy validation is not done.
 - Gate 7 remains IN PROGRESS; PR #2 remains Draft/open/unmerged; PR #1 remains Draft/open/unmerged. Gate 8 has not started.
+
+
+## Live-upstream browser journey — 2026-12-28 (CI pending)
+
+- Added a second Playwright job that starts the real FastAPI application with its actual upstream adapters and drives AniList candidate selection plus NekoBT/TsukiHime search in Chromium.
+- This complements the deterministic fake-adapter browser regression and the separate live provider contract smoke; it joins the real UI, backend, and upstream providers in one request journey.
+- It checks that both provider status records reach the browser, no magnet URI is rendered, and no page errors occur.
+- The new live browser job has not yet passed CI. G7-11 remains PARTIAL pending its result and stability review.
