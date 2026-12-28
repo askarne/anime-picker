@@ -144,3 +144,31 @@ def test_provider_to_identity_episode_dedup_and_ranking_pipeline():
         "https://provider-a.example/item/1",
         "https://provider-b.example/item/9",
     ]
+
+
+
+@pytest.mark.parametrize("confidence", [float("nan"), float("inf"), float("-inf")])
+def test_episode_binding_rejects_non_finite_confidence(confidence):
+    release = Release(
+        provider="provider-a", title="Example S01E01", size_bytes=100,
+        anime_identity="anilist:10",
+    )
+    with pytest.raises(ValueError, match="finite"):
+        bind_episode_key(
+            release, EpisodeKey("anilist:10", 1, EpisodeType.TV, 1),
+            confidence=confidence,
+        )
+
+
+@pytest.mark.parametrize("confidence", [float("nan"), float("inf"), float("-inf")])
+def test_batch_file_binding_rejects_non_finite_confidence(confidence):
+    release = Release(
+        provider="provider-a", title="Example batch", size_bytes=100,
+        anime_identity="anilist:10", is_batch=True,
+        files=[FileEntry("01.mkv", 100)],
+    )
+    with pytest.raises(ValueError, match="finite"):
+        bind_batch_file_key(
+            release, 0, EpisodeKey("anilist:10", 1, EpisodeType.TV, 1),
+            confidence=confidence,
+        )
