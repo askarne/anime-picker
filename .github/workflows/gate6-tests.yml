@@ -402,6 +402,7 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
+          import gzip
           import json
           import os
           import time
@@ -455,7 +456,8 @@ jobs:
                   with urllib.request.urlopen(request, timeout=25) as response:
                       status = response.status
                       content_type = response.headers.get("Content-Type", "")
-                      payload = response.read(2_000_000)
+                      content_encoding = response.headers.get("Content-Encoding", "").strip().lower()
+                      raw_payload = response.read(2_000_000)
               except urllib.error.HTTPError as exc:
                   error_body = exc.read(512)
                   error_type = exc.headers.get("Content-Type", "") if exc.headers else ""
@@ -469,6 +471,21 @@ jobs:
                   raise RuntimeError(
                       f"AniDB {target['anidb_id']} network failure: reason_type={reason_type}"
                   ) from None
+              payload = raw_payload
+              if content_encoding in ("gzip", "x-gzip") or raw_payload.startswith(b"\\x1f\\x8b"):
+                  try:
+                      payload = gzip.decompress(raw_payload)
+                  except (OSError, EOFError) as exc:
+                      raise RuntimeError(
+                          f"AniDB {target['anidb_id']} gzip decode failure: "
+                          f"content_encoding={content_encoding or 'detected-by-signature'}; "
+                          f"wire_bytes={len(raw_payload)}; error_type={type(exc).__name__}"
+                      ) from None
+              elif content_encoding not in ("", "identity"):
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} unsupported content encoding: "
+                      f"{content_encoding!r}; wire_bytes={len(raw_payload)}"
+                  )
               if not payload:
                   raise RuntimeError(
                       f"AniDB {target['anidb_id']} empty response: status={status}; "
@@ -481,7 +498,9 @@ jobs:
                   raise RuntimeError(
                       f"AniDB {target['anidb_id']} XML parse failure: "
                       f"status={status}; content_type={content_type[:100]!r}; "
-                      f"response_bytes={len(payload)}; parse_error={exc}; "
+                      f"content_encoding={content_encoding or 'identity'}; "
+                      f"wire_bytes={len(raw_payload)}; decoded_bytes={len(payload)}; "
+                      f"parse_error={exc}; "
                       f"response_prefix={preview!r}"
                   ) from None
               if root.tag != "anime" or root.get("id") != str(target["anidb_id"]):
