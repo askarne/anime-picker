@@ -124,3 +124,15 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 - Draft pull request: https://github.com/askarne/anime-picker/pull/1
 - The draft is not merged; main remains the integration target and is not carrying the Gate 6 implementation.
 - The latest changes include explicit EpisodeKey absolute-number preservation, Gate 5-to-release binding helpers, batch file binding, and provider-result aggregation. These changes postdate the 85-test CI run and require the PR's current-head regression run.
+
+
+### Gate 6 provider detail and SeaDex integration update
+
+- NekoBT batch candidates without an inline manifest now fetch the documented `/torrents/{id}` JSON detail endpoint; `files[].length` is normalized as bytes.
+- TsukiHime batch candidates without an inline manifest now fetch the documented `/v1/torrents/{id}` detail endpoint.
+- Detail lookups are restricted to batch candidates missing file metadata and bounded to four concurrent requests per adapter. Failures remain visible as `PARTIAL` provider results with warnings; search results are retained.
+- SeaDex BEST/ALT designations now attach to existing releases only by exact valid BTIH match. Private/redacted hashes and title-only matches are not joined; conflicting designations are left unapplied and diagnosed.
+- SeaDex file lists can supply a descriptive manifest when a matching release has none. File episode confidence remains zero until Gate 5 resolver binding.
+- SeaDex aggregate size falls back to the sum of validated `files[].length` values when the API omits a usable aggregate size.
+- Official provider contract references reviewed: NekoBT JSON API documentation and TsukiHime API documentation. Contract review is documentation-based; no live production requests are claimed by the offline CI tests.
+- These changes are under CI on the current Gate 6 branch head. The latest successful complete CI before this integration was 117 tests; do not reuse that count as evidence for the current head until its run completes.
