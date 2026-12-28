@@ -1,4 +1,4 @@
-from anime_picker.domain import EpisodeType, FileEntry, Release, ReleaseKind, SeaDexState
+from anime_picker.domain import EpisodeKey, EpisodeType, FileEntry, Release, ReleaseKind, SeaDexState
 from anime_picker.ranking import build_ranked_report
 
 
@@ -110,3 +110,13 @@ def test_batch_with_known_season_but_unresolved_episode_is_rejected():
     report = build_ranked_report([batch], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"] is None
     assert report["diagnostics"]["batch_rejections"]["unresolved_batch_file_episode"] == 1
+
+
+def test_explicit_absolute_episode_keys_do_not_collide():
+    a = r("episode one absolute 13", 1, 1, 100)
+    b = r("episode one absolute 25", 1, 1, 90)
+    a.resolved_episode_keys = [EpisodeKey("anilist:1", 1, EpisodeType.TV, 1, 13)]
+    b.resolved_episode_keys = [EpisodeKey("anilist:1", 1, EpisodeType.TV, 1, 25)]
+    report = build_ranked_report([a, b], anime_identity="anilist:1")
+    assert "1:TV:1:abs13" in report["smallest_web_per_episode"]
+    assert "1:TV:1:abs25" in report["smallest_web_per_episode"]
