@@ -119,6 +119,32 @@ jobs:
                   return []
               return sorted(str(key) for key in value if str(key).lower() not in SECRET_KEYS)
 
+          def positive_int(value, label):
+              if isinstance(value, bool):
+                  raise RuntimeError(f"{label} must be a positive integer")
+              if isinstance(value, int):
+                  number = value
+              elif isinstance(value, str) and value.strip().isdigit():
+                  number = int(value.strip())
+              else:
+                  raise RuntimeError(f"{label} must be a positive integer")
+              if number <= 0:
+                  raise RuntimeError(f"{label} must be a positive integer")
+              return number
+
+          def nonnegative_int(value, label):
+              if isinstance(value, bool):
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              if isinstance(value, int):
+                  number = value
+              elif isinstance(value, str) and value.strip().isdigit():
+                  number = int(value.strip())
+              else:
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              if number < 0:
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              return number
+
           evidence = []
           failures = 0
           search_rows_by_provider = {}
@@ -163,6 +189,15 @@ jobs:
                   provider_id = candidate.get("id")
                   if not isinstance(provider_id, (str, int)) or not str(provider_id).isdigit():
                       raise RuntimeError("search candidate has no numeric provider ID")
+                  if name == "nekobt":
+                      if not isinstance(candidate.get("title"), str) or not candidate["title"].strip():
+                          raise RuntimeError("NekoBT search candidate has no title")
+                      expected_total = positive_int(candidate.get("filesize"), "NekoBT filesize")
+                  else:
+                      if not isinstance(candidate.get("name"), str) or not candidate["name"].strip():
+                          raise RuntimeError("TsukiHime search candidate has no name")
+                      expected_total = positive_int(candidate.get("totalsize"), "TsukiHime totalsize")
+                      expected_count = positive_int(candidate.get("filecount"), "TsukiHime filecount")
                   status, content_type, payload, byte_count = request_json(base + str(provider_id))
                   detail = payload.get(data_key) if isinstance(payload, dict) else None
                   if not isinstance(detail, dict):
@@ -181,6 +216,32 @@ jobs:
                       raise RuntimeError("detail payload has no files array of objects")
                   if not files:
                       raise RuntimeError("detail payload files array is empty")
+                  if name == "nekobt":
+                      cursor = 0
+                      for index, item in enumerate(files):
+                          if not (item.get("path") or item.get("name")):
+                              raise RuntimeError(f"NekoBT file {index} has no path/name")
+                          length = positive_int(item.get("length"), f"NekoBT file {index} length")
+                          offset = nonnegative_int(item.get("offset"), f"NekoBT file {index} offset")
+                          if offset != cursor:
+                              raise RuntimeError(f"NekoBT file {index} offset is not contiguous")
+                          cursor += length
+                      declared_total = positive_int(detail.get("filesize", candidate.get("filesize")), "NekoBT detail filesize")
+                      if cursor != declared_total or cursor != expected_total:
+                          raise RuntimeError("NekoBT manifest byte sum does not match declared filesize")
+                      verified_total = cursor
+                  else:
+                      if len(files) != expected_count:
+                          raise RuntimeError("TsukiHime detail file count differs from declared filecount")
+                      total = 0
+                      for index, item in enumerate(files):
+                          if not (item.get("filename") or item.get("name") or item.get("path")):
+                              raise RuntimeError(f"TsukiHime file {index} has no filename")
+                          total += positive_int(item.get("size", item.get("length")), f"TsukiHime file {index} size")
+                      declared_total = positive_int(detail.get("totalsize", candidate.get("totalsize")), "TsukiHime detail totalsize")
+                      if total != declared_total or total != expected_total:
+                          raise RuntimeError("TsukiHime manifest byte sum does not match declared totalsize")
+                      verified_total = total
                   record = {
                       "provider": name,
                       "operation": "detail",
@@ -190,6 +251,7 @@ jobs:
                       "candidate_id_present": True,
                       "detail_keys": safe_keys(detail),
                       "file_count": len(files),
+                      "manifest_total_bytes": verified_total,
                       "sample_file_keys": [safe_keys(item) for item in files[:3]],
                   }
                   evidence.append(record)
@@ -221,6 +283,14 @@ jobs:
                       files = torrent.get("files", [])
                       if files is not None and (not isinstance(files, list) or any(not isinstance(f, dict) for f in files)):
                           raise RuntimeError("SeaDex torrent files has an unexpected shape")
+                      if "isBest" in torrent and not isinstance(torrent["isBest"], bool):
+                          raise RuntimeError("SeaDex isBest must be boolean when present")
+                      if "dualAudio" in torrent and not isinstance(torrent["dualAudio"], bool):
+                          raise RuntimeError("SeaDex dualAudio must be boolean when present")
+                      for index, file_row in enumerate(files or []):
+                          if not isinstance(file_row.get("name"), str) or not file_row["name"].strip():
+                              raise RuntimeError(f"SeaDex file {index} has no name")
+                          positive_int(file_row.get("length"), f"SeaDex file {index} length")
                       torrent_rows.append({
                           "torrent_keys": safe_keys(torrent),
                           "file_count": len(files or []),
