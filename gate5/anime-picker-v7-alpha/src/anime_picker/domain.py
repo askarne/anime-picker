@@ -57,7 +57,7 @@ class EpisodeKey:
 
     @property
     def resolved(self) -> bool:
-        return bool(self.anime_identity) and self.episode_number is not None
+        return bool(self.anime_identity) and (self.episode_number is not None or self.absolute_number is not None)
 
 
 @dataclass(slots=True)
