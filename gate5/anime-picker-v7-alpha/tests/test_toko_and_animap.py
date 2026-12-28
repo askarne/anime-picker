@@ -77,3 +77,25 @@ def test_animetosho_successor_endpoint_unavailable_is_explicit():
             result = await AnimeToshoProvider(client=client).search("Example")
             assert result.status == ProviderStatus.DISABLED
     asyncio.run(run())
+
+
+def test_animap_uses_fribb_crosswalk_when_ani_search_id_missing():
+    async def run():
+        def handler(request):
+            if request.url.path == "/api/v1/map/anilist/101":
+                return httpx.Response(200, json={"sources": [
+                    "https://anilist.co/anime/101", "https://myanimelist.net/anime/202",
+                    "https://anidb.net/anime/303"]})
+            if request.url.host == "raw.githubusercontent.com":
+                return httpx.Response(200, json=[{"anilist_id": 101, "anisearch_id": 404,
+                    "mal_id": 202, "anidb_id": 303}])
+            if request.url.path == "/api/anisearch/404":
+                return httpx.Response(200, json={"id": 404,
+                    "external_ids": {"myanimelist": 202, "anidb": 303}})
+            raise AssertionError(request.url)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await AniMapProvider(client=client).anisearch(
+                101, expected_mal_id=202, expected_anidb_id=303)
+            assert result.status == ProviderStatus.OK
+            assert result.anisearch_id == 404
+    asyncio.run(run())
