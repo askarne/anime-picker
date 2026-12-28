@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import math
+import re
 from typing import Iterable
 
 from .deduplication import deduplicate_releases
@@ -97,6 +98,31 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
     return True, None
 
 
+def _is_non_episode_extra(path: str) -> bool:
+    """Recognize conventional OP/ED assets without treating them as episodes."""
+    name = path.rsplit("/", 1)[-1].rsplit("\\\\", 1)[-1].casefold()
+    return bool(re.search(
+        r"(?:^|[ ._\\-\\[\\]()])(?:ncop|nced|op|ed)\\d*(?:$|[ ._\\-\\[\\]()])",
+        name,
+    ) or re.search(r"(?:^|[ ._\\-])(?:opening|ending|creditless)(?:$|[ ._\\-])", name))
+
+
+def _manifest_integrity_status(release: Release) -> str | None:
+    files = release.files
+    if sum(item.size_bytes for item in files) != release.size_bytes:
+        return "manifest_size_mismatch"
+    offsets = [item.offset_bytes for item in files]
+    if any(offset is not None for offset in offsets):
+        if any(offset is None for offset in offsets):
+            return "incomplete_manifest_offsets"
+        expected_offset = 0
+        for item in files:
+            if item.offset_bytes != expected_offset:
+                return "noncontiguous_manifest_offsets"
+            expected_offset += item.size_bytes
+    return None
+
+
 def _batch_season_status(release: Release) -> tuple[bool, str]:
     if not release.is_batch:
         return False, "not_batch"
@@ -104,17 +130,24 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
         return False, "unknown_batch_season"
     if not release.files:
         return False, "missing_batch_file_manifest"
-    seasons = {item.season_number for item in release.files}
+    if any(not _positive_int(item.size_bytes) for item in release.files):
+        return False, "invalid_batch_file_size"
+    integrity_error = _manifest_integrity_status(release)
+    if integrity_error:
+        return False, integrity_error
+
+    episode_files = [item for item in release.files if not _is_non_episode_extra(item.path)]
+    if not episode_files:
+        return False, "missing_episode_files"
+    seasons = {item.season_number for item in episode_files}
     if None in seasons:
         return False, "unresolved_batch_file_season"
     if seasons != {release.season_number}:
         return False, "multi_season_or_mismatched_batch"
     if any(item.episode_type.value == "UNKNOWN" or
-           (item.episode_number is None and item.absolute_number is None) for item in release.files):
+           (item.episode_number is None and item.absolute_number is None) for item in episode_files):
         return False, "unresolved_batch_file_episode"
-    if any(not _positive_int(item.size_bytes) for item in release.files):
-        return False, "invalid_batch_file_size"
-    if any(item.confidence <= 0.0 for item in release.files):
+    if any(item.confidence <= 0.0 for item in episode_files):
         return False, "unconfirmed_batch_file_episode_mapping"
     return True, "single_season_batch"
 
@@ -302,8 +335,11 @@ def build_ranked_report(
             },
             "unresolved_batch_files": sum(
                 1 for release in eligible if release.is_batch
-                for item in release.files if item.season_number is None or
-                (item.episode_number is None and item.absolute_number is None)
+                for item in release.files
+                if not _is_non_episode_extra(item.path) and (
+                    item.season_number is None or
+                    (item.episode_number is None and item.absolute_number is None)
+                )
             ),
         },
         "warnings": [
