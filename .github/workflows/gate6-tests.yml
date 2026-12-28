@@ -261,6 +261,63 @@ jobs:
                   evidence.append({"provider": name, "operation": "detail", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
                   print(f"FAIL {name} detail: {exc}")
 
+          # Explicit second-season detail probe: selected by provider ID, not title/order.
+          try:
+              status, content_type, payload, byte_count = request_json(
+                  "https://api.tsukihime.org/v1/torrents/26062"
+              )
+              detail = payload.get("data") if isinstance(payload, dict) else None
+              if not isinstance(detail, dict) and isinstance(payload, dict) and isinstance(payload.get("files"), list):
+                  detail = payload
+              if not isinstance(detail, dict):
+                  rows = search_rows(payload)
+                  detail = rows[0] if rows else None
+              if not isinstance(detail, dict):
+                  raise RuntimeError("TsukiHime S02 detail has no torrent object")
+              if str(detail.get("id")) != "26062":
+                  raise RuntimeError("TsukiHime S02 detail returned an unexpected torrent ID")
+              files = detail.get("files")
+              if not isinstance(files, list) or len(files) != 10:
+                  raise RuntimeError("TsukiHime S02 detail must contain exactly 10 files")
+              total = 0
+              episode_tokens = []
+              import re
+              for index, item in enumerate(files):
+                  if not isinstance(item, dict):
+                      raise RuntimeError(f"TsukiHime S02 file {index} is not an object")
+                  filename = item.get("filename") or item.get("name") or item.get("path")
+                  if not isinstance(filename, str) or not filename.strip():
+                      raise RuntimeError(f"TsukiHime S02 file {index} has no filename")
+                  tokens = re.findall(r"(?i)(?<![A-Z0-9])S02E([0-9]{1,3})(?![0-9])", filename)
+                  if len(tokens) != 1:
+                      raise RuntimeError(f"TsukiHime S02 file {index} does not have one explicit S02E token")
+                  episode_tokens.append(int(tokens[0]))
+                  total += positive_int(item.get("size", item.get("length")), f"TsukiHime S02 file {index} size")
+              if sorted(episode_tokens) != list(range(1, 11)):
+                  raise RuntimeError("TsukiHime S02 detail episode filenames are not exactly S02E01..S02E10")
+              declared_total = positive_int(detail.get("totalsize"), "TsukiHime S02 totalsize")
+              if total != declared_total or total != 3206420611:
+                  raise RuntimeError("TsukiHime S02 manifest byte sum differs from expected totalsize")
+              evidence.append({
+                  "provider": "tsukihime",
+                  "operation": "detail_s02",
+                  "status": status,
+                  "content_type": content_type,
+                  "response_bytes": byte_count,
+                  "candidate_id_present": True,
+                  "detail_keys": safe_keys(detail),
+                  "file_count": len(files),
+                  "manifest_total_bytes": total,
+                  "episode_numbers": sorted(episode_tokens),
+                  "anime_metadata_keys": safe_keys(detail.get("anime")),
+                  "sample_file_keys": [safe_keys(item) for item in files[:3]],
+              })
+              print(f"PASS tsukihime S02 detail: HTTP {status}; files={len(files)}")
+          except Exception as exc:
+              failures += 1
+              evidence.append({"provider": "tsukihime", "operation": "detail_s02", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+              print(f"FAIL tsukihime S02 detail: {exc}")
+
           try:
               status, content_type, payload, byte_count = request_json(SEADEX_URL)
               if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
@@ -319,9 +376,9 @@ jobs:
               encoding="utf-8",
           )
           if failures:
-              print(f"Live provider smoke failed: {failures}/5 operations")
+              print(f"Live provider smoke failed: {failures}/6 operations")
               sys.exit(1)
-          print("Live provider smoke passed: 5/5 operations")
+          print("Live provider smoke passed: 6/6 operations")
           PY
       - name: Upload sanitized live evidence
         if: always()
