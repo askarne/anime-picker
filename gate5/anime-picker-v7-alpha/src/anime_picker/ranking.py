@@ -22,7 +22,7 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "info_hash": release.info_hash,
         "page_url": release.page_url,
         "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
-        "provider_ids": dict(release.provider_ids),
+        "provider_ids": {**dict(release.external_ids), **dict(release.provider_ids)},
         "is_batch": release.is_batch,
         "files": [
             {
@@ -67,6 +67,11 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
         return False, "unresolved_batch_file_season"
     if seasons != {release.season_number}:
         return False, "multi_season_or_mismatched_batch"
+    if any(item.episode_type.value == "UNKNOWN" or
+           (item.episode_number is None and item.absolute_number is None) for item in release.files):
+        return False, "unresolved_batch_file_episode"
+    if any(item.size_bytes <= 0 for item in release.files):
+        return False, "invalid_batch_file_size"
     return True, "single_season_batch"
 
 
@@ -177,11 +182,27 @@ def build_ranked_report(
         else:
             batch_rejections[reason] += 1
 
-    smallest_bd = min(
-        eligible_bd_batches,
-        key=lambda release: (release.size_bytes, release.title.casefold(), release.provider.casefold()),
-        default=None,
-    )
+    bd_by_season: dict[int, list[Release]] = defaultdict(list)
+    for release in eligible_bd_batches:
+        bd_by_season[release.season_number].append(release)
+    smallest_bd_by_season = {
+        str(season): _public(min(items, key=lambda release: (
+            release.size_bytes, release.title.casefold(), release.provider.casefold()
+        )))
+        for season, items in sorted(bd_by_season.items())
+    }
+    # Do not compare batches from different seasons as if they covered the same media.
+    if season_number is not None:
+        smallest_bd = min(eligible_bd_batches, key=lambda release: (
+            release.size_bytes, release.title.casefold(), release.provider.casefold()
+        ), default=None)
+    elif len(bd_by_season) == 1:
+        only_season = next(iter(bd_by_season))
+        smallest_bd = min(bd_by_season[only_season], key=lambda release: (
+            release.size_bytes, release.title.casefold(), release.provider.casefold()
+        ))
+    else:
+        smallest_bd = None
 
     ranked = sorted(eligible, key=_best_rank)[:25]
     best_overall = [
@@ -204,6 +225,7 @@ def build_ranked_report(
         "anime_identity": anime_identity,
         "smallest_web_per_episode": smallest_web,
         "smallest_bluray_batch": _public(smallest_bd) if smallest_bd else None,
+        "smallest_bluray_batch_by_season": smallest_bd_by_season,
         "best_overall": best_overall,
         "diagnostics": {
             "input_candidates": len(releases),
