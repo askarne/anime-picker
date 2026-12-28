@@ -18,6 +18,7 @@ def _public_provider_ids(release: Release) -> dict:
         "detail_enriched",
         "episode_resolution",
         "seadex_file_manifest",
+        "manifest_declared_file_count",
     }
     safe_external = {
         key: value for key, value in release.external_ids.items()
@@ -124,6 +125,12 @@ def _is_non_episode_extra(path: str) -> bool:
     ) or re.search(r"(?:^|[ ._\-])(?:opening|ending|creditless)(?:$|[ ._\-])", name))
 def _manifest_integrity_status(release: Release) -> str | None:
     files = release.files
+    declared_count = release.external_ids.get("manifest_declared_file_count")
+    if declared_count is not None:
+        if not _positive_int(declared_count):
+            return "invalid_manifest_declared_file_count"
+        if declared_count != len(files):
+            return "incomplete_manifest_file_count"
     if sum(item.size_bytes for item in files) != release.size_bytes:
         return "manifest_size_mismatch"
     offsets = [item.offset_bytes for item in files]
