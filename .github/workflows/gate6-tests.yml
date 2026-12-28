@@ -163,8 +163,11 @@ jobs:
                   status, content_type, payload, byte_count = request_json(base + str(provider_id))
                   detail = payload.get(data_key) if isinstance(payload, dict) else None
                   if not isinstance(detail, dict):
-                      detail_rows = search_rows(payload)
-                      detail = detail_rows[0] if detail_rows else None
+                      if isinstance(payload, dict) and isinstance(payload.get("files"), list):
+                          detail = payload
+                      else:
+                          detail_rows = search_rows(payload)
+                          detail = detail_rows[0] if detail_rows else None
                   if not isinstance(detail, dict):
                       data_value = payload.get(data_key) if isinstance(payload, dict) else None
                       data_shape = type(data_value).__name__
