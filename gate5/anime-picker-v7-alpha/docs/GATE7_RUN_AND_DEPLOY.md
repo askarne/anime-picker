@@ -28,13 +28,13 @@ This Gate 7 alpha is a same-origin, single-process prototype. Do not expose it d
 - reverse-proxy TLS and trusted-host configuration;
 - reverse-proxy rate limits sized for the deployment and tested with multiple workers; the in-process limiter below is only a single-worker safety net;
 - bounded concurrency and cache policy across workers;
-- security headers and a restrictive CSP compatible with the final asset strategy;
+- review and validate the restrictive same-origin CSP and security headers against the production reverse proxy and any added assets;
 - structured redacted logs and operational metrics;
 - explicit privacy/retention policy and provider terms review.
 
 Do not enable permissive CORS. The bundled UI calls the API on the same origin. If a separate frontend origin is introduced, use an explicit allowlist.
 
-## API request throttling\n\nThe API applies an in-process, per-socket-peer-IP fixed-window limit to `/api/*` routes. Defaults are 60 requests per 60 seconds. Configure with `ANIME_PICKER_RATE_LIMIT` and `ANIME_PICKER_RATE_WINDOW_SECONDS`. The middleware ignores forwarded-IP headers; if deployed behind a reverse proxy, configure trusted proxy handling deliberately and enforce authoritative per-client limits at the proxy. The in-memory counter is process-local and is not a substitute for distributed rate limiting across workers.\n\nThe current UI contains inline style/script assets, so a restrictive CSP must not be enabled with a guessed `unsafe-inline` policy. Before production CSP, externalize those assets or implement and test nonce/hash-based policy.\n\n## Data-safety rules
+## API request throttling\n\nThe API applies an in-process, per-socket-peer-IP fixed-window limit to `/api/*` routes. Defaults are 60 requests per 60 seconds. Configure with `ANIME_PICKER_RATE_LIMIT` and `ANIME_PICKER_RATE_WINDOW_SECONDS`. The middleware ignores forwarded-IP headers; if deployed behind a reverse proxy, configure trusted proxy handling deliberately and enforce authoritative per-client limits at the proxy. The in-memory counter is process-local and is not a substitute for distributed rate limiting across workers.\n\nThe UI assets are externalized under `/static/app.css` and `/static/app.js`. The API sends a restrictive same-origin CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, and related directives) without `unsafe-inline` or `unsafe-eval`. Re-test the policy whenever new external assets or integrations are introduced.\n\n## Data-safety rules
 
 - API responses never include magnet URIs or raw provider response payloads.
 - Provider release identity is verified only by an explicit matching AniList ID; generic provider IDs and title-only matches stay unverified.
@@ -49,3 +49,8 @@ This is deployment guidance for local evaluation, not a production-readiness cer
 ## Browser verification
 
 CI includes a Playwright Chromium smoke test for the static UI. It exercises the explicit identity-selection flow and checks that HTML-looking external title text is not interpreted as markup. The current test stubs API responses; it verifies browser/UI behavior, not live provider connectivity. Production approval still requires a live backend end-to-end check and manual review on supported browsers.
+
+
+## Content Security Policy
+
+The static UI no longer uses inline script or style blocks. FastAPI serves `/static/app.css` and `/static/app.js`, and applies a restrictive same-origin CSP to responses. API tests assert the policy and verify the external assets are delivered. This is baseline application CSP coverage; production reverse-proxy headers, deployment host configuration, and any future external integrations still require review.
