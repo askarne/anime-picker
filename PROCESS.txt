@@ -584,3 +584,13 @@ Synthetic resolver contract test added:
 - CI على HEAD 0721665: run 52240695901 أُنشئ، وكلا jobين كانا queued عند أول تحقق. يجب إعادة التحقق من النتيجة قبل وصف HEAD بأنه أخضر.
 - PR #1 بقي open / Draft / unmerged.
 - لا تغيير في runtime code، ولا انتقال إلى Gate 7.
+
+
+15.5 نتيجة CI النهائية على أحدث HEAD — 2026-12-28
+- Push Run #306: SUCCESS على exact HEAD 0721665057c95426b836f2b43f7f27a3c939d9cf.
+  https://github.com/askarne/anime-picker/actions/runs/52240695901
+- Regression job: SUCCESS؛ Python 3.14.10؛ 153 passed in 0.52s.
+- Live provider smoke job: SUCCESS؛ 6/6 operations passed.
+- بالتالي أصبح HEAD الذي يحتوي تصحيح workflow الأخضر متحققاً بالكامل.
+- commit سجل PROCESS هذا لا يغيّر ملفات runtime أو workflow، ولا يدخل ضمن path filters عمداً لتجنب CI recursion.
+- PR #1 ما زال مفتوحاً Draft وغير مدمج؛ Gate 7 لم يبدأ.
