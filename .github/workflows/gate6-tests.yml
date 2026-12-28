@@ -390,3 +390,122 @@ jobs:
           path: gate6-live-provider-evidence.json
           if-no-files-found: ignore
           retention-days: 7
+
+  live-anidb-crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify official AniDB season crosswalks (read-only)
+        if: ${{ secrets.ANIDB_HTTP_CLIENT_NAME != '' && secrets.ANIDB_HTTP_CLIENT_VERSION != '' }}
+        env:
+          ANIDB_HTTP_CLIENT_NAME: ${{ secrets.ANIDB_HTTP_CLIENT_NAME }}
+          ANIDB_HTTP_CLIENT_VERSION: ${{ secrets.ANIDB_HTTP_CLIENT_VERSION }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.parse
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          client = os.environ["ANIDB_HTTP_CLIENT_NAME"].strip()
+          version = os.environ["ANIDB_HTTP_CLIENT_VERSION"].strip()
+          if not client or not version.isdigit() or int(version) < 1:
+              raise SystemExit("AniDB client secret configuration is invalid")
+
+          # These expected triples are independently cross-referenced candidates.
+          # This live check promotes them only when official AniDB XML confirms
+          # exact MAL resource type 2 and a complete regular-episode sequence.
+          targets = [
+              {"season": 1, "anidb_id": 17617, "mal_id": "52991", "anilist_id": 154587, "episode_count": 28},
+              {"season": 2, "anidb_id": 18886, "mal_id": "59978", "anilist_id": 182255, "episode_count": 10},
+          ]
+          evidence = []
+          for index, target in enumerate(targets):
+              if index:
+                  time.sleep(2.1)  # AniDB HTTP API: at least two seconds between requests.
+              params = urllib.parse.urlencode({
+                  "request": "anime",
+                  "client": client,
+                  "clientver": version,
+                  "protover": "1",
+                  "aid": str(target["anidb_id"]),
+              })
+              request = urllib.request.Request(
+                  "http://api.anidb.net:9001/httpapi?" + params,
+                  headers={"Accept": "application/xml, text/xml", "User-Agent": "AnimePicker-Gate6/1.0"},
+              )
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  if response.status != 200:
+                      raise RuntimeError(f"AniDB HTTP status {response.status}")
+                  payload = response.read(2_000_000)
+              if not payload:
+                  raise RuntimeError(f"AniDB {target['anidb_id']} returned an empty response")
+              root = ET.fromstring(payload)
+              if root.tag != "anime" or root.get("id") != str(target["anidb_id"]):
+                  raise RuntimeError(f"AniDB {target['anidb_id']} response root/ID mismatch: {root.tag}/{root.get('id')}")
+              if (root.findtext("type") or "").strip().casefold() != "tv series":
+                  raise RuntimeError(f"AniDB {target['anidb_id']} is not a TV Series")
+              mal_ids = {
+                  (node.text or "").strip()
+                  for node in root.findall("./resources/resource[@type='2']/externalentity/identifier")
+              }
+              if target["mal_id"] not in mal_ids:
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} does not expose exact MAL resource ID {target['mal_id']}"
+                  )
+              episode_nodes = root.findall("./episodes/episode")
+              regular = []
+              for node in episode_nodes:
+                  epno = node.find("epno")
+                  if epno is None or epno.get("type") != "1":
+                      continue
+                  raw_number = (epno.text or "").strip()
+                  if not raw_number.isdigit() or not node.get("id", "").isdigit():
+                      raise RuntimeError(f"AniDB {target['anidb_id']} has malformed regular episode metadata")
+                  regular.append((int(raw_number), int(node.get("id"))))
+              regular.sort()
+              expected = list(range(1, target["episode_count"] + 1))
+              actual = [number for number, _ in regular]
+              ids = [episode_id for _, episode_id in regular]
+              if actual != expected or len(ids) != len(set(ids)):
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} regular episode sequence is incomplete, duplicated, or unexpected"
+                  )
+              evidence.append({
+                  "season": target["season"],
+                  "anilist_id": target["anilist_id"],
+                  "mal_id": target["mal_id"],
+                  "anidb_id": target["anidb_id"],
+                  "episode_count": len(regular),
+                  "episode_bindings": [
+                      {"anidb_episode_id": episode_id, "season_number": target["season"], "episode_number": number}
+                      for number, episode_id in regular
+                  ],
+                  "evidence": "official AniDB HTTP XML: exact resource type 2 MAL ID and complete regular episode numbering",
+              })
+              print(
+                  f"PASS AniDB crosswalk: AniList {target['anilist_id']} / MAL {target['mal_id']} "
+                  f"/ AniDB {target['anidb_id']}; regular episodes={len(regular)}"
+              )
+
+          Path("gate6-anidb-crosswalk-evidence.json").write_text(
+              json.dumps({"schema_version": 1, "crosswalks": evidence}, indent=2),
+              encoding="utf-8",
+          )
+          print("PASS official AniDB crosswalk verification: S01 and S02")
+          PY
+      - name: Record AniDB probe skipped when credentials are not configured
+        if: ${{ secrets.ANIDB_HTTP_CLIENT_NAME == '' || secrets.ANIDB_HTTP_CLIENT_VERSION == '' }}
+        run: echo "SKIPPED: configure ANIDB_HTTP_CLIENT_NAME and ANIDB_HTTP_CLIENT_VERSION repository secrets to enable official AniDB crosswalk verification."
+      - name: Upload sanitized AniDB crosswalk and episode bindings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-anidb-crosswalk-evidence
+          path: gate6-anidb-crosswalk-evidence.json
+          if-no-files-found: ignore
+          retention-days: 7
