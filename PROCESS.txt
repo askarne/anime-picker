@@ -480,3 +480,12 @@ Before editing any source-of-truth document, fetch its latest branch version and
   * IMPLEMENTATION_STATUS.md: da5c3ba352ad0411330c16dfc8e975464867d740
   * Gate 6 spec: e2326ebe5db292b2c1f81cf8df590e6af45278f7
 - هذه التغييرات تحت gate5/** ولذلك يجب التحقق من CI على آخر commit بعد إتمام الكتابة.
+
+
+14.1 CI بعد تحديث IMPLEMENTATION_STATUS والمواصفة
+- أحدث كود/workflow مُتحقق منه: commit 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، ونتيجته 152/152 + live smoke 6/6 ناجحة (Runs #277/#278).
+- توثيق الحالة والمواصفة أضيف في commits da5c3ba352ad0411330c16dfc8e975464867d740 وe2326ebe5db292b2c1f81cf8df590e6af45278f7.
+- Push Run #285: queued وقت الفحص — https://github.com/askarne/anime-picker/actions/runs/52238530816
+- PR Run #286: in_progress وقت الفحص — https://github.com/askarne/anime-picker/actions/runs/52238534768
+- بعدهما أُضيف PROCESS update فقط في commit 4f1a45d430d6a19e606522d5f761286b22f44af9؛ هذا الملف خارج path filters، فلا يفترض أن يطلق CI جديداً.
+- يجب فحص #285/#286 قبل اعتماد التوثيق النهائي.
