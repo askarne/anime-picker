@@ -368,6 +368,7 @@ def build_ranked_report(
             "rejected_candidates": dict(rejected),
             "batch_rejections": dict(batch_rejections),
             "deduplication_conflicts": list(dedup.conflicts),
+            "deduplication_conflict_details": list(dedup.conflict_details),
             "provider_results": provider_diagnostics,
             "provider_failure_present": any(
                 item["status"] not in {"OK", "EMPTY"} for item in provider_diagnostics
