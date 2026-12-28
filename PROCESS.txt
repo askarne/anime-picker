@@ -968,3 +968,19 @@ Synthetic resolver contract test added:
 - هذا التشغيل على commit 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1، ويشمل TrustedHostMiddleware واختبار Host header وحد سعة rate-limiter buckets.
 - PR Run #449: regression/browser/live provider/AniDB نجحت؛ live manifest resolver كان queued عند تسجيل هذه النتيجة. يلزم فحصه قبل اعتبار PR workflow كاملاً.
 - Run #457 نجح كذلك في browser E2E مع FastAPI الحقيقي وfake provider adapters، لكنه لا يحتوي تعديل max-client capacity الذي جاء لاحقاً؛ #448 يغطي آخر limiter source.
+
+
+15.44 اعتماد نتائج PR CI #468 وتحديث مصفوفة Gate 7 — 2026-12-28
+- تم فحص PR #2 ونتيجة Actions على الـhead المطابق: 8aed4cf7732bd7a5617ee37ac0f44c35fc192b87.
+- PR Run #468: SUCCESS في الوظائف الخمس: test، live-provider-smoke، browser-smoke، live-anidb-crosswalk، live-manifest-episode-resolution.
+- regression على Python 3.14.10: **187 passed in 0.85s** مع 31 warnings.
+- wheel verification: PASS؛ الملفات static/index.html وstatic/app.css وstatic/app.js موجودة داخل wheel.
+- Chromium browser E2E: PASS مع FastAPI الحقيقي وHTTP endpoints الحقيقية، وfake deterministic adapters لمزودي AniList/NekoBT/TsukiHime/SeaDex. تحقق الاختبار من explicit identity selection وsearch وCSP وXSS-safe DOM وعدم وجود page errors.
+- live-provider-smoke وAniDB official crosswalk وlive EpisodeResolver manifest integration: SUCCESS.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md وIMPLEMENTATION_STATUS.md بمصفوفة محدثة:
+  * G7-01 إلى G7-10 لها أدلة CI حالية.
+  * G7-07 browser automation PASS؛ manual cross-browser review ما زال مطلوباً.
+  * G7-11 PARTIAL: browser E2E يستخدم fake adapters؛ لم نربط بعد رحلة المتصفح بمزودات upstream الحية في اختبار واحد.
+  * G7-12 PARTIAL: إعدادات التطبيق موجودة، لكن production reverse-proxy/TLS/forwarded headers/distributed rate limiting/multi-worker/observability/privacy/retention/provider terms لم يتم التحقق منها.
+- PR #2 ما زال Draft/open/unmerged، PR #1 ما زال Draft/open/unmerged، ولا دمج أو إغلاق.
+- Gate 7 ما زالت IN PROGRESS؛ Gate 8 لم تبدأ.
