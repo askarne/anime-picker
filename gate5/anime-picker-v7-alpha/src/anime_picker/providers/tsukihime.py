@@ -87,10 +87,15 @@ class TsukiHimeProvider(HttpProvider):
     async def search(self, query: str, *, limit: int = 50, offset: int = 0, anime_id: str | None = None,
                      group_id: str | None = None, audiolang: str | None = None, sublang: str | None = None) -> ProviderResult:
         params: dict[str, Any] = {"q": query[:200], "limit": min(max(int(limit), 1), 100), "offset": max(0, int(offset))}
+        endpoint = f"{self.BASE}/search/torrents"
+        if anime_id:
+            # The list endpoint accepts an exact anime_id without a title query.
+            endpoint = f"{self.BASE}/torrents"
+            params.pop("q")
         for key, value in (("anime_id", anime_id), ("group_id", group_id), ("audiolang", audiolang), ("sublang", sublang)):
             if value: params[key] = value
         try:
-            response = await self.client.get(f"{self.BASE}/search/torrents", params=params)
+            response = await self.client.get(endpoint, params=params)
             if response.status_code == 429:
                 return ProviderResult(self.name, ProviderStatus.RATE_LIMITED, retry_after_seconds=self._retry_after(response))
             response.raise_for_status(); payload = response.json()
@@ -100,8 +105,46 @@ class TsukiHimeProvider(HttpProvider):
             return ProviderResult(self.name, ProviderStatus.ERROR, error=type(exc).__name__)
         rows = rows_from_payload(payload)
         if rows is None: return invalid_result(self.name, "Expected a list or results/items/torrents array")
+        # Fetch subsequent pages before enrichment. limit is page size, not
+        # a silent total-result cutoff. Bound work and report incomplete coverage.
+        page_warnings: list[str] = []
+        page_size = params["limit"]
+        offset = int(params.get("offset", 0))
+        seen_ids = {str(row.get("id")) for row in rows if row.get("id") is not None}
+        for _ in range(19):
+            data = payload.get("data", payload) if isinstance(payload, dict) else {}
+            more = data.get("more") if isinstance(data, dict) else None
+            total = data.get("total") if isinstance(data, dict) else None
+            if not rows or more is False:
+                break
+            if isinstance(total, int) and offset + page_size >= total:
+                break
+            if more is None and total is None and len(rows) < page_size:
+                break
+            offset += page_size
+            try:
+                next_response = await self.client.get(endpoint, params={**params, "offset": offset})
+                next_response.raise_for_status()
+                next_payload = next_response.json()
+                next_rows = rows_from_payload(next_payload)
+                if next_rows is None or (isinstance(next_payload, dict) and next_payload.get("error") is True):
+                    raise ValueError("invalid page")
+            except (httpx.HTTPError, ValueError):
+                page_warnings.append(f"Pagination stopped at offset {offset}; results may be incomplete.")
+                break
+            if not next_rows:
+                break
+            fresh = [row for row in next_rows if row.get("id") is None or str(row["id"]) not in seen_ids]
+            if not fresh:
+                page_warnings.append("Pagination repeated a page; results may be incomplete.")
+                break
+            rows.extend(fresh)
+            seen_ids.update(str(row["id"]) for row in fresh if row.get("id") is not None)
+            payload = next_payload
+        else:
+            page_warnings.append("Pagination safety limit reached; results may be incomplete.")
         items = [item for row in rows if (item := normalize_release(self.name, row)) is not None]
-        warnings: list[str] = []
+        warnings: list[str] = list(page_warnings)
         semaphore = asyncio.Semaphore(4)
 
         async def enrich_batch(release):
