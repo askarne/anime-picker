@@ -864,3 +864,18 @@ Synthetic resolver contract test added:
 - تم تعديل الاختبار لاستخدام Playwright wait_for(state="visible", timeout=5000) قبل assertion.
 - لا نعتبر browser smoke ناجحاً بعد؛ الإصلاح ينتظر CI جديداً على commit b3e2ea6910939318a664259ec4591b58562068dd.
 - Regression job في Run #401 نجح؛ live provider smoke وAniDB crosswalk نجحا أيضاً. browser job الأول فشل كما هو موضح أعلاه؛ live manifest resolver كان قيد التنفيذ عند تسجيل هذه الملاحظة.
+
+
+15.34 نجاح Gate 7 rate-limit وPlaywright CI — 2026-12-28
+- تم إصلاح Playwright wait race في commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Push Run #408: SUCCESS، جميع الوظائف الخمس:
+  * regression: Python 3.14.10، **185 passed in 1.08s**، 27 warnings.
+  * browser-smoke: PASS — candidate search، explicit selection، search submission، result rendering، safe text rendering/XSS probe.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+  * live-manifest-episode-resolution: SUCCESS (3/3 manifests).
+- PR Run #409: SUCCESS، الوظائف الخمس كلها PASS، بما فيها browser-smoke.
+- API rate-limit test ضمن regression suite نجح؛ يثبت حد الطلبات و429 وRetry-After وheaders واستثناء health endpoint.
+- تم تحديث Gate7 spec وImplementation Status لتمييز browser smoke الذي يستخدم mocked API عن live FastAPI/provider E2E الذي لا يزال مطلوباً.
+- G7-11 حالياً PARTIAL: browser automation PASS، لكن live backend browser E2E والمراجعة اليدوية ما زالا مفتوحين.
+- Gate 7 تبقى IN PROGRESS. CSP وtrusted-host/proxy/reverse-proxy security review وmulti-worker distributed throttling ما زالت متطلبات نشر. لا merge لـ PR #1 أو #2، ولا Gate 8.
