@@ -347,3 +347,12 @@ This section supersedes older statements above that say live provider smoke was 
 - Added Playwright Chromium browser smoke covering candidate lookup, explicit selection, search submission, result rendering, and DOM text-safety/XSS regression behavior.
 - Added a dedicated GitHub Actions browser-smoke job. The browser test stubs API responses, so it verifies actual browser/UI behavior but not the live FastAPI/provider stack.
 - CI has been configured; acceptance remains pending until the browser job and full workflow pass. Manual/live end-to-end validation remains open.
+
+
+## Gate 7 verification update — Playwright and API throttling — 2026-12-28
+
+- Added per-peer-IP API fixed-window throttling (default 60/60s) with 429/Retry-After and deterministic API regression coverage.
+- Push Run #408: all five jobs SUCCESS; Python 3.14.10 **185 passed in 1.08s** (27 warnings); Playwright Chromium UI smoke PASS; live provider smoke, official AniDB crosswalk, and live manifest resolver PASS.
+- PR Run #409: all five jobs SUCCESS, including Playwright browser smoke and all existing live/regression jobs.
+- Browser automation uses mocked API responses and proves UI flow/DOM safety; it does not prove live FastAPI/provider browser E2E. Manual browser review remains pending.
+- API limiter is in-process and per worker; reverse-proxy/distributed throttling remains a production requirement. CSP and trusted-host/proxy deployment review remain open. Gate 7 is IN PROGRESS.
