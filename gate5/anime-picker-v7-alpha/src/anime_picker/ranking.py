@@ -19,6 +19,7 @@ def _public_provider_ids(release: Release) -> dict:
         "episode_resolution",
         "seadex_file_manifest",
         "manifest_declared_file_count",
+        "manifest_source_provider",
     }
     safe_external = {
         key: value for key, value in release.external_ids.items()
