@@ -1,0 +1,86 @@
+from fastapi.testclient import TestClient
+from anime_picker.api import create_app
+from anime_picker.domain import ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
+from anime_picker.providers.anilist import AniListCandidate, AniListLookup, AniListTitle
+from anime_picker.providers.seadex import SeaDexLookup
+
+class FakeAniList:
+    async def search(self, query):
+        return AniListLookup(ProviderStatus.OK, query, candidates=[
+            AniListCandidate(101, (ExternalId("anilist", "101"),), AniListTitle(romaji="Example Anime", english="Example Anime"), format="TV", season_year=2024, episodes=12),
+            AniListCandidate(202, (ExternalId("anilist", "202"),), AniListTitle(romaji="Example Anime 2", english="Example Anime 2"), format="TV", season_year=2025, episodes=12),
+        ])
+
+class FakeProvider:
+    def __init__(self, name, items):
+        self.name, self.items, self.calls = name, items, []
+    async def search(self, query, **options):
+        self.calls.append((query, options))
+        return ProviderResult(self.name, ProviderStatus.OK, items=list(self.items))
+
+class FakeSeaDex:
+    async def lookup(self, anilist_id):
+        return SeaDexLookup(ProviderStatus.EMPTY, anilist_id)
+
+def make_client(releases=None):
+    rows = releases or []
+    nekobt, tsukihime = FakeProvider("nekobt", rows[:1]), FakeProvider("tsukihime", rows[1:])
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": tsukihime, "seadex": FakeSeaDex()})
+    return TestClient(app), nekobt, tsukihime
+
+def test_health_and_provider_status():
+    client, _, _ = make_client()
+    assert client.get("/healthz").json()["status"] == "ok"
+    assert client.get("/api/providers/status").json() == {"providers": []}
+
+def test_candidates_return_alternatives_without_auto_confirmation():
+    client, _, _ = make_client()
+    payload = client.post("/api/meta/candidates", json={"query": "Example Anime"}).json()
+    assert payload["status"] in {"NEEDS_CONFIRMATION", "AMBIGUOUS"}
+    assert len(payload["candidates"]) == 2
+
+def test_search_rejects_candidate_not_in_current_anilist_results():
+    client, _, _ = make_client()
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 999})
+    assert response.status_code == 409
+
+def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
+    verified = Release("nekobt", "Example Anime S01E01 WEB-DL", 1000,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="a" * 40,
+        external_ids={"raw": {"media": {"anilist_id": 101}}})
+    unverified = Release("tsukihime", "Example Anime S01E01 WEB-DL", 900,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="b" * 40,
+        external_ids={"raw": {"anime": {"id": 101}}})
+    client, nekobt, tsukihime = make_client([verified, unverified])
+    response = client.post("/api/search", json={"query": "Example Anime",
+        "selected_anilist_id": 101, "season_number": 1})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["identity"]["identity_key"] == "anilist:101"
+    assert payload["report"]["diagnostics"]["input_candidates"] == 1
+    assert len(payload["unverified_releases"]) == 1
+    assert payload["unverified_releases"][0]["identity_verified"] is False
+    assert len(payload["report"]["best_overall"]) == 1
+    assert payload["report"]["best_overall"][0]["provider"] == "nekobt"
+    assert "magnet" not in response.text
+    assert nekobt.calls and tsukihime.calls
+
+def test_provider_options_are_isolated():
+    client, nekobt, tsukihime = make_client([])
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 200
+    assert nekobt.calls[0][1].get("limit") == 30
+    assert "ssid" not in nekobt.calls[0][1]
+    assert tsukihime.calls[0][1].get("limit") == 30
+    assert "ssid" not in tsukihime.calls[0][1]
+
+def test_search_rejects_invalid_selected_anilist_id():
+    client, _, _ = make_client()
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 0})
+    assert response.status_code == 422
+
+def test_candidates_reject_invalid_query_length():
+    client, _, _ = make_client()
+    response = client.post("/api/meta/candidates", json={"query": "x"})
+    assert response.status_code == 422
