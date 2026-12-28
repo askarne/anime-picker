@@ -132,10 +132,8 @@ def _is_non_episode_extra(path: str) -> bool:
     if any(part in extra_dirs for part in parts[:-1]):
         return True
     name = parts[-1] if parts else ""
-    return bool(re.search(
-        r"(?:^|[ ._\\-\\[\\]()])(?:ncop|nced|op|ed)\\d*(?:$|[ ._\\-\\[\\]()])",
-        name,
-    ) or re.search(r"(?:^|[ ._\\-])(?:opening|ending|creditless)(?:$|[ ._\\-])", name))
+    tokens = set(re.findall(r"[a-z]+", name))
+    return bool(tokens & {"ncop", "nced", "op", "ed", "opening", "ending", "creditless"})
 
 
 def _manifest_integrity_status(release: Release) -> str | None:
