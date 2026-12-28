@@ -107,7 +107,7 @@ def resolve_batch_manifest(
         raise TypeError("bindings must be a tuple of EpisodeBinding values")
 
     outcomes: list[dict[str, object]] = []
-    pattern = re.compile(r"(?i)(?<![A-Z0-9])S(\\d{1,2})E(\\d{1,3})(?!\\d)")
+    pattern = re.compile(r"(?i)(?<![A-Z0-9])S(\d{1,2})E(\d{1,3})(?!\d)")
 
     for index, item in enumerate(release.files):
         basename = item.path.replace("\\", "/").rsplit("/", 1)[-1]
