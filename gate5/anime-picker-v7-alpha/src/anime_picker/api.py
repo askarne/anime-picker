@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from .domain import ExternalId, ProviderResult, ProviderStatus
 from .identity import IdentityQuery, IdentityResolver
@@ -76,6 +77,10 @@ def _status(r: Any) -> dict:
 
 def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     app = FastAPI(title="Anime Picker API", version="7.0.0-alpha")
+    allowed_hosts = [host.strip() for host in os.getenv("ANIME_PICKER_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if host.strip()]
+    if not allowed_hosts:
+        raise RuntimeError("ANIME_PICKER_ALLOWED_HOSTS must contain at least one host")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     if provider_bundle is None:
         import httpx
         client = httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0), follow_redirects=False,
