@@ -20,18 +20,18 @@
 
 | ID | Requirement | Status |
 |---|---|---|
-| G7-01 | FastAPI app and health endpoint | Implemented; regression PASS #372; follow-up CI pending |
-| G7-02 | Candidate alternatives/reasons, no auto-confirm | Implemented; regression PASS #372; follow-up CI pending |
-| G7-03 | Search requires fresh, user-selected AniList candidate | Implemented; regression PASS #372; follow-up CI pending |
-| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | Implemented; regression PASS #372; follow-up CI pending |
-| G7-05 | Shared orchestrator and provider option isolation | Implemented; regression PASS #372; follow-up CI pending |
-| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | Implemented; regression PASS #372; follow-up CI pending |
-| G7-07 | Safe DOM text rendering, no inline event handlers | Implemented; browser verification pending |
-| G7-08 | Per-provider status and partial-failure visibility | Implemented; regression PASS #372; follow-up CI pending |
-| G7-09 | No magnets, raw payloads, or credentials in public responses | Implemented; regression PASS #372; follow-up CI pending |
-| G7-10 | Bounded input validation | Implemented; tests pending |
+| G7-01 | FastAPI app and health endpoint | PASS CI #384 |
+| G7-02 | Candidate alternatives/reasons, no auto-confirm | PASS CI #384 |
+| G7-03 | Search requires fresh, user-selected AniList candidate | PASS CI #384 |
+| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | PASS CI #384 |
+| G7-05 | Shared orchestrator and provider option isolation | PASS CI #384 |
+| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | PASS CI #384; exact-BTIH API integration test |
+| G7-07 | Safe DOM text rendering, no inline event handlers | Static UI served and baseline headers tested in CI #384; manual browser verification pending |
+| G7-08 | Per-provider status and partial-failure visibility | PASS CI #384 |
+| G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #384 |
+| G7-10 | Bounded input validation | PASS CI #384 |
 | G7-11 | Live UI/API and browser smoke | API test coverage added; browser automation/manual verification pending |
-| G7-12 | Deployment documentation and security review | Not started |
+| G7-12 | Deployment documentation and security review | Local run/deployment notes added; production security review pending |
 
 ## Deliberate limitations
 
@@ -59,3 +59,14 @@
 - Live resolver remains NekoBT S02 10/10, TsukiHime S01 28/28, TsukiHime S02 10/10; OP3/ED3 remain extras.
 - Follow-up changes add homepage delivery verification, AniList rate-limit handling, package-data inclusion, and a non-fixed season selector. Their CI runs #375/#378 are pending at this checkpoint.
 - Gate 7 remains in progress; browser interaction and production security review are not yet accepted.
+
+
+## CI checkpoint — Gate 7 API/UI integration
+
+- Push run #383: https://github.com/askarne/anime-picker/actions/runs/52252608876 — all four jobs passed.
+- Push run #384: https://github.com/askarne/anime-picker/actions/runs/52252615622 — all four jobs passed.
+- Run #384 regression: Python 3.14.10, **184 tests passed in 0.831s**, zero failures and zero errors (JUnit artifact verified).
+- Both runs passed live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver integration.
+- Live resolver evidence: NekoBT S02 10/10 with OP3/ED3 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
+- API coverage includes exact AniList identity gating, explicit candidate confirmation, unverified-result isolation, provider failure/rate-limit handling, exact-BTIH SeaDex enrichment, no magnet output, homepage serving, and baseline security headers.
+- Gate 7 remains **IN PROGRESS** because a real browser/manual interaction pass, browser automation, request rate limiting, CSP, and production deployment hardening remain open.
