@@ -15,7 +15,9 @@ _BASE32_32 = re.compile(r"^[a-z2-7]{32}$")
 
 def canonical_btih(value: str) -> str | None:
     """Return a canonical 40-character hexadecimal BTIH, or None."""
-    raw = (value or "").strip().lower()
+    if not isinstance(value, str):
+        return None
+    raw = value.strip().lower()
     raw = raw.removeprefix("urn:btih:")
     if _HEX40.fullmatch(raw):
         return raw
@@ -63,7 +65,7 @@ def _fingerprint(release: Release) -> tuple:
         release.release_kind.value,
         release.season_number,
         release.episode_type.value,
-        tuple(sorted(set(release.episodes))),
+        tuple(sorted({repr(episode) for episode in (release.episodes or [])})),
         release.is_batch,
         resolved_keys,
         file_manifest,
