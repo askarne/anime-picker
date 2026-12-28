@@ -187,3 +187,21 @@ The remaining Gate 6 external dependency is a permitted, read-only live smoke ch
 - Pull-request workflow run #162: **success**, Python **3.14.10**, full suite **131 passed in 0.26s** on the generated PR merge ref.
 - These runs verify the deterministic regression suite only. They do **not** verify live NekoBT, TsukiHime, or SeaDex availability or current production response schemas.
 - Direct live endpoint GET attempts from the available inspection environment were rejected as inaccessible. This is an access-path limitation, not evidence that the providers are down. Live provider verification remains **BLOCKED / NOT VERIFIED**.
+
+
+### Live provider verification and TsukiHime detail compatibility — 2026-12-28
+
+- GitHub Actions run #243 tested commit `a223b9c7de3e2faa7bdecec9529d0e9f43cea8da`: **success**. Run: https://github.com/askarne/anime-picker/actions/runs/52236141150
+- Python **3.14.10**; full regression suite: **146 passed in 0.53s**. The uploaded JUnit report independently records 146 tests, 0 failures, 0 errors, and 0 skipped.
+- Read-only live provider verification: **5/5 operations passed**:
+  - NekoBT search: HTTP 200, 2 rows.
+  - TsukiHime search: HTTP 200, 2 rows.
+  - NekoBT detail: HTTP 200, 12 file entries. File records expose `path`, `name`, `length`, and `offset`.
+  - TsukiHime detail: HTTP 200, 28 file entries. File records expose `filename`, `size`, `state`, `audiolangs`, `sublangs`, checksum fields, and link/attachment fields.
+  - SeaDex lookup: HTTP 200, 1 matching AniList entry with 2 expanded torrent records; each observed torrent had 10 file entries. Torrent records expose `infoHash`, `isBest`, `dualAudio`, `releaseGroup`, `tracker`, `url`, and `files`; file entries expose `name` and `length`.
+- Live payload evidence artifact: `gate6-live-provider-evidence`, artifact ID `18024898915`. It stores response metadata and field names only; it does not store raw provider payloads, hashes, magnets, or download URLs.
+- JUnit artifact: `gate6-regression-junit`, artifact ID `18026376179`.
+- The live detail probe exposed a TsukiHime response variant where the detail object is at the JSON root rather than under `data`. The provider adapter now accepts both forms; a regression test covers the root-object form.
+- An earlier probe attempt received HTTP 500 from NekoBT. A single bounded retry for transient 500/502/503/504 responses was added to the smoke workflow. The subsequent run passed all five operations.
+- Evidence scope: these checks establish the observed public search/detail and SeaDex lookup response shapes at the run time and the tested field presence. They do not establish every possible provider record, all optional field value types, correctness of every file-to-episode mapping, or the availability of all endpoints indefinitely.
+- Gate 6 remains open pending full field-level contract review, mapping/identity validation against representative production records, and remaining acceptance-matrix items. PR #1 remains Draft and unmerged; Gate 7 has not started.
