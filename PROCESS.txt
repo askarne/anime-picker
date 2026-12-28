@@ -924,3 +924,11 @@ Synthetic resolver contract test added:
 - عند بلوغ السعة يحذف أولاً buckets المنتهية؛ وإذا بقيت السعة ممتلئة يرفض عنوان IP الجديد مؤقتاً بـ429 وRetry-After بدلاً من تخصيص ذاكرة غير محدودة.
 - الإعداد الجديد: ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS؛ أضيف إلى .env.example ووثائق التشغيل.
 - Commit: 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1. CI مطلوب على آخر code/workflow head.
+
+
+15.40 تحقق CSP وwheel packaging على CI — 2026-12-28
+- Push Run #434: regression job SUCCESS؛ **186 passed in 0.58s** على Python 3.14.10؛ خطوة wheel صرحت PASS وتأكدت من وجود index.html وapp.css وapp.js داخل wheel؛ browser-smoke PASS؛ live provider smoke وAniDB crosswalk PASS.
+- PR Run #435: regression job SUCCESS؛ live provider smoke وAniDB crosswalk PASS؛ browser-smoke كان قيد الإنهاء عند تسجيل هذا السطر.
+- Push #428 وPR #429 (قبل TrustedHost update) اجتازا CSP/static asset regression: **186 passed in 0.89s** في Push #428، وbrowser smoke PASS في التشغيلين.
+- هذا يثبت تطبيق CSP والملفات الخارجية وتضمينها في wheel على CI. TrustedHostMiddleware وحدّ سعة rate limiter ما زالا ينتظران CI #438/#439.
+- live-manifest-episode-resolution في #434/#435 كان queued بعد نجاح dependencies؛ لا نعيد وصفه بأنه PASS في هذين التشغيلين حتى يكتمل.
