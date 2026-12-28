@@ -106,3 +106,10 @@
 - Added API tests verifying the external assets are served and the CSP directives are present; browser smoke now serves the package static mount and exercises the externalized UI.
 - This addresses the application-level CSP gap. Production reverse-proxy/header precedence, host allowlisting, trusted proxy configuration, and deployment-specific validation remain part of G7-12.
 - Awaiting CI on the updated code and workflow. Do not mark G7-12 complete yet.
+
+
+## Trusted-host hardening checkpoint — 2026-12-28 (CI pending)
+
+- Added configurable TrustedHostMiddleware; production must explicitly set `ANIME_PICKER_ALLOWED_HOSTS` to exact hostnames.
+- Added a test for rejecting an untrusted Host header.
+- Added deployment documentation and an environment example. Reverse-proxy forwarded-host trust and deployment-specific TLS/header behavior remain to be validated.
