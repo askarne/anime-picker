@@ -9,6 +9,7 @@ from anime_picker.domain import (
     Release,
     ReleaseKind,
 )
+from anime_picker.orchestrator import SearchReport
 from anime_picker.release_discovery import (
     bind_batch_file_key,
     bind_episode_key,
@@ -82,3 +83,17 @@ def test_episode_binding_rejects_non_positive_numbering():
     )
     with pytest.raises(ValueError, match="positive"):
         bind_episode_key(release, EpisodeKey("anilist:10", 1, EpisodeType.TV, 0))
+
+
+def test_discovery_report_accepts_search_orchestrator_report():
+    good = Release(
+        provider="provider-a", title="Example S01E01 WEB-DL", size_bytes=100,
+        release_kind=ReleaseKind.WEB, anime_identity="anilist:10",
+        season_number=1, episode_type=EpisodeType.TV, episodes=[1],
+    )
+    search_report = SearchReport(
+        query="Example",
+        providers={"provider-a": ProviderResult("provider-a", ProviderStatus.OK, items=[good])},
+    )
+    report = build_discovery_report(search_report, anime_identity="anilist:10")
+    assert report["diagnostics"]["eligible_candidates"] == 1
