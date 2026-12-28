@@ -227,7 +227,8 @@ def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
     title_only = Release(
         provider="provider-a", title="SeaDex title S01E01 WEB-DL", size_bytes=100,
         release_kind=ReleaseKind.WEB, anime_identity="anilist:1", info_hash="b" * 40,
-    )    wrong_identity = Release(
+    )
+    wrong_identity = Release(
         provider="provider-a", title="Same BTIH, different anime", size_bytes=100,
         release_kind=ReleaseKind.WEB, anime_identity="anilist:2", info_hash="a" * 40,
     )
