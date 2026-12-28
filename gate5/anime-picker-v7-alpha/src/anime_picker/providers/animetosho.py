@@ -16,7 +16,7 @@ class AnimeToshoProvider(HttpProvider):
             headers={"Accept": "application/json"})
         if response.status_code == 429:
             return response, None
-        if response.status_code == 404:
+        if response.status_code in (404, 410):
             return response, None
         response.raise_for_status()
         payload = response.json()
@@ -45,7 +45,7 @@ class AnimeToshoProvider(HttpProvider):
                     if response.status_code == 429:
                         return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
                             retry_after_seconds=self._retry_after(response), warnings=warnings)
-                    if response.status_code == 404:
+                    if response.status_code in (404, 410):
                         return ProviderResult(self.name, ProviderStatus.DISABLED,
                             error="AnimeTosho NEW AniDB series endpoint returned 404")
                     if not isinstance(data, dict) or not isinstance(data.get("releases", []), list):
@@ -64,7 +64,7 @@ class AnimeToshoProvider(HttpProvider):
                 if response.status_code == 429:
                     return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
                         retry_after_seconds=self._retry_after(response))
-                if response.status_code == 404:
+                if response.status_code in (404, 410):
                     return ProviderResult(self.name, ProviderStatus.DISABLED,
                         error="AnimeTosho NEW search endpoint returned 404")
                 if not isinstance(data, list):
