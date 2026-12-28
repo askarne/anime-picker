@@ -231,3 +231,46 @@ def test_batch_file_episode_metadata_without_resolver_confidence_is_not_eligible
     report = build_ranked_report([batch], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"] is None
     assert report["diagnostics"]["batch_rejections"]["unconfirmed_batch_file_episode_mapping"] == 1
+
+
+
+def test_episode_types_remain_isolated_for_the_same_season_and_number():
+    tv = r("TV episode", 1, 1, 100)
+    special = r("Special episode", 1, 1, 50)
+    special.episode_type = EpisodeType.SPECIAL
+    report = build_ranked_report([tv, special], anime_identity="anilist:1")
+    assert report["smallest_web_per_episode"]["1:TV:1"]["smallest"]["title"] == "TV episode"
+    assert report["smallest_web_per_episode"]["1:SPECIAL:1"]["smallest"]["title"] == "Special episode"
+
+
+def test_best_overall_uses_documented_lexicographic_priority():
+    best_other = r("SeaDex best other", 1, 1, 900, ReleaseKind.OTHER)
+    best_web = r("SeaDex best web", 1, 2, 800, ReleaseKind.WEB)
+    alt_bluray = r("SeaDex alt bluray", 1, 3, 1, ReleaseKind.BLURAY)
+    best_other.seadex_state = SeaDexState.BEST
+    best_web.seadex_state = SeaDexState.BEST
+    alt_bluray.seadex_state = SeaDexState.ALT
+
+    # SeaDex state outranks release kind; within a state, release kind outranks
+    # seeders and size. The policy is intentionally lexicographic.
+    best_other.seeders = 10000
+    best_web.seeders = 0
+    report = build_ranked_report(
+        [alt_bluray, best_web, best_other], anime_identity="anilist:1"
+    )
+    assert [item["title"] for item in report["best_overall"]] == [
+        "SeaDex best web", "SeaDex best other", "SeaDex alt bluray"
+    ]
+
+
+def test_best_overall_uses_seeders_before_size_within_same_quality_and_kind():
+    high_seeders_large = r("high seeders larger", 1, 1, 200, ReleaseKind.WEB)
+    low_seeders_small = r("low seeders smaller", 1, 2, 100, ReleaseKind.WEB)
+    high_seeders_large.seeders = 20
+    low_seeders_small.seeders = 2
+    report = build_ranked_report(
+        [low_seeders_small, high_seeders_large], anime_identity="anilist:1"
+    )
+    assert [item["title"] for item in report["best_overall"]] == [
+        "high seeders larger", "low seeders smaller"
+    ]
