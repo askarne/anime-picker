@@ -879,3 +879,15 @@ Synthetic resolver contract test added:
 - تم تحديث Gate7 spec وImplementation Status لتمييز browser smoke الذي يستخدم mocked API عن live FastAPI/provider E2E الذي لا يزال مطلوباً.
 - G7-11 حالياً PARTIAL: browser automation PASS، لكن live backend browser E2E والمراجعة اليدوية ما زالا مفتوحين.
 - Gate 7 تبقى IN PROGRESS. CSP وtrusted-host/proxy/reverse-proxy security review وmulti-worker distributed throttling ما زالت متطلبات نشر. لا merge لـ PR #1 أو #2، ولا Gate 8.
+
+
+15.35 إزالة inline assets وفرض CSP صارم — 2026-12-28
+- تم استخراج CSS وJavaScript من `static/index.html` إلى `static/app.css` و`static/app.js`.
+- الصفحة تحمل الملفات من نفس المصدر عبر /static، ولم تعد تحتوي inline style/script blocks.
+- أضيف Content-Security-Policy في FastAPI:
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`.
+- السياسة لا تستخدم unsafe-inline أو unsafe-eval.
+- أضيف API test يتحقق من تحميل CSS/JS ووجود CSP directives، وتم تعديل Playwright server ليخدم package root بحيث يعمل مسار /static/.
+- حدثت deployment notes وGate7 spec وImplementation Status.
+- هذا يغلق فجوة CSP على مستوى التطبيق بعد الاختبار، لكنه لا يغلق مراجعة الإنتاج: يلزم التحقق من reverse-proxy header precedence وtrusted hosts/proxy settings وملفات/تكاملات أي أصول مستقبلية.
+- CI على التغييرات الحالية قيد الانتظار؛ لا تُسجل CSP كـ PASS قبل نجاح Python + Playwright + live jobs على HEAD الجديد.
