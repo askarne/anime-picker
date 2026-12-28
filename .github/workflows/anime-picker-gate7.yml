@@ -94,9 +94,9 @@ jobs:
               sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
               import re
               aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
-                  and (m := re.search(r"anidb.net/anime/(\\d+)", u))), None)
+                  and (m := re.search(r"anidb.net/anime/(\d+)", u))), None)
               mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
-                  and (m := re.search(r"myanimelist.net/anime/(\\d+)", u))), None)
+                  and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
               if aid and mal == 52991:
                   series = client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
                       params={"limit": 1, "offset": 0})
