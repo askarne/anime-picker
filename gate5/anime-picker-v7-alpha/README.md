@@ -30,3 +30,14 @@ Tests are offline and use `httpx.MockTransport`; passing them is not proof that 
 - The current adapters are first-pass contract implementations. Capture and validate live responses before declaring production compatibility.
 
 See `IMPLEMENTATION_STATUS.md` and `docs/PROVIDER_CONTRACTS.md` for details.
+
+
+## Run privately on Linux
+
+For personal use on your own Linux computer, from this directory run:
+
+```bash
+bash run-linux.sh
+```
+
+This creates a local Python virtual environment, installs the app, binds the server only to `127.0.0.1:8000`, checks readiness, and opens the browser when supported. Stop it with `bash stop-linux.sh`. Python 3.11+ and internet access for initial dependency installation/provider requests are required. No public hosting, Docker, domain, or cloud server is needed. See `docs/GATE7_RUN_AND_DEPLOY.md` for details.
