@@ -91,6 +91,8 @@ jobs:
           # are written; no torrent hashes, magnets, or response payloads are logged.
           try:
               mapped = client.get("https://animap.id/api/v1/map/anilist/154587")
+              if mapped.status_code == 404:
+                  mapped = client.get("https://animap.id/api/v1/map/mal/52991")
               sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
               import re
               aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
