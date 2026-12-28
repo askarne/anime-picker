@@ -178,3 +178,12 @@ A source-level review of the committed provider test data was completed. This au
 - **Evidence boundary:** no sanitized live response capture from NekoBT, TsukiHime, or SeaDex is currently committed. Therefore fixture review is complete, but representative real-payload validation remains **NOT VERIFIED** and must not be reported as passed.
 
 The remaining Gate 6 external dependency is a permitted, read-only live smoke check and/or sanitized real response samples. No credentials, private hashes, or personal data should be committed.
+
+
+### Latest Gate 6 verification — 2026-12-28
+
+- Branch head under test: `4f680d0aac0cbba07b3f10ddf90b9d71d19ffca0`.
+- Push workflow run #161: **success**, Python **3.14.10**, full suite **131 passed in 0.43s**.
+- Pull-request workflow run #162: **success**, Python **3.14.10**, full suite **131 passed in 0.26s** on the generated PR merge ref.
+- These runs verify the deterministic regression suite only. They do **not** verify live NekoBT, TsukiHime, or SeaDex availability or current production response schemas.
+- Direct live endpoint GET attempts from the available inspection environment were rejected as inaccessible. This is an access-path limitation, not evidence that the providers are down. Live provider verification remains **BLOCKED / NOT VERIFIED**.
