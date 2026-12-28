@@ -2,6 +2,7 @@ import json
 import httpx
 import pytest
 from anime_picker.domain import ProviderStatus, ReleaseKind
+from anime_picker.ranking import build_ranked_report
 from anime_picker.providers import TsukiHimeProvider, NekoBTProvider
 
 @pytest.mark.asyncio
@@ -107,4 +108,64 @@ async def test_tsukihime_fetches_detail_file_manifest_for_batch():
     assert result.items[0].files[0].size_bytes == 4000
     assert result.items[0].files[0].confidence == 0.0
     assert result.items[0].external_ids["manifest_declared_file_count"] == 2
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_partial_detail_manifest_is_rejected_by_full_ranking_pipeline():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith("/search/torrents"):
+            return httpx.Response(200, json={
+                "results": [{
+                    "id": 26487,
+                    "title": "[Group] Example S01 Batch Blu-ray",
+                    "totalsize": 9000,
+                }]
+            })
+        # Simulate a partial detail response: provider declares two files,
+        # but returns one file whose byte length alone equals the release
+        # aggregate. Count integrity must catch this independently.
+        return httpx.Response(200, json={
+            "error": False,
+            "data": {
+                "id": 26487,
+                "title": "[Group] Example S01 Batch Blu-ray",
+                "totalsize": 9000,
+                "filecount": 2,
+                "files": [{
+                    "path": "Example.S01E01.mkv",
+                    "length": 9000,
+                }],
+            },
+        })
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = TsukiHimeProvider(client)
+    result = await provider.search("Example")
+
+    assert result.status == ProviderStatus.OK
+    assert calls == ["/v1/search/torrents", "/v1/torrents/26487"]
+    release = result.items[0]
+    assert release.external_ids["manifest_declared_file_count"] == 2
+    assert len(release.files) == 1
+
+    # Identity resolution is upstream of Gate 6 ranking; attach its resolved
+    # identity here to exercise the real provider-to-ranking boundary.
+    release.anime_identity = "anilist:1"
+    report = build_ranked_report(
+        [release],
+        anime_identity="anilist:1",
+        provider_results=[result],
+    )
+
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"] == {
+        "incomplete_manifest_file_count": 1
+    }
+    assert report["diagnostics"]["provider_results"][0]["status"] == "OK"
+    assert report["diagnostics"]["eligible_candidates"] == 1
+    assert report["best_overall"][0]["provider_ids"]["manifest_declared_file_count"] == 2
     await client.aclose()
