@@ -1,7 +1,7 @@
 import asyncio
 import httpx
 from anime_picker.domain import ProviderStatus
-from anime_picker.providers.animetosho import AnimeToshoProvider
+from anime_picker.providers.animetosho import AnimeToshoProvider, AnimeToshoLegacyProvider
 
 
 def test_animetosho_v1_uses_exact_anidb_series_id_and_fetches_batch_manifest():
@@ -59,4 +59,12 @@ def test_animetosho_v1_missing_series_endpoint_is_disabled():
         )) as client:
             result = await AnimeToshoProvider(client=client).search("Example", anidb_aid=303)
             assert result.status == ProviderStatus.DISABLED
+    asyncio.run(run())
+
+
+def test_retired_animetosho_org_is_reported_disabled_without_network():
+    async def run():
+        result = await AnimeToshoLegacyProvider().search("Example")
+        assert result.status == ProviderStatus.DISABLED
+        assert result.provider == "animetosho"
     asyncio.run(run())
