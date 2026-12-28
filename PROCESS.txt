@@ -1050,3 +1050,10 @@ Synthetic resolver contract test added:
 - روابط CI: Push https://github.com/askarne/anime-picker/actions/runs/52258071268 وPR https://github.com/askarne/anime-picker/actions/runs/52258078020.
 - أصبحت per-process capacity guardrails وmiddleware ordering مقبولة باختبارات CI. لا يعني ذلك اكتمال G7-12: لا تزال مراجعة reverse proxy/TLS/forwarded headers، shared/distributed throttling عند تعدد workers، observability، privacy/retention، provider terms، والتحقق التشغيلي على بيئة الإنتاج مطلوبة.
 - PR #2 بقي Draft/open/unmerged وmergeable؛ PR #1 لم يتغير. لم يتم دمج أو إغلاق أي PR. Gate 7 تبقى IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.52 مراجعة اتساق تعليمات التشغيل مع CSP — 2026-12-28
+- أثناء مراجعة deployment notes مقابل create_app() تم اكتشاف أن قسم Install/Run ما زال يقول إن Swagger UI متاح على /docs، بينما التطبيق يضبط docs_url=None وredoc_url=None عمداً للحفاظ على CSP الصارمة.
+- تم تصحيح التعليمات: /docs و/redoc معطلان عمداً، وOpenAPI JSON متاح عبر /openapi.json، مع إبقاء /healthz كفحص liveness.
+- تم تحديث Current status وLatest CI evidence في deployment notes لتوضيح أن live-upstream browser E2E أصبح متحققاً وأن أحدث CI هو Push #521/PR #522 (189 passed)، مع استمرار منع اعتماد production.
+- هذا توثيق تصحيحي فقط؛ لا تغيير في runtime code. G7-12 ما زالت تتطلب إعداد وفحص reverse proxy/TLS/forwarded headers، shared limits عند تعدد workers، observability، privacy/retention، وprovider terms.
