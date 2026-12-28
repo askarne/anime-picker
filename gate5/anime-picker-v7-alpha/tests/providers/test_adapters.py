@@ -68,3 +68,39 @@ async def test_sha256_hash_is_not_misrepresented_as_btih():
     assert result.items[0].info_hash == ""
     assert result.items[0].magnet == ""
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_nekobt_fetches_detail_file_manifest_for_batch():
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith("/torrents/search"):
+            return httpx.Response(200, json={"data": {"results": [{"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True}]}})
+        return httpx.Response(200, json={"error": False, "data": {"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True, "files": [{"path": "Example.S01E01.mkv", "length": 4000, "offset": 0}]}})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await NekoBTProvider(client).search("Example")
+    assert result.status == ProviderStatus.OK
+    assert calls == ["/api/v1/torrents/search", "/api/v1/torrents/77"]
+    assert result.items[0].external_ids["detail_enriched"] is True
+    assert result.items[0].files[0].size_bytes == 4000
+    assert result.items[0].files[0].confidence == 0.0
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_fetches_detail_file_manifest_for_batch():
+    calls = []
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith("/search/torrents"):
+            return httpx.Response(200, json={"results": [{"id": 12, "title": "Example Batch 01-02 WEB-DL", "totalsize": 9000}]})
+        return httpx.Response(200, json={"total": 1, "results": [{"id": 12, "title": "Example Batch 01-02 WEB-DL", "totalsize": 9000, "files": [{"path": "Example.S01E01.mkv", "length": 4000}]}]})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await TsukiHimeProvider(client).search("Example")
+    assert result.status == ProviderStatus.OK
+    assert calls == ["/v1/search/torrents", "/v1/torrents/12"]
+    assert result.items[0].external_ids["detail_enriched"] is True
+    assert result.items[0].files[0].size_bytes == 4000
+    assert result.items[0].files[0].confidence == 0.0
+    await client.aclose()
