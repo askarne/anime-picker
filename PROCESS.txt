@@ -672,3 +672,11 @@ Synthetic resolver contract test added:
 - Workflow commit: 9b06f09c05c97caadf3ca23606298950b07742bb.
 - يلزم فحص CI على هذا commit وقراءة AniDB job log لتحديد سبب الرد غير XML قبل أي قرار لاحق.
 - PR #1 يجب أن يبقى Draft/open/unmerged؛ Gate 7 لم يبدأ.
+
+
+15.13 تصحيح escaping في تنقية مقتطفات AniDB — 2026-12-28
+- أثناء مراجعة diff التشخيصي، تم العثور على escaping زائد في محارف التحكم وتعبير التنقية النمطي.
+- صُحح قبل اعتماد نتائج CI؛ الهدف ضمان إزالة control characters وتنقية قيم token/password/secret/authorization فعلياً، لا مطابقة backslash حرفياً.
+- التصحيح في workflow فقط، ولا يغير شروط قبول crosswalk.
+- Commit: de6eabe0ce609994dea5bbb4f541d6a7cd55285e.
+- يجب اعتماد CI على آخر HEAD بعد هذا التصحيح، لا على التشغيل السابق.
