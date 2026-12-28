@@ -74,11 +74,12 @@ class AnimeToshoProvider(HttpProvider):
                 rows = data
                 warnings.append("Title-only fallback: identity is unverified.")
         except httpx.HTTPStatusError as exc:
-            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+            status = ProviderStatus.DISABLED if exc.response.status_code >= 500 else ProviderStatus.UNAVAILABLE
+            return ProviderResult(self.name, status,
                 error=f"AnimeTosho NEW HTTP {exc.response.status_code}")
         except (httpx.HTTPError, ValueError):
-            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
-                error="AnimeTosho NEW API unavailable or response invalid")
+            return ProviderResult(self.name, ProviderStatus.DISABLED,
+                error="AnimeTosho NEW disabled: server or API did not respond")
         if not isinstance(rows, list):
             return ProviderResult(self.name, ProviderStatus.INVALID_SCHEMA,
                 error="AnimeTosho release list is not an array")
