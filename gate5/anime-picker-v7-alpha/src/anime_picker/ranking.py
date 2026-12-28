@@ -1,63 +1,236 @@
 from __future__ import annotations
+
 from collections import defaultdict
-from .domain import EpisodeKey, Release, ReleaseKind, SeaDexState
+from typing import Iterable
+
+from .deduplication import deduplicate_releases
+from .domain import EpisodeKey, ProviderResult, Release, ReleaseKind, SeaDexState
 
 
-def _public(release: Release) -> dict:
-    return {
-        "provider": release.provider, "title": release.title,
+def _public(release: Release, *, explanation: str | None = None) -> dict:
+    result = {
+        "provider": release.provider,
+        "source_providers": list(release.source_providers or [release.provider]),
+        "title": release.title,
         "release_kind": release.release_kind.value,
-        "season": release.season_number, "episode_type": release.episode_type.value,
-        "episodes": list(release.episodes), "size_bytes": release.size_bytes,
-        "seeders": release.seeders, "seadex_state": release.seadex_state.value,
-        "info_hash": release.info_hash, "page_url": release.page_url,
+        "season": release.season_number,
+        "episode_type": release.episode_type.value,
+        "episodes": list(release.episodes),
+        "size_bytes": release.size_bytes,
+        "seeders": release.seeders,
+        "seadex_state": release.seadex_state.value,
+        "info_hash": release.info_hash,
+        "page_url": release.page_url,
+        "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
+        "provider_ids": dict(release.provider_ids),
         "is_batch": release.is_batch,
+        "files": [
+            {
+                "path": item.path,
+                "size_bytes": item.size_bytes,
+                "season": item.season_number,
+                "episode_type": item.episode_type.value,
+                "episode": item.episode_number,
+                "absolute_number": item.absolute_number,
+                "confidence": item.confidence,
+                "evidence": item.evidence,
+            }
+            for item in release.files
+        ],
     }
+    if explanation is not None:
+        result["ranking_explanation"] = explanation
+    return result
 
 
-def build_ranked_report(releases: list[Release], *, anime_identity: str,
-                        season_number: int | None = None) -> dict:
-    valid = [r for r in releases if r.size_bytes > 0 and
-             (r.anime_identity is None or r.anime_identity == anime_identity)]
+def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, str | None]:
+    if release.anime_identity != anime_identity:
+        return False, "identity_missing" if release.anime_identity is None else "identity_mismatch"
+    if release.size_bytes <= 0:
+        return False, "invalid_size"
+    if any(not isinstance(ep, int) or isinstance(ep, bool) or ep <= 0 for ep in release.episodes):
+        return False, "invalid_episode_number"
+    if release.is_batch and any(item.size_bytes < 0 for item in release.files):
+        return False, "invalid_batch_file_size"
+    return True, None
+
+
+def _batch_season_status(release: Release) -> tuple[bool, str]:
+    if not release.is_batch:
+        return False, "not_batch"
+    if release.season_number is None:
+        return False, "unknown_batch_season"
+    if not release.files:
+        return False, "missing_batch_file_manifest"
+    seasons = {item.season_number for item in release.files}
+    if None in seasons:
+        return False, "unresolved_batch_file_season"
+    if seasons != {release.season_number}:
+        return False, "multi_season_or_mismatched_batch"
+    return True, "single_season_batch"
+
+
+def _best_rank(release: Release) -> tuple:
+    # SeaDex quality state is primary; file size is only a late tie-breaker.
+    seadex_rank = {
+        SeaDexState.BEST: 0,
+        SeaDexState.ALT: 1,
+        SeaDexState.NONE: 2,
+        SeaDexState.UNMUXED: 3,
+    }[release.seadex_state]
+    kind_rank = {
+        ReleaseKind.BLURAY: 0,
+        ReleaseKind.WEB: 1,
+        ReleaseKind.OTHER: 2,
+    }[release.release_kind]
+    return (
+        seadex_rank,
+        kind_rank,
+        -max(0, release.seeders),
+        release.size_bytes,
+        release.title.casefold(),
+        release.provider.casefold(),
+        release.info_hash,
+    )
+
+
+def _best_explanation(release: Release) -> str:
+    state = release.seadex_state.value
+    kind = release.release_kind.value
+    if release.seadex_state == SeaDexState.BEST:
+        quality = "SeaDex BEST quality designation"
+    elif release.seadex_state == SeaDexState.ALT:
+        quality = "SeaDex ALT alternative designation"
+    elif release.seadex_state == SeaDexState.UNMUXED:
+        quality = "SeaDex UNMUXED; requires processing and is not ready-to-play"
+    else:
+        quality = "no verified SeaDex quality designation"
+    return (
+        f"{quality}; release kind={kind}; seeders={max(0, release.seeders)}; "
+        f"size_bytes={release.size_bytes}; SeaDex state={state}"
+    )
+
+
+def build_ranked_report(
+    releases: list[Release],
+    *,
+    anime_identity: str,
+    season_number: int | None = None,
+    provider_results: Iterable[ProviderResult] | None = None,
+) -> dict:
+    """Build a strict identity-scoped, deduplicated and explainable report."""
+    dedup = deduplicate_releases(releases)
+    eligible: list[Release] = []
+    rejected: dict[str, int] = defaultdict(int)
+    for release in dedup.releases:
+        valid, reason = _valid_target_release(release, anime_identity)
+        if valid:
+            eligible.append(release)
+        else:
+            rejected[reason or "invalid"] += 1
+
     pools: dict[EpisodeKey, list[Release]] = defaultdict(list)
-    for r in valid:
-        if r.is_batch or len(r.episodes) != 1:
+    for release in eligible:
+        if release.is_batch or len(release.episodes) != 1:
             continue
-        if season_number is not None and r.season_number != season_number:
+        if season_number is not None and release.season_number != season_number:
             continue
-        key = r.episode_key(r.episodes[0])
+        key = release.episode_key(release.episodes[0])
         if key is not None:
-            pools[key].append(r)
+            pools[key].append(release)
 
     smallest_web: dict[str, dict] = {}
-    for key, pool in sorted(pools.items(), key=lambda x: (x[0].season_number or 0, x[0].episode_type.value, x[0].episode_number or 0)):
-        web = [r for r in pool if r.release_kind == ReleaseKind.WEB]
+    for key, pool in sorted(
+        pools.items(),
+        key=lambda item: (
+            item[0].season_number if item[0].season_number is not None else -1,
+            item[0].episode_type.value,
+            item[0].episode_number if item[0].episode_number is not None else -1,
+        ),
+    ):
+        web = [release for release in pool if release.release_kind == ReleaseKind.WEB]
         if not web:
             continue
-        winner = min(web, key=lambda r: r.size_bytes)
-        smallest_web[f"{key.season_number}:{key.episode_type.value}:{key.episode_number}"] = {
+        ordered = sorted(web, key=lambda release: (
+            release.size_bytes, -max(0, release.seeders),
+            release.title.casefold(), release.provider.casefold(),
+        ))
+        winner = ordered[0]
+        bucket_key = f"{key.season_number}:{key.episode_type.value}:{key.episode_number}"
+        smallest_web[bucket_key] = {
             "smallest": _public(winner),
-            "alternatives": [_public(r) for r in sorted(web, key=lambda r: r.size_bytes) if r is not winner],
+            "alternatives": [_public(item) for item in ordered[1:]],
             "rule": "WEB only; exact anime/season/type/episode key; raw bytes",
         }
 
-    bd_batches = [r for r in valid if r.release_kind == ReleaseKind.BLURAY and r.is_batch and
-                  (season_number is None or r.season_number == season_number)]
-    # Do not compare unidentified or multi-season batches as if they were equivalent.
-    comparable_bd = [r for r in bd_batches if r.anime_identity == anime_identity and r.season_number is not None]
-    smallest_bd = min(comparable_bd, key=lambda r: r.size_bytes) if comparable_bd else None
+    batch_rejections: dict[str, int] = defaultdict(int)
+    eligible_bd_batches: list[Release] = []
+    for release in eligible:
+        if release.release_kind != ReleaseKind.BLURAY or not release.is_batch:
+            continue
+        if season_number is not None and release.season_number != season_number:
+            batch_rejections["season_mismatch"] += 1
+            continue
+        valid_batch, reason = _batch_season_status(release)
+        if valid_batch:
+            eligible_bd_batches.append(release)
+        else:
+            batch_rejections[reason] += 1
 
-    def best_key(r: Release) -> tuple:
-        seadex_rank = {SeaDexState.BEST: 0, SeaDexState.ALT: 1,
-                       SeaDexState.UNMUXED: 3, SeaDexState.NONE: 2}[r.seadex_state]
-        kind_rank = {ReleaseKind.BLURAY: 0, ReleaseKind.WEB: 1, ReleaseKind.OTHER: 2}[r.release_kind]
-        return (seadex_rank, kind_rank, -r.seeders, r.size_bytes)
+    smallest_bd = min(
+        eligible_bd_batches,
+        key=lambda release: (release.size_bytes, release.title.casefold(), release.provider.casefold()),
+        default=None,
+    )
+
+    ranked = sorted(eligible, key=_best_rank)[:25]
+    best_overall = [
+        _public(release, explanation=_best_explanation(release))
+        for release in ranked
+    ]
+
+    provider_diagnostics = []
+    for result in provider_results or ():
+        provider_diagnostics.append({
+            "provider": result.provider,
+            "status": result.status.value,
+            "received": len(result.items),
+            "error": result.error,
+            "retry_after_seconds": result.retry_after_seconds,
+            "warnings": list(result.warnings),
+        })
 
     return {
         "anime_identity": anime_identity,
         "smallest_web_per_episode": smallest_web,
         "smallest_bluray_batch": _public(smallest_bd) if smallest_bd else None,
-        "best_overall": [_public(r) for r in sorted(valid, key=best_key)[:25]],
-        "warnings": ["Unidentified or season-unknown releases are not merged into episode buckets.",
-                     "SeaDex UNMUXED is not ranked as a ready-to-play file."]
+        "best_overall": best_overall,
+        "diagnostics": {
+            "input_candidates": len(releases),
+            "after_deduplication": len(dedup.releases),
+            "deduplicated_candidates": dedup.duplicate_count,
+            "eligible_candidates": len(eligible),
+            "rejected_candidates": dict(rejected),
+            "batch_rejections": dict(batch_rejections),
+            "deduplication_conflicts": list(dedup.conflicts),
+            "provider_results": provider_diagnostics,
+            "provider_failure_present": any(
+                item["status"] not in {"OK", "EMPTY"} for item in provider_diagnostics
+            ),
+            "seadex_state_counts": {
+                state.value: sum(1 for release in eligible if release.seadex_state == state)
+                for state in SeaDexState
+            },
+            "unresolved_batch_files": sum(
+                1 for release in eligible if release.is_batch
+                for item in release.files if item.season_number is None or
+                (item.episode_number is None and item.absolute_number is None)
+            ),
+        },
+        "warnings": [
+            "Only releases with an exact matching anime identity are eligible.",
+            "Unknown or multi-season batch manifests are excluded from the Blu-ray batch winner.",
+            "SeaDex UNMUXED is retained but labelled as requiring processing.",
+            "File size is a tie-breaker after SeaDex state and release kind, not a quality proxy.",
+        ],
     }
