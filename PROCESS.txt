@@ -616,3 +616,16 @@ Synthetic resolver contract test added:
 - التغيير في commit 8ee98b8da0862051abb8a7764e167f3f1bcc79ac.
 - هذا ليس إثباتاً أن live Frieren SeaDex entry يحتوي theoreticalBest أو incomplete؛ الاختبارات تستخدم payload اصطناعياً، وحقول metadata الفعلية ستظل غير مؤكدة حتى تظهر في استجابة حية.
 - CI على commit الجديد أُنشئ عبر workflow path filter؛ يجب التحقق من نتيجته قبل اعتماد التغيير.
+
+
+15.8 تحديث مصفوفة القبول وحالة Gate 6 بعد SeaDex metadata — 2026-12-28
+- Push Run #313 وPR Run #314 نجحا على code commit 8ee98b8da0862051abb8a7764e167f3f1bcc79ac.
+- Python 3.14.10: 157 passed في 0.56s (push) و0.53s (PR). Live provider smoke 6/6 في التشغيلين.
+- تم تحديث IMPLEMENTATION_STATUS.md ومواصفة Gate6 acceptance matrix:
+  * Live NekoBT/TsukiHime/SeaDex smoke أصبحت PASS على مستوى العينة فقط، لا كضمان شامل للـ schema أو episode mapping.
+  * أضيفت حقول SeaDex entry-level theoreticalBest/incomplete/notes إلى الحالة.
+  * تم توضيح أن Unmuxed بطاقة على مستوى مدخل الأنمي وليست torrent أو magnet.
+  * حُدّثت قائمة الأعمال المفتوحة لتشمل crosswalk AniDB الرسمي، bindings حقيقية، ومراجعة optional-field schema.
+- وثائق التحديث commit: f1502dfa4f0d6236d21f16211b7fc84743897f71.
+- هذا commit يغيّر وثائق داخل gate5 path، لذلك ينتظر CI جديد على هذا HEAD قبل اعتباره آخر HEAD أخضر.
+- PR #1 بقي Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
