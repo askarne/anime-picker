@@ -143,3 +143,88 @@ async def test_seadex_rejects_invalid_entry_level_metadata_types(field, value):
     result = await SeaDexProvider(client).lookup(1)
     assert result.status == ProviderStatus.INVALID_SCHEMA
     await client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("isBest", "true"),
+        ("dualAudio", 1),
+        ("releaseGroup", {"name": "bad-shape"}),
+        ("tracker", ["Nyaa"]),
+        ("url", 7),
+        ("infoHash", ["not", "a", "hash"]),
+        ("size", -1),
+        ("size", 1.5),
+        ("files", "not-an-array"),
+    ],
+)
+async def test_seadex_rejects_malformed_optional_torrent_fields(field, value):
+    payload = {
+        "items": [{
+            "id": "entry-1",
+            "alID": 1,
+            "expand": {
+                "trs": [{
+                    "id": "torrent-1",
+                    "infoHash": "a" * 40,
+                    "isBest": True,
+                    "files": [{"name": "one.mkv", "length": 100}],
+                    "size": 100,
+                    field: value,
+                }]
+            },
+        }]
+    }
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+    assert result.status == ProviderStatus.INVALID_SCHEMA
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", [True, 1.5, "not-an-id"])
+async def test_seadex_rejects_malformed_anilist_identity_type(bad_id):
+    payload = {"items": [{
+        "id": "entry-1",
+        "alID": bad_id,
+        "expand": {"trs": []},
+    }]}
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+    assert result.status == ProviderStatus.INVALID_SCHEMA
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_seadex_rejects_missing_expanded_torrent_relation():
+    payload = {"items": [{"id": "entry-1", "alID": 1, "expand": {}}]}
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+    assert result.status == ProviderStatus.INVALID_SCHEMA
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_seadex_rejects_invalid_file_rows_instead_of_dropping_them():
+    payload = {"items": [{
+        "id": "entry-1",
+        "alID": 1,
+        "expand": {"trs": [{
+            "id": "torrent-1",
+            "files": [{"name": "one.mkv", "length": 100}, "bad-row"],
+        }]},
+    }]}
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+    assert result.status == ProviderStatus.INVALID_SCHEMA
+    await client.aclose()
