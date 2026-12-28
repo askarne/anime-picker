@@ -135,7 +135,7 @@ class SeaDexProvider(HttpProvider):
         for item in raw_files:
             if not isinstance(item, dict):
                 return None
-            name = item.get("name")
+            name = item.get("name") or item.get("filename") or item.get("path")
             length = SeaDexProvider._nonnegative_integer(item.get("length"))
             if not isinstance(name, str) or not name.strip() or length is None or length <= 0:
                 return None
