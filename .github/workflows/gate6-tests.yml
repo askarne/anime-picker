@@ -50,6 +50,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install browser test dependencies
+        run: python -m pip install playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Serve static UI and run browser interaction smoke
+        shell: bash
+        run: |
+          python -m http.server 8765 --directory src/anime_picker/static >/tmp/anime-picker-ui.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/browser_smoke.py
+
   live-provider-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 4
