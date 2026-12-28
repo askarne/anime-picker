@@ -95,8 +95,14 @@ class AnimeToshoProvider(HttpProvider):
         async def enrich(release):
             async with semaphore:
                 try:
-                    _, data = await self._json(detail_api,
+                    detail_response, data = await self._json(detail_api,
                         params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                    if detail_response.status_code == 429:
+                        detail_warnings.append(f"Manifest rate-limited for release {release.provider_ids['torrent_id']}")
+                        return
+                    if detail_response.status_code in (404, 410):
+                        detail_warnings.append(f"Manifest endpoint disabled for release {release.provider_ids['torrent_id']}")
+                        return
                 except (httpx.HTTPError, ValueError):
                     detail_warnings.append(f"Manifest unavailable for release {release.provider_ids['torrent_id']}")
                     return
@@ -117,6 +123,8 @@ class AnimeToshoProvider(HttpProvider):
                     release.files = files
                     release.external_ids["manifest_declared_file_count"] = len(raw_files)
                     release.external_ids["detail_enriched"] = True
+                else:
+                    detail_warnings.append(f"Manifest response invalid for release {release.provider_ids['torrent_id']}")
         await asyncio.gather(*(enrich(r) for r in details[:self.MAX_DETAIL_REQUESTS]))
         warnings.extend(detail_warnings)
         if len(details) > self.MAX_DETAIL_REQUESTS:
