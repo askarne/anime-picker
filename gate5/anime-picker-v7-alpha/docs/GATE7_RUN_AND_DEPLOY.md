@@ -85,3 +85,8 @@ A separate Playwright CI job now drives the bundled UI through the real FastAPI 
 ## Live browser CI evidence
 
 Push #485 and PR #486 passed the live browser journey: real FastAPI app, AniList candidate selection, and actual NekoBT/TsukiHime provider search driven from Chromium. The job confirmed provider status output, no magnet URI in the UI, and no browser page errors. The dependent EpisodeResolver job also completed SUCCESS: NekoBT S02 10/10 with 2 extras, TsukiHime S01 28/28, and TsukiHime S02 10/10.
+
+
+## Search concurrency and API caching
+
+The application limits simultaneous `/api/search` requests per process with a non-blocking semaphore. The default is 4; configure it with `ANIME_PICKER_SEARCH_MAX_CONCURRENCY`. When capacity is exhausted, the request is rejected with HTTP 503 and `Retry-After: 2` rather than building an unbounded queue. API responses use `Cache-Control: no-store`. This is a per-process guardrail; deployments with multiple workers still require shared reverse-proxy limits and capacity planning.
