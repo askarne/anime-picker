@@ -186,3 +186,20 @@ def test_hashless_exact_fingerprint_deduplicates_across_providers_only():
     merged = next(item for item in report["best_overall"] if item["size_bytes"] == 100)
     assert merged["source_providers"] == ["provider-b", "test"]
     assert merged["source_urls"] == ["https://provider-b.example/item"]
+
+
+
+def test_malformed_episode_values_are_rejected_after_safe_dedup_fingerprinting():
+    malformed = r("mixed episode metadata", 1, 1, 10)
+    malformed.episodes = [1, "not-an-episode"]
+    report = build_ranked_report([malformed], anime_identity="anilist:1")
+    assert report["best_overall"] == []
+    assert report["diagnostics"]["rejected_candidates"]["invalid_episode_number"] == 1
+
+
+def test_non_string_info_hash_is_treated_as_missing_hash():
+    item = r("valid release", 1, 1, 10)
+    item.info_hash = 123
+    report = build_ranked_report([item], anime_identity="anilist:1")
+    assert report["best_overall"][0]["title"] == "valid release"
+    assert report["diagnostics"]["deduplicated_candidates"] == 0
