@@ -105,11 +105,19 @@ class TsukiHimeProvider(HttpProvider):
         semaphore = asyncio.Semaphore(4)
 
         async def enrich_batch(release):
-            if not release.is_batch or release.files:
+            # Search rows often omit filecount and therefore cannot identify
+            # season packs as batches. A season-scoped release with no parsed
+            # episode is a manifest candidate: inspect its detail payload, then
+            # let the actual multi-video manifest decide whether it is a batch.
+            manifest_candidate = (
+                release.is_batch
+                or (release.season_number is not None and not release.episodes)
+            )
+            if not manifest_candidate or release.files:
                 return
             provider_id = release.provider_ids.get(self.name)
             if not provider_id or not str(provider_id).isdigit():
-                warnings.append(f"batch {provider_id or release.title}: missing numeric provider ID; file manifest unavailable")
+                warnings.append(f"manifest candidate {provider_id or release.title}: missing numeric provider ID; file manifest unavailable")
                 return
             async with semaphore:
                 try:
@@ -158,7 +166,13 @@ class TsukiHimeProvider(HttpProvider):
                 warnings.append(f"batch {provider_id}: detail file entries could not be normalized")
                 return
             release.files = enriched.files
+            release.is_batch = enriched.is_batch
+            if release.season_number is None:
+                release.season_number = enriched.season_number
+            if not release.episodes and enriched.episodes:
+                release.episodes = list(enriched.episodes)
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
+            release.external_ids["batch_classification_evidence"] = enriched.external_ids.get("batch_classification_evidence")
             release.external_ids["detail_enriched"] = True
 
         await asyncio.gather(*(enrich_batch(item) for item in items))
