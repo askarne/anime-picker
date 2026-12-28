@@ -3,7 +3,7 @@
 - Gate 7 started with user approval on 2026-12-28.
 - Working branch: `gate7/ui-integration`; base: Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`.
 - Initial vertical slice added: FastAPI app, ASGI entry point, browser UI, AniList candidate selection, NekoBT/TsukiHime orchestration, SeaDex lookup, exact-ID-only release eligibility, and API tests.
-- First CI checkpoint #372 passed: Python 3.14.10, 180 tests in 0.97s, and all four jobs passed (regression, live provider smoke, AniDB crosswalk, live EpisodeResolver manifests). Runs #375/#378 cover subsequent API/package/UI improvements and are pending. Browser verification and production security review remain open. Gate 7 is **IN PROGRESS**, not complete.
+- Verified follow-up runs #383 and #384 passed all four jobs. Latest run #384: Python 3.14.10, **184 tests passed in 0.831s**, zero failures/errors; live provider smoke, official AniDB crosswalk, and live EpisodeResolver manifests all passed. API tests now cover exact AniList gating, explicit candidate selection, SeaDex exact-BTIH enrichment, provider rate-limit handling, homepage serving, no-magnet output, and baseline security headers. Manual browser verification, browser automation, rate limiting, CSP, and production hardening remain open. Gate 7 is **IN PROGRESS**, not complete.
 - Gate 6 branch and PR #1 remain unchanged; no merge or closure has been performed.
 
 # Anime Picker v7 — Implementation Status
