@@ -39,7 +39,8 @@ def _normalize_file_entry(value: Any) -> FileEntry:
     if not isinstance(value, dict):
         return FileEntry(path=str(value or ""), size_bytes=0)
     path = str(value.get("path") or value.get("name") or value.get("filename") or "")
-    # NekoBT torrent detail payloads use `length` for each file entry.\n    size_raw = value.get("size_bytes", value.get("size", value.get("filesize", value.get("length", 0))))
+    # NekoBT torrent detail payloads use `length` for each file entry.
+    size_raw = value.get("size_bytes", value.get("size", value.get("filesize", value.get("length", 0))))
     parsed_size = _coerce_integer(size_raw)
     size = max(0, parsed_size) if parsed_size is not None else 0
     raw_type = str(value.get("episode_type") or value.get("type") or "UNKNOWN").upper()
