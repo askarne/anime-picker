@@ -70,6 +70,7 @@ class FileEntry:
     absolute_number: int | None = None
     confidence: float = 0.0
     evidence: str = ""
+    offset_bytes: int | None = None
 
 
 @dataclass(slots=True)
