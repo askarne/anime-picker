@@ -10,18 +10,18 @@ This is an implementation inventory, not a claim of live availability.
 | NekoBT | releases and manifests | existing adapter; account may be required |
 | TsukiHime | releases, manifests and crosswalk | existing adapter |
 | SeaDex | curated release evidence | existing adapter |
-| Jikan / MAL | episode metadata | optional Jikan adapter; JIKAN_EPISODE_METADATA=1; not identity proof |
+| Jikan | episode metadata | public API discontinued; use Tenrai or a self-hosted endpoint; not identity proof |
 | Kitsu anime | metadata and crosswalk | optional crosswalk adapter; ANIME_METADATA_CROSSWALKS=1; https://hummingbird-me.github.io/api-docs/ |
 | MAL official | metadata | optional read-only lookup; MAL_CLIENT_ID required |
 | Aniworks | ID mapping | optional anime ID mapping adapter; ANIME_METADATA_CROSSWALKS=1; https://aniworks.net/docs/mapping |
 | AniSearch | metadata and ID crosswalk | AniMap-backed optional crosswalk; exact AniList/MAL/AniDB checks; metadata snapshot only |
 | Tenrai | MAL-derived metadata | optional episode adapter; TENRAI_EPISODE_METADATA=1 |
-| AnimeTosho | historical/archive releases | AnimeTosho NEW v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes; JSON + Newznab fallbacks; disabled if all endpoints return 404/410 |
+| AnimeTosho | historical/archive releases | AnimeTosho NEW v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes (404/410) |
 | TokyoTosho | release listing | RSS autodiscovery, RSS query variants, HTML search; three hostname variants; unverified title candidates |
 | TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403 or unknown search contract; no bypass |
 | AniRena | release listing | optional search adapter; ANIRENA_BEARER_TOKEN required; title-only candidates |
 
-Jikan is MAL-derived, not independent confirmation of MAL. Its public service availability must be checked; the adapter is disabled by default. Episode numbers from this source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
+Jikan's public API was discontinued in October 2026; Tenrai is the maintained public fallback. Both Jikan/Tenrai data are MAL-derived, not independent confirmation of MAL. Episode numbers from either source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
 
 ## Acceptance gates for each new source
 1. Verify current official API, terms, authentication and rate limits; no bypass of access controls.
@@ -32,15 +32,15 @@ Jikan is MAL-derived, not independent confirmation of MAL. Its public service av
 6. Only enable release search after adapter, identity join, UI status and ranking tests pass.
 
 References: https://docs.api.jikan.moe/ ; https://hummingbird-me.github.io/api-docs/ ;
-https://animetosho.org/about/shutdown ; https://wiki.nekobt.to/technical-details/json/ ;
+https://animetosho.org/about/shutdown2 ; https://feed.animetosho.net/json/v1 ; https://wiki.nekobt.to/technical-details/json/ ;
 https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 
 ## Implementation notes (2026-12-28)
 - Kitsu and Aniworks crosswalks are supplementary; no automatic episode binding or identity override.
 - AniRena requires a user-provided bearer token. The adapter does not log in or upload. Search hits remain unverified without an exact native crosswalk.
-- AnimeTosho is an archive only. The operator announced a stop to new torrents in May 2026 and planned site closure in May 2027; feed availability is not guaranteed.
-- Jikan, Kitsu, Aniworks, AniRena and AnimeTosho tests use mock HTTP responses. They do not establish live service availability.
-- TokyoTosho Pico, TokyoInsider, AniSearch, Tenrai and official MAL remain pending; do not enable guessed endpoints.
+- Original AnimeTosho .org stopped ingesting new releases in May 2026 and its feed server shut down in October 2026. AnimeTosho NEW is a separate successor at feed.animetosho.net/json/v1; this adapter searches by exact AniDB ID, resolves singles by AniDB episode ID and fetches batch manifests.
+- Jikan, Kitsu, Aniworks, AniRena, AniMap, TokyoTosho, TokyoInsider and AnimeTosho NEW tests use mock HTTP responses. They do not establish live service availability.
+- TokyoTosho and TokyoInsider are integrated with conservative fallback/status handling; aniSearch is read through AniMap; Tenrai and official MAL are integrated as supplementary metadata.
 - Kitsu API reference: https://hummingbird-me.github.io/api-docs/ ; Aniworks mapping: https://aniworks.net/docs/mapping ; AniRena guide: https://www.anirena.com/guide ; archive notice: https://animetosho.org/about/shutdown2 .
 
 ## Source recovery and fallback research (2026-12-28)
