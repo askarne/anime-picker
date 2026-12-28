@@ -127,3 +127,24 @@ def test_tokyotosho_details_enrich_size_hash_seeders_and_magnet():
             assert release.leechers == 2
             assert release.magnet.startswith("magnet:")
     asyncio.run(run())
+
+
+def test_animap_uses_mal_route_when_anilist_route_is_missing():
+    async def run():
+        def handler(request):
+            if request.url.path == "/api/v1/map/anilist/101":
+                return httpx.Response(404)
+            if request.url.path == "/api/v1/map/mal/202":
+                return httpx.Response(200, json={"sources": [
+                    "https://anilist.co/anime/101", "https://myanimelist.net/anime/202",
+                    "https://anidb.net/anime/303", "https://anisearch.com/anime/404,example"]})
+            if request.url.path == "/api/anisearch/404":
+                return httpx.Response(200, json={"id": 404,
+                    "external_ids": {"myanimelist": 202, "anidb": 303}})
+            raise AssertionError(request.url)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await AniMapProvider(client=client).anisearch(
+                101, expected_mal_id=202, expected_anidb_id=303)
+            assert result.status == ProviderStatus.OK
+            assert result.anisearch_id == 404
+    asyncio.run(run())
