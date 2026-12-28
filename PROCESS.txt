@@ -1021,3 +1021,13 @@ Synthetic resolver contract test added:
 - بذلك أصبح G7-11 PASS على CI: browser E2E مع مزودات upstream الحقيقية، إضافة إلى fake-adapter regression وlive provider checks.
 - تم تصحيح ملاحظات spec وImplementation Status وdeployment notes التي كانت تشير إلى أن resolver ما زال queued.
 - G7-12 ما زالت PARTIAL ومحصورة في production deployment/security/operations review؛ Gate 7 لم تُغلق، ولا Gate 8.
+
+
+15.49 إضافة حد للتزامن وسياسة عدم التخزين المؤقت — 2026-12-28
+- أضيف threading.BoundedSemaphore غير حاجب لمسار /api/search؛ الافتراضي 4 طلبات بحث متزامنة لكل process.
+- إذا امتلأت السعة يعاد HTTP 503 مع Retry-After: 2 بدلاً من إنشاء طابور غير محدود.
+- الإعداد: ANIME_PICKER_SEARCH_MAX_CONCURRENCY، وأضيف إلى .env.example.
+- أضيف Cache-Control: no-store لكل استجابات /api/* لمنع تخزين بيانات الاستعلام والنتائج.
+- أضيف اختبار تزامن فعلي باستخدام طلبين متوازيين: الأول يشغل مزوداً بطيئاً، والثاني يجب أن يحصل على 503، ثم يكتمل الأول بـ200. كما أضيف assertion لسياسة no-store.
+- حدثت spec وImplementation Status وdeployment notes. CI على هذا التغيير ما زال مطلوباً.
+- الحماية per-process فقط؛ لا تزال حدود reverse proxy المشتركة مطلوبة عند تعدد workers.
