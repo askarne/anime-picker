@@ -7,6 +7,7 @@ on:
       - "gate6/**"
       - "gate7/**"
       - "fix/episode-quality-size-selection"
+      - "feat/source-metadata-expansion"
     paths:
       - "gate5/anime-picker-v7-alpha/**"
       - "docs/**"
