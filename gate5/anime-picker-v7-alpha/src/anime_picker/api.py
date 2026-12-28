@@ -21,7 +21,7 @@ from .providers.jikan import JikanProvider
 from .providers.tenrai import TenraiProvider
 from .providers.mal import MalProvider
 from .providers.anirena import AniRenaProvider
-from .providers.animetosho import AnimeToshoProvider
+from .providers.animetosho import AnimeToshoProvider, AnimeToshoLegacyProvider
 from .providers.kitsu import KitsuProvider
 from .providers.aniworks import AniworksProvider
 from .providers.animap import AniMapProvider
@@ -157,6 +157,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             bundle["aniworks"] = AniworksProvider(client=client)
         if os.getenv("ANIRENA_BEARER_TOKEN", "").strip():
             bundle["anirena"] = AniRenaProvider(client=client)
+        bundle["animetosho"] = AnimeToshoLegacyProvider()
         bundle["animetosho_new"] = AnimeToshoProvider(client=client)
         bundle["tokyotosho"] = TokyoToshoProvider(client=client)
         bundle["tokyoinsider"] = TokyoInsiderProvider(client=client)
@@ -390,6 +391,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if bundle.get("anirena") is not None:
             searchable_providers.append(bundle["anirena"])
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
+        if bundle.get("animetosho") is not None:
+            searchable_providers.append(bundle["animetosho"])
         if bundle.get("animetosho_new") is not None:
             searchable_providers.append(bundle["animetosho_new"])
             if anime_tosho_anidb_id is not None:
