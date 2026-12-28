@@ -163,7 +163,13 @@ jobs:
                   status, content_type, payload, byte_count = request_json(base + str(provider_id))
                   detail = payload.get(data_key) if isinstance(payload, dict) else None
                   if not isinstance(detail, dict):
-                      raise RuntimeError("detail payload data is not an object")
+                      detail_rows = search_rows(payload)
+                      detail = detail_rows[0] if detail_rows else None
+                  if not isinstance(detail, dict):
+                      data_value = payload.get(data_key) if isinstance(payload, dict) else None
+                      data_shape = type(data_value).__name__
+                      data_keys = safe_keys(data_value)
+                      raise RuntimeError(f"detail payload has no torrent object; data_type={data_shape}; data_keys={data_keys}")
                   files = detail.get("files")
                   if not isinstance(files, list) or any(not isinstance(item, dict) for item in files):
                       raise RuntimeError("detail payload has no files array of objects")
