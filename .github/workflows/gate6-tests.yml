@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "gate6/**"
+      - "gate7/**"
     paths:
       - "gate5/anime-picker-v7-alpha/**"
       - "docs/**"
