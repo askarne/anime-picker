@@ -9,9 +9,9 @@ ANIME PICKER — PROCESS LOG
 المستودع: askarne/anime-picker
 فرع العمل: gate6/release-discovery-ranking
 PR: #1 — Draft، مفتوح، ممنوع الدمج أو الإغلاق دون موافقة المستخدم.
-آخر HEAD متحقق قبل تحديث هذا السجل: 9d0d3046acc8ee7baaff38e36f239f048589a7cf
-Push CI #360: SUCCESS — 173 passed؛ 4/4 jobs.
-PR CI #363: SUCCESS — 173 passed؛ 4/4 jobs.
+آخر HEAD متحقق قبل تحديث هذا السجل: 6b94ef4a97224a478a497d4942d424d6761e343a
+Push CI #364: SUCCESS — 173 passed؛ 4/4 jobs.
+PR CI #366: SUCCESS — 173 passed؛ 4/4 jobs.
 حالة Gate 6: ACCEPTANCE COMPLETE حسب المصفوفة المحددة؛ Gate 7/8 لم يبدآ.
 النطاق الحالي: Gate 6 فقط. لا تبدأ Gate 7 قبل موافقة المستخدم.
 
@@ -789,7 +789,7 @@ Synthetic resolver contract test added:
   * TsukiHime search/detail: totalsize/filecount/seeders/leechers/hash/group وأسماء الملفات والأحجام.
   * SeaDex: كل entry وكل torrent وكل file row في الاستجابة المرصودة، مع أنواع entry/torrent optional fields وexpanded trs.
 - أضيفت اختبارات ترفض mixed provider arrays والحقول الاختيارية ذات الأنواع غير الصالحة؛ SeaDex لا يسقط malformed file rows بصمت.
-- Push Run #360: SUCCESS، 173 passed على Python 3.14.10 خلال 0.40s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249147560
-- PR Run #363: SUCCESS، 173 passed على Python 3.14.10 خلال 0.61s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249186935
+- Push Run #364: SUCCESS، 173 passed على Python 3.14.10 خلال 0.59s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249416218
+- PR Run #366: SUCCESS، 173 passed على Python 3.14.10 خلال 0.56s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249434161
 - Gate 6 acceptance matrix: COMPLETE. حدود التحقق الحي تخص العينات الحالية ولا تعني ضمان ثبات جميع استجابات المزود مستقبلاً.
 - PR #1 يبقى Draft/open/unmerged. لم يتم الدمج أو الإغلاق. Gate 7 UI & Integration وGate 8 Regression & Release لم يبدآ، ولا يبدأ أي منهما دون موافقة المستخدم.
