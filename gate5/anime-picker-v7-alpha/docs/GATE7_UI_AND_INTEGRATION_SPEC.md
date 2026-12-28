@@ -151,9 +151,11 @@ FastAPI Swagger UI and ReDoc routes are disabled because their default inline bo
 - G7-11 is accepted for CI/browser integration. Manual cross-browser visual review remains a follow-up. G7-12 production deployment review remains open.
 
 
-## Application capacity guardrails — CI pending
+## Application capacity guardrails — CI PASS
 
 - Added a non-blocking per-process search semaphore (default 4 concurrent `/api/search` requests) with HTTP 503 and `Retry-After: 2` when saturated.
 - Added `Cache-Control: no-store` to API responses.
-- Added deterministic concurrency regression coverage and cache-header assertion; configured by `ANIME_PICKER_SEARCH_MAX_CONCURRENCY`.
-- These are per-process safety controls, not shared multi-worker admission control. Production reverse-proxy/distributed limits remain required.
+- Added deterministic concurrency regression coverage, including assertions that saturated 503 responses retain `Retry-After`, CSP, and `Cache-Control: no-store`.
+- Push #521 and PR #522 both passed all six CI jobs. Python 3.14.10 regression: 189 passed, 35 warnings (0.99s on Push; 1.16s on PR).
+- The controls are per-process safety controls, not shared multi-worker admission control. Production reverse-proxy/distributed limits remain required.
+- Gate 7 remains IN PROGRESS; G7-12 production deployment review remains open.
