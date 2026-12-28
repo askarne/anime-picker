@@ -1,6 +1,6 @@
 # Gate 6 — Release Discovery & Ranking
 
-**Status:** Gate 6 acceptance complete (2026-12-28); Push #360 and PR #363 passed all four CI jobs, including 173 regression tests, live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver integration.
+**Status:** Gate 6 acceptance complete (2026-12-28); Push #364 and PR #366 passed all four CI jobs, including 173 regression tests, live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver integration.
 **Branch:** `gate6/release-discovery-ranking`
 **Base:** `main` at `eca03851a40407e3e6d308d81fd1523791c201c5`
 
@@ -180,7 +180,7 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 2. **PASS:** live NekoBT/TsukiHime manifests resolved through Gate 5 EpisodeResolver: NekoBT S02 10/10 plus OP3/ED3 extras; TsukiHime S01 28/28; TsukiHime S02 10/10. No media_episode_ids positional inference is used.
 3. **PASS for observed contract scope:** optional-field/type validation covers the observed NekoBT, TsukiHime, and SeaDex production responses; malformed mixed rows and malformed SeaDex optional fields have regression tests. This does not claim every future upstream record is identical.
 4. **PASS:** SeaDex entry-level theoreticalBest/incomplete/notes remain separate from torrent-level BEST/ALT; tests validate field preservation and type rejection. Live smoke validates types when those fields are present but does not claim the current Frieren record contains each field.
-5. **PASS:** full Python 3.14.10 suite passed on both Push #360 (173 in 0.40s) and PR #363 (173 in 0.61s), alongside all live jobs.
+5. **PASS:** full Python 3.14.10 suite passed on both Push #364 (173 in 0.59s) and PR #366 (173 in 0.56s), alongside all live jobs.
 
 **Gate 6 acceptance is complete for the defined matrix.** Broader provider coverage, UI/API integration, persistence, and release hardening are outside this gate and remain Gate 7/8 work.
 
@@ -396,10 +396,10 @@ continues to establish curation provenance only, not per-file episode identity.
 
 ## 15. Gate 6 acceptance complete — 2026-12-28
 
-- Push Run #360: https://github.com/askarne/anime-picker/actions/runs/52249147560
-- PR Run #363: https://github.com/askarne/anime-picker/actions/runs/52249186935
+- Push Run #364: https://github.com/askarne/anime-picker/actions/runs/52249416218
+- PR Run #366: https://github.com/askarne/anime-picker/actions/runs/52249434161
 - Both runs passed all four jobs: regression suite, live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver integration.
-- Regression: Python 3.14.10; Push **173 passed in 0.40s**; PR **173 passed in 0.61s**.
+- Regression: Python 3.14.10; Push **173 passed in 0.59s**; PR **173 passed in 0.56s**.
 - Live provider smoke: **6/6** operations on both runs, including optional-field type checks across all returned SeaDex entries/torrents/files and the observed NekoBT/TsukiHime search/detail records.
 - Official AniDB crosswalk: S01 and S02 verified with 38 actual episode IDs.
 - Live resolver: NekoBT S02 10/10, TsukiHime S01 28/28, TsukiHime S02 10/10; OP3/ED3 remain extras.
