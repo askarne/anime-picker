@@ -123,3 +123,13 @@ def test_invalid_nekobt_file_offsets_remain_unknown():
     })
     assert release is not None
     assert [item.offset_bytes for item in release.files] == [None, None, None]
+
+
+def test_string_false_batch_flag_is_not_treated_as_true():
+    release = normalize_release("nekobt", {
+        "title": "Example S01E01 WEB-DL",
+        "size": 100,
+        "batch": "false",
+    })
+    assert release is not None
+    assert release.is_batch is False
