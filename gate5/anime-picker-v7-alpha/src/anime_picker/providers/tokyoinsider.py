@@ -9,10 +9,13 @@ class TokyoInsiderProvider(HttpProvider):
     async def search(self, query: str, *, limit: int = 30, **options) -> ProviderResult:
         try:
             response = await self.client.get(self.URL, headers={"Accept":"text/html"})
-            if response.status_code in (401, 403, 429, 503):
-                return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+            if response.status_code == 403:
+                return ProviderResult(self.name, ProviderStatus.DISABLED,
                     error=f"TokyoInsider access unavailable (HTTP {response.status_code})",
                     warnings=["Provider disabled for this search; no challenge bypass attempted."])
+            if response.status_code in (401, 429, 503):
+                return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+                    error=f"TokyoInsider unavailable (HTTP {response.status_code})")
             response.raise_for_status()
             content_type = response.headers.get("content-type", "").casefold()
             if "html" not in content_type or not response.text.strip():
