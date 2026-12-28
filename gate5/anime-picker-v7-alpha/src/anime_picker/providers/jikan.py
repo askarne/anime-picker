@@ -19,7 +19,7 @@ class JikanProvider(HttpProvider):
 
     def __init__(self, client=None, timeout: float = 10.0, *, base_url: str | None = None):
         super().__init__(client=client, timeout=timeout)
-        configured = base_url or os.getenv("JIKAN_BASE_URL")
+        configured = base_url or (os.getenv("JIKAN_BASE_URL") if self.name == "jikan" else None)
         self.base_url = (configured or self.BASE).rstrip("/")
         self._explicit_base = bool(configured)
 
