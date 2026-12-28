@@ -1,0 +1,37 @@
+name: Anime Picker Gate 7
+
+on:
+  push:
+    branches:
+      - feat/source-metadata-expansion
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/anime-picker-gate7.yml"
+  pull_request:
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/anime-picker-gate7.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gate5/anime-picker-v7-alpha/pyproject.toml
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run regression suite
+        run: python -m pytest -q
