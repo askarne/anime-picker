@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "source": "Official AniDB HTTP XML; exact resource type 2 MAL identifier; TV Series; complete regular episode sequence; unique episode IDs.",
+  "verified_at": "2026-12-28T07:28:50Z",
+  "verification_runs": {
+    "push": 52248104910,
+    "pull_request": 52248118960
+  },
+  "crosswalks": [
+    {
+      "season_number": 1,
+      "anilist_id": 154587,
+      "mal_id": "52991",
+      "anidb_id": 17617,
+      "episode_count": 28,
+      "episode_bindings": [
+        {
+          "anidb_episode_id": 271418,
+          "season_number": 1,
+          "episode_number": 1
+        },
+        {
+          "anidb_episode_id": 271419,
+          "season_number": 1,
+          "episode_number": 2
+        },
+        {
+          "anidb_episode_id": 271420,
+          "season_number": 1,
+          "episode_number": 3
+        },
+        {
+          "anidb_episode_id": 271421,
+          "season_number": 1,
+          "episode_number": 4
+        },
+        {
+          "anidb_episode_id": 271708,
+          "season_number": 1,
+          "episode_number": 5
+        },
+        {
+          "anidb_episode_id": 271709,
+          "season_number": 1,
+          "episode_number": 6
+        },
+        {
+          "anidb_episode_id": 271710,
+          "season_number": 1,
+          "episode_number": 7
+        },
+        {
+          "anidb_episode_id": 271711,
+          "season_number": 1,
+          "episode_number": 8
+        },
+        {
+          "anidb_episode_id": 272586,
+          "season_number": 1,
+          "episode_number": 9
+        },
+        {
+          "anidb_episode_id": 272587,
+          "season_number": 1,
+          "episode_number": 10
+        },
+        {
+          "anidb_episode_id": 272588,
+          "season_number": 1,
+          "episode_number": 11
+        },
+        {
+          "anidb_episode_id": 272589,
+          "season_number": 1,
+          "episode_number": 12
+        },
+        {
+          "anidb_episode_id": 273098,
+          "season_number": 1,
+          "episode_number": 13
+        },
+        {
+          "anidb_episode_id": 273099,
+          "season_number": 1,
+          "episode_number": 14
+        },
+        {
+          "anidb_episode_id": 273100,
+          "season_number": 1,
+          "episode_number": 15
+        },
+        {
+          "anidb_episode_id": 273101,
+          "season_number": 1,
+          "episode_number": 16
+        },
+        {
+          "anidb_episode_id": 273959,
+          "season_number": 1,
+          "episode_number": 17
+        },
+        {
+          "anidb_episode_id": 273960,
+          "season_number": 1,
+          "episode_number": 18
+        },
+        {
+          "anidb_episode_id": 273961,
+          "season_number": 1,
+          "episode_number": 19
+        },
+        {
+          "anidb_episode_id": 273962,
+          "season_number": 1,
+          "episode_number": 20
+        },
+        {
+          "anidb_episode_id": 276542,
+          "season_number": 1,
+          "episode_number": 21
+        },
+        {
+          "anidb_episode_id": 276543,
+          "season_number": 1,
+          "episode_number": 22
+        },
+        {
+          "anidb_episode_id": 276544,
+          "season_number": 1,
+          "episode_number": 23
+        },
+        {
+          "anidb_episode_id": 276545,
+          "season_number": 1,
+          "episode_number": 24
+        },
+        {
+          "anidb_episode_id": 277499,
+          "season_number": 1,
+          "episode_number": 25
+        },
+        {
+          "anidb_episode_id": 277500,
+          "season_number": 1,
+          "episode_number": 26
+        },
+        {
+          "anidb_episode_id": 277501,
+          "season_number": 1,
+          "episode_number": 27
+        },
+        {
+          "anidb_episode_id": 277502,
+          "season_number": 1,
+          "episode_number": 28
+        }
+      ]
+    },
+    {
+      "season_number": 2,
+      "anilist_id": 182255,
+      "mal_id": "59978",
+      "anidb_id": 18886,
+      "episode_count": 10,
+      "episode_bindings": [
+        {
+          "anidb_episode_id": 306529,
+          "season_number": 2,
+          "episode_number": 1
+        },
+        {
+          "anidb_episode_id": 306530,
+          "season_number": 2,
+          "episode_number": 2
+        },
+        {
+          "anidb_episode_id": 306531,
+          "season_number": 2,
+          "episode_number": 3
+        },
+        {
+          "anidb_episode_id": 306532,
+          "season_number": 2,
+          "episode_number": 4
+        },
+        {
+          "anidb_episode_id": 307401,
+          "season_number": 2,
+          "episode_number": 5
+        },
+        {
+          "anidb_episode_id": 307402,
+          "season_number": 2,
+          "episode_number": 6
+        },
+        {
+          "anidb_episode_id": 307403,
+          "season_number": 2,
+          "episode_number": 7
+        },
+        {
+          "anidb_episode_id": 307404,
+          "season_number": 2,
+          "episode_number": 8
+        },
+        {
+          "anidb_episode_id": 308314,
+          "season_number": 2,
+          "episode_number": 9
+        },
+        {
+          "anidb_episode_id": 308315,
+          "season_number": 2,
+          "episode_number": 10
+        }
+      ]
+    }
+  ]
+}
