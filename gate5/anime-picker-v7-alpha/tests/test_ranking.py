@@ -74,6 +74,36 @@ def test_identical_hashes_deduplicate_and_preserve_provenance():
     assert report["best_overall"][0]["source_urls"] == ["https://provider-b.example/release"]
 
 
+def test_btih_conflicts_expose_both_source_records_without_merging():
+    first = r("NekoBT release", 2, None, 100, ReleaseKind.BLURAY)
+    first.provider = "nekobt"
+    first.info_hash = "c" * 40
+    first.provider_ids = {"nekobt": "source-1"}
+    first.page_url = "https://nekobt.example/source-1"
+
+    second = r("TsukiHime release", 2, None, 200, ReleaseKind.BLURAY)
+    second.provider = "tsukihime"
+    second.info_hash = "c" * 40
+    second.provider_ids = {"tsukihime": "source-2"}
+    second.page_url = "https://tsukihime.example/source-2"
+
+    report = build_ranked_report([first, second], anime_identity="anilist:1")
+    diagnostics = report["diagnostics"]
+    assert diagnostics["deduplicated_candidates"] == 0
+    assert diagnostics["after_deduplication"] == 2
+    assert len(diagnostics["deduplication_conflict_details"]) == 1
+
+    conflict = diagnostics["deduplication_conflict_details"][0]
+    assert conflict["info_hash"] == "c" * 40
+    assert conflict["conflicting_fields"] == ["size_bytes"]
+    assert conflict["action"] == "kept_separate"
+    assert conflict["kept_record"]["provider"] == "nekobt"
+    assert conflict["kept_record"]["provider_ids"] == {"nekobt": "source-1"}
+    assert conflict["separate_record"]["provider"] == "tsukihime"
+    assert conflict["separate_record"]["provider_ids"] == {"tsukihime": "source-2"}
+    assert conflict["separate_record"]["size_bytes"] == 200
+
+
 def test_different_hashes_are_never_collapsed_by_title():
     a = r("Same title S01E01 WEB", 1, 1, 100)
     b = r("Same title S01E01 WEB", 1, 1, 100)
