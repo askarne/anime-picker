@@ -75,3 +75,8 @@ PR #2 Run #468 passed all five jobs on 2026-12-28: 187 Python tests, wheel asset
 ## API schema and CSP
 
 The application disables FastAPI's built-in Swagger UI and ReDoc routes so the strict same-origin CSP does not silently break their inline bootstrap scripts or require a weaker policy. The OpenAPI document remains available at `/openapi.json` for compatible external tooling. The UI does not embed third-party scripts.
+
+
+## Live-upstream browser validation
+
+A separate Playwright CI job now drives the bundled UI through the real FastAPI app and live upstream AniList, NekoBT, TsukiHime, and SeaDex adapters using a read-only sample query. This complements, rather than replaces, the deterministic fake-adapter browser regression. The live browser job must pass before G7-11 is accepted; it is not a production deployment certification.
