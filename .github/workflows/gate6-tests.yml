@@ -159,6 +159,48 @@ jobs:
                       raise RuntimeError("JSON schema mismatch: results must be an array of objects")
                   if isinstance(payload, dict) and payload.get("error") is True:
                       raise RuntimeError("provider returned error=true")
+                  for row_index, row in enumerate(rows):
+                      if name == "nekobt":
+                          if "batch" in row and row["batch"] is not None and not isinstance(row["batch"], bool):
+                              raise RuntimeError(f"NekoBT row {row_index} batch must be boolean")
+                          if "media_id" in row and row["media_id"] is not None and not (
+                              isinstance(row["media_id"], str) and row["media_id"].strip()
+                              or isinstance(row["media_id"], int) and not isinstance(row["media_id"], bool) and row["media_id"] > 0
+                          ):
+                              raise RuntimeError(f"NekoBT row {row_index} media_id has an invalid type")
+                          if "media_episode_ids" in row and row["media_episode_ids"] is not None:
+                              values = row["media_episode_ids"]
+                              if not isinstance(values, list):
+                                  raise RuntimeError(f"NekoBT row {row_index} media_episode_ids must be an array")
+                              for episode_id in values:
+                                  positive_int(episode_id, f"NekoBT row {row_index} media episode ID")
+                          for field in ("filesize", "seeders", "leechers", "completed", "video_codec", "video_type"):
+                              if field in row and row[field] is not None:
+                                  (positive_int if field == "filesize" else nonnegative_int)(
+                                      row[field], f"NekoBT row {row_index} {field}"
+                                  )
+                          if "btih" in row and row["btih"] is not None and not isinstance(row["btih"], str):
+                              raise RuntimeError(f"NekoBT row {row_index} btih must be a string")
+                          for field in ("audio", "subtitles"):
+                              if field in row and row[field] is not None and not (
+                                  isinstance(row[field], str)
+                                  or isinstance(row[field], list) and all(isinstance(value, str) for value in row[field])
+                              ):
+                                  raise RuntimeError(f"NekoBT row {row_index} {field} has an invalid type")
+                      else:
+                          for field in ("totalsize", "filecount"):
+                              if field in row and row[field] is not None:
+                                  positive_int(row[field], f"TsukiHime row {row_index} {field}")
+                          for field in ("seeders", "leechers"):
+                              if field in row and row[field] is not None:
+                                  nonnegative_int(row[field], f"TsukiHime row {row_index} {field}")
+                          for field in ("btih", "infohash"):
+                              if field in row and row[field] is not None and not isinstance(row[field], str):
+                                  raise RuntimeError(f"TsukiHime row {row_index} {field} must be a string")
+                          if "group" in row and row["group"] is not None and not (
+                              isinstance(row["group"], str) or isinstance(row["group"], dict)
+                          ):
+                              raise RuntimeError(f"TsukiHime row {row_index} group has an invalid type")
                   search_rows_by_provider[name] = rows
                   record = {
                       "provider": name,
@@ -350,14 +392,27 @@ jobs:
                   raise RuntimeError("filter returned records with a different AniList ID")
               expanded_rows = []
               for item in items:
+                  if "theoreticalBest" in item and not isinstance(item["theoreticalBest"], str):
+                      raise RuntimeError("SeaDex theoreticalBest must be a string when present")
+                  if "incomplete" in item and not isinstance(item["incomplete"], bool):
+                      raise RuntimeError("SeaDex incomplete must be boolean when present")
+                  if "notes" in item and not isinstance(item["notes"], str):
+                      raise RuntimeError("SeaDex notes must be a string when present")
                   expanded = item.get("expand")
-                  torrents = expanded.get("trs", []) if isinstance(expanded, dict) else []
+                  if not isinstance(expanded, dict) or "trs" not in expanded:
+                      raise RuntimeError("SeaDex expanded trs relation is missing")
+                  torrents = expanded.get("trs")
                   if isinstance(torrents, dict):
                       torrents = [torrents]
                   if not isinstance(torrents, list) or any(not isinstance(t, dict) for t in torrents):
                       raise RuntimeError("SeaDex expanded trs has an unexpected shape")
                   torrent_rows = []
                   for torrent in torrents[:3]:
+                      for field in ("releaseGroup", "tracker", "url", "infoHash"):
+                          if field in torrent and torrent[field] is not None and not isinstance(torrent[field], str):
+                              raise RuntimeError(f"SeaDex torrent {field} must be a string when present")
+                      if "size" in torrent and torrent["size"] is not None:
+                          nonnegative_int(torrent["size"], "SeaDex torrent size")
                       files = torrent.get("files", [])
                       if files is not None and (not isinstance(files, list) or any(not isinstance(f, dict) for f in files)):
                           raise RuntimeError("SeaDex torrent files has an unexpected shape")
@@ -366,8 +421,9 @@ jobs:
                       if "dualAudio" in torrent and not isinstance(torrent["dualAudio"], bool):
                           raise RuntimeError("SeaDex dualAudio must be boolean when present")
                       for index, file_row in enumerate(files or []):
-                          if not isinstance(file_row.get("name"), str) or not file_row["name"].strip():
-                              raise RuntimeError(f"SeaDex file {index} has no name")
+                          filename = file_row.get("name") or file_row.get("filename") or file_row.get("path")
+                          if not isinstance(filename, str) or not filename.strip():
+                              raise RuntimeError(f"SeaDex file {index} has no valid name")
                           positive_int(file_row.get("length"), f"SeaDex file {index} length")
                       torrent_rows.append({
                           "torrent_keys": safe_keys(torrent),
