@@ -639,3 +639,13 @@ Synthetic resolver contract test added:
 - بذلك تم التحقق من تحديثات IMPLEMENTATION_STATUS.md ومصفوفة القبول في Gate6 spec على commit f1502dfa.
 - Commit PROCESS التالي لا يغير runtime أو docs أو workflow؛ لذلك لا يحتاج إلى تشغيل CI جديد حسب path filters.
 - Gate 6 ما زال IN PROGRESS بسبب crosswalk AniDB الرسمي وربط manifests الحية عبر EpisodeResolver ببيانات حلقات حقيقية. Gate 7/8 لم يبدآ.
+
+
+15.10 إضافة فحص AniDB الرسمي الاختياري — 2026-12-28
+- أضيف job `live-anidb-crosswalk` إلى `.github/workflows/gate6-tests.yml` للتحقق read-only من AniDB AID 17617 ↔ MAL 52991 ↔ AniList 154587، وAID 18886 ↔ MAL 59978 ↔ AniList 182255.
+- لا يرفع job هذه العلاقات إلى مستوى VERIFIED إلا بعد أن تؤكد استجابة AniDB HTTP XML الرسمية: root AID، وresource type 2 exact MAL ID، ونوع TV Series، والتسلسل الكامل لأرقام الحلقات المنتظمة، وعدم تكرار AniDB episode IDs.
+- عند النجاح ينتج artifact `gate6-anidb-crosswalk-evidence.json` يتضمن EpisodeBinding records الفعلية (AID/season/episode) دون تخزين XML الخام.
+- يحتاج إلى GitHub repository secrets: `ANIDB_HTTP_CLIENT_NAME` و`ANIDB_HTTP_CLIENT_VERSION`، وهما بيانات عميل AniDB مسجل. لم يتم اختلاقهما أو طلبهما من أي مصدر غير موثوق.
+- التشغيل الأول على commit 0bcbfe80857e419d80ba6aa47a884d43ec4f5f68 فشل فوراً بسبب استخدام secrets مباشرة في step-level `if`; تم إصلاح ذلك بجعل Python يتحقق من env ويطبع SKIP عند غياب secrets. لا يُعد فشل التشغيل الأول فشلاً في runtime tests.
+- الإصلاح commit `ffe891c47b6d303e5d16382790863329720ee53a`؛ Push Run #321 ID 52242974819 بدأ والوظائف test/live-provider-smoke/live-anidb-crosswalk كانت queued عند تسجيل هذه الملاحظة.
+- إذا لم تُضبط secrets، فـ AniDB job ينجح كـ SKIP ولا يمنح crosswalk حالة VERIFIED؛ تبقى هذه النقطة blocker صريحاً لإغلاق Gate 6.
