@@ -51,9 +51,37 @@ def _manifest_file_count(value: Any) -> int | Any | None:
     if value is None:
         return None
     parsed = _coerce_integer(value)
-    # Preserve malformed values so ranking rejects them instead of silently
-    # treating an invalid provider count as if the field were absent.
+    # Providers sometimes use zero to mean "not supplied". A real manifest
+    # containing files cannot have a declared count of zero; keep zero as
+    # unknown rather than making an otherwise usable manifest fail integrity.
+    if parsed == 0:
+        return None
+    # Preserve malformed and negative values so ranking rejects them instead
+    # of silently treating invalid provider metadata as absent.
     return parsed if parsed is not None else value
+
+
+_VIDEO_EXTENSIONS = {
+    "mkv", "mp4", "m4v", "avi", "webm", "ts", "m2ts", "wmv", "mov", "flv",
+}
+
+
+def _has_multi_video_manifest(files: Any) -> bool:
+    """Treat a manifest with multiple video assets as a batch even if its title omits 'batch'."""
+    if not isinstance(files, list):
+        return False
+    video_count = 0
+    for item in files:
+        if isinstance(item, dict):
+            path = str(item.get("path") or item.get("name") or item.get("filename") or "")
+        else:
+            path = str(item or "")
+        suffix = path.replace("\\\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)
+        if len(suffix) == 2 and suffix[-1].casefold() in _VIDEO_EXTENSIONS:
+            video_count += 1
+            if video_count > 1:
+                return True
+    return False
 
 
 def normalize_file_entry(value: Any) -> FileEntry:
@@ -88,7 +116,12 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     size_raw = row.get("totalsize", row.get("filesize", row.get("total_size", row.get("size_bytes", row.get("size", 0)))))
     parsed_release_size = _coerce_integer(size_raw)
     size = max(0, parsed_release_size) if parsed_release_size is not None else 0
-    parsed = parse_release_title(title, batch_hint=(row.get("batch") is True or row.get("is_batch") is True))
+    raw_files = row.get("files")
+    explicit_batch = row.get("batch") is True or row.get("is_batch") is True
+    manifest_batch = _has_multi_video_manifest(raw_files)
+    parsed = parse_release_title(
+        title, batch_hint=(explicit_batch or manifest_batch)
+    )
     raw_info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip()
     info_hash = canonical_btih(raw_info_hash) or ""
     magnet = str(row.get("magnet") or "")
@@ -118,7 +151,6 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     page_url = str(row.get("url") or row.get("page_url") or "")
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
-    raw_files = row.get("files")
     files = [normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
     return Release(provider=provider, title=title, size_bytes=size, release_kind=parsed.release_kind,
         season_number=parsed.season_number, episode_type=parsed.episode_type, episodes=list(parsed.episodes),
