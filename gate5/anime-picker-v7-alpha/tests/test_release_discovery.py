@@ -565,12 +565,12 @@ def test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_ga
         *("RESOLVED" for _ in range(10)),
     ]
     assert [
-        (item["season_number"], item["episode_number"])
+        (item.season_number, item.episode_number)
         for item in release.files[2:]
     ] == [(2, episode) for episode in range(1, 11)]
-    assert all(item["confidence"] == 1.0 for item in release.files[2:])
-    assert all(item["episode_number"] is None for item in release.files[:2])
-    assert all(item["confidence"] == 0.0 for item in release.files[:2])
+    assert all(item.confidence == 1.0 for item in release.files[2:])
+    assert all(item.episode_number is None for item in release.files[:2])
+    assert all(item.confidence == 0.0 for item in release.files[:2])
 
     # The same XML must not map to a candidate carrying another MAL identity.
     wrong_candidate = AniListCandidate(
