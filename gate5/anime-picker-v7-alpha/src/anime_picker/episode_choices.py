@@ -38,7 +38,8 @@ def episode_choices(releases, anime_identity, season_number=None):
             return (quality[r.seadex_state], -(resolution(r.title) or 0))
         def order(row):
             r, size, path = row
-            return (*tier(row), size, -(r.seeders or 0), r.title.casefold(), r.provider, r.info_hash, path or "")
+            seeders = r.seeders if type(r.seeders) is int and r.seeders >= 0 else 0
+            return (*tier(row), size, -seeders, r.title.casefold(), r.provider, r.info_hash, path or "")
         ordered = sorted(rows, key=order)
         def public(row):
             r, size, path = row
