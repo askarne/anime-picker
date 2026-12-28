@@ -90,6 +90,9 @@ jobs:
                           delay = min(int(exc.headers.get("Retry-After", "3")), 10)
                           time.sleep(max(delay, 1))
                           continue
+                      if exc.code in (500, 502, 503, 504) and attempt == 0:
+                          time.sleep(2)
+                          continue
                       raise RuntimeError(f"HTTP {exc.code}") from None
                   except (URLError, TimeoutError) as exc:
                       raise RuntimeError(f"network error: {type(exc).__name__}") from None
