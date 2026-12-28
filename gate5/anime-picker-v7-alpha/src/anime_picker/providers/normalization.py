@@ -7,16 +7,23 @@ from ..deduplication import canonical_btih
 
 
 def rows_from_payload(payload: Any, *, keys=("results", "items", "torrents", "data")) -> list[dict] | None:
+    def validated(value: Any) -> list[dict] | None:
+        if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+            return None
+        return value
+
     if isinstance(payload, list):
-        return [x for x in payload if isinstance(x, dict)]
-    if not isinstance(payload, dict): return None
+        return validated(payload)
+    if not isinstance(payload, dict):
+        return None
     candidates = [payload]
     data = payload.get("data")
-    if isinstance(data, dict): candidates.insert(0, data)
+    if isinstance(data, dict):
+        candidates.insert(0, data)
     for obj in candidates:
         for key in keys:
-            value = obj.get(key)
-            if isinstance(value, list): return [x for x in value if isinstance(x, dict)]
+            if key in obj and isinstance(obj[key], list):
+                return validated(obj[key])
     return None
 
 
@@ -81,7 +88,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     size_raw = row.get("totalsize", row.get("filesize", row.get("total_size", row.get("size_bytes", row.get("size", 0)))))
     parsed_release_size = _coerce_integer(size_raw)
     size = max(0, parsed_release_size) if parsed_release_size is not None else 0
-    parsed = parse_release_title(title, batch_hint=bool(row.get("batch") or row.get("is_batch")))
+    parsed = parse_release_title(title, batch_hint=(row.get("batch") is True or row.get("is_batch") is True))
     raw_info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip()
     info_hash = canonical_btih(raw_info_hash) or ""
     magnet = str(row.get("magnet") or "")
