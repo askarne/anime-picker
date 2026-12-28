@@ -158,6 +158,9 @@ def test_episode_binding_rejects_non_finite_confidence(confidence):
             release, EpisodeKey("anilist:10", 1, EpisodeType.TV, 1),
             confidence=confidence,
         )
+    assert release.resolved_episode_keys == []
+    assert release.season_number is None
+    assert "episode_resolution" not in release.external_ids
 
 
 @pytest.mark.parametrize("confidence", [float("nan"), float("inf"), float("-inf")])
@@ -172,3 +175,6 @@ def test_batch_file_binding_rejects_non_finite_confidence(confidence):
             release, 0, EpisodeKey("anilist:10", 1, EpisodeType.TV, 1),
             confidence=confidence,
         )
+    assert release.files[0].season_number is None
+    assert release.files[0].episode_number is None
+    assert release.files[0].confidence == 0.0
