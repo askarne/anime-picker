@@ -917,3 +917,10 @@ Synthetic resolver contract test added:
 - أضيف اختبار Host header يثبت رفض attacker.example وقبول localhost.
 - حدثت .env.example وGATE7_RUN_AND_DEPLOY.md وspec وImplementation Status.
 - CI على code commit 6f4460d7ec993634a032dd2a9bf6b58b47bbe612 والتحديثات التابعة مطلوب قبل اعتماد الحماية.
+
+
+15.39 تحديد سعة مخزن rate limiter — 2026-12-28
+- أضيف حد أقصى افتراضي 4,096 client IP buckets لمنع نمو قاموس rate limiter بلا حد عند تغير عناوين المصدر.
+- عند بلوغ السعة يحذف أولاً buckets المنتهية؛ وإذا بقيت السعة ممتلئة يرفض عنوان IP الجديد مؤقتاً بـ429 وRetry-After بدلاً من تخصيص ذاكرة غير محدودة.
+- الإعداد الجديد: ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS؛ أضيف إلى .env.example ووثائق التشغيل.
+- Commit: 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1. CI مطلوب على آخر code/workflow head.
