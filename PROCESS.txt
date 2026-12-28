@@ -699,3 +699,11 @@ Synthetic resolver contract test added:
 - التغيير في workflow diagnostic/verification فقط؛ لا تعديل في runtime resolver.
 - Workflow commit: b29ccba68b910d06754c543582b726ed1b89ee55.
 - يجب فحص Push وPR CI على HEAD الجديد، ثم قراءة نتيجة AniDB job والتحقق من artifact.
+
+
+15.16 تصحيح بصمة gzip في فحص AniDB — 2026-12-28
+- مراجعة المصدر بعد إضافة فك الضغط كشفت أن literal بصمة gzip في Python كان escaped مرتين، ما يمنع اكتشاف البصمة عند غياب Content-Encoding.
+- صُحح السطر ليستخدم bytes literal الصحيح `b"\\x1f\\x8b"` في مصدر Python.
+- فك الضغط عند إعلان Content-Encoding gzip يبقى فعالاً بصرف النظر عن هذا fallback.
+- Commit: 013a35adfa7afef99efe55d4f86969a069b9bb00.
+- لا تغيير في شروط قبول crosswalk؛ يجب اعتماد CI على آخر HEAD فقط.
