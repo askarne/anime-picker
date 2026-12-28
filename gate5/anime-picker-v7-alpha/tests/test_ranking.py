@@ -100,3 +100,13 @@ def test_zero_size_cannot_win():
     report = build_ranked_report(items, anime_identity="anilist:1")
     assert report["smallest_web_per_episode"]["1:TV:1"]["smallest"]["title"] == "valid"
     assert report["diagnostics"]["rejected_candidates"]["invalid_size"] == 1
+
+
+def test_batch_with_known_season_but_unresolved_episode_is_rejected():
+    batch = r("unresolved episode batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("unknown-episode.mkv", 20, season_number=1, episode_type=EpisodeType.TV)
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["unresolved_batch_file_episode"] == 1
