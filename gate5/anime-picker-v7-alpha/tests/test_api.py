@@ -187,3 +187,12 @@ def test_api_rejects_untrusted_host_header():
     accepted = client.get("/healthz", headers={"host": "localhost"})
     assert rejected.status_code == 400
     assert accepted.status_code == 200
+
+
+def test_openapi_schema_remains_available_without_csp_blocked_swagger_ui():
+    client, _, _ = make_client()
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200
+    assert schema.json()["info"]["title"] == "Anime Picker API"
