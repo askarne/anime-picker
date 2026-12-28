@@ -105,15 +105,16 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 
 - Implementation commits are isolated on `gate6/release-discovery-ranking`; draft PR #1 remains open and unmerged.
 - Pre-Gate-6 baseline reported by the user: **77/77 tests** on Python 3.14.10. This is retained as the user's Gate 1–5 regression baseline.
-- GitHub Actions run #72 on commit `85ff86d33d06f2c6dc80ad22fdd3048349121ce1` passed on Python 3.14.10: **113 passed in 0.31s**. Run: https://github.com/askarne/anime-picker/actions/runs/52217019683
-- This passing run includes provider normalization → confirmed identity → EpisodeKey binding → BTIH deduplication → ranking, plus adversarial checks for malformed sizes, seeders, episode values, hash values, batch seasons, duplicate provider names, non-finite mapping confidence, and SeaDex state preservation through deduplication.
-- A documentation-only commit follows that tested code head; its branch CI is running separately. No live provider contract test or production API verification is claimed.
-- The previous failed CI attempts exposed and led to fixes for unsafe seeder sorting and a missing diagnostics argument in hashless provenance merging. The passing run includes both fixes.
+- GitHub Actions run #96 on commit `91ed91a9c904917146f62681ff66532959a4a925` passed on Python 3.14.10: **117 passed in 0.23s**. Run: https://github.com/askarne/anime-picker/actions/runs/52217395256
+- The passing suite includes provider normalization → confirmed identity → EpisodeKey binding → BTIH deduplication → ranking, provider-supplied batch manifest normalization, resolver-confirmed file mappings, malformed sizes/seeders/episode/hash values, batch season/confidence checks, duplicate provider names, atomic confidence validation, and SeaDex state preservation through deduplication.
+- Provider file manifests are preserved when present in a provider payload. Their episode mappings begin with zero resolver confidence and cannot win the Blu-ray batch recommendation until Gate 5 EpisodeKey binding confirms them.
+- All tests remain deterministic/offline. No live provider contract test or production API verification is claimed.
+- Earlier failed CI attempts exposed and led to fixes for unsafe seeder sorting, incomplete confidence gating, and a missing diagnostics argument in hashless provenance merging. Run #96 includes these fixes.
 
 ### Remaining Gate 6 work
 
-1. Verify batch file manifests are populated by the actual upstream Episode Resolver/provider integration, not merely by direct binding-helper tests.
-2. Review the ranking policy with representative real provider fixtures, especially SeaDex designation conflicts and the balance between release kind, seeders, and size.
+1. Confirm current live provider APIs actually return a `files` array for the providers that support batch metadata; the normalizer supports it, but no live schema claim is made.
+2. Review ranking policy against representative real provider fixtures, especially SeaDex designation conflicts and the balance between release kind, seeders, and size.
 3. Complete the Gate 6 acceptance-matrix review and document any live-contract checks that remain blocked.
 4. Keep the PR in draft until these integration and acceptance checks are complete; do not merge into `main` yet.
 
