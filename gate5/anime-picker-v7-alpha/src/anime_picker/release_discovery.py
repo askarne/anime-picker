@@ -180,6 +180,16 @@ def _parse_manifest_episode(
         return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
     stem = basename.rsplit(".", 1)[0]
 
+    # DB-style releases use the literal delimiter "_-_" before the
+    # episode number (for example: "Title_-_01_(...).mkv"). Treat this
+    # as an explicit episode marker, not as an arbitrary numeric token.
+    db_style = list(re.finditer(r"_-_(?P<episode>\\d{1,3})(?!\\d)", stem))
+    if len(db_style) > 1:
+        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
+    if db_style:
+        episode = int(db_style[0].group("episode"))
+        return (episode, None) if episode > 0 else (None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME")
+
     explicit = list(re.finditer(
         r"(?i)(?<![A-Z0-9])S(?P<season>\d{1,2})[ ._-]*E(?P<episode>\d{1,3})(?!\d)",
         stem,
