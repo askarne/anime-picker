@@ -126,6 +126,18 @@ def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
     assert "unscoped search suppressed" in statuses["tsukihime"]["error"]
 
 
+def test_provider_query_uses_specific_title_token_without_dropping_identity_scope():
+    from anime_picker.api import _provider_search_query
+
+    candidate = AniListCandidate(
+        182255, (ExternalId("anilist", "182255"),),
+        AniListTitle(romaji="Sousou no Frieren 2nd Season",
+                     english="Frieren: Beyond Journey's End Season 2"),
+        format="TV",
+    )
+    assert _provider_search_query("Sousou no Frieren 2nd Season", candidate) == "Frieren"
+
+
 def test_search_rejects_invalid_selected_anilist_id():
     client, _, _ = make_client()
     response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 0})
