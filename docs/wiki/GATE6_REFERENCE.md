@@ -480,6 +480,13 @@ The supplied master index and audit converge on these boundaries:
 - Unit coverage was added for valid offsets, invalid offsets, and the NekoBT detail-endpoint enrichment path.
 - The offset examples in those tests are synthetic. The full user-supplied production manifest is not committed as a raw fixture; magnet/private fields must remain excluded, and the exact per-file lengths should only be recorded from the original sanitized payload.
 
+### Latest offset-preservation regression [Repository/CI record]
+
+- Code commit: `0638541b4f56aa0f62dbf1e7e98b3966afca1c50`.
+- Pull Request CI: **success** — https://github.com/askarne/anime-picker/actions/runs/52231535699.
+- Push CI for the same code commit was still running at the time this note was written: https://github.com/askarne/anime-picker/actions/runs/52231531818.
+- The PR workflow completed after installing dependencies, verifying Python 3.14.10, and running the full regression suite.
+
 ### Fixture provenance boundary
 
 The PR body and implementation notes record:
