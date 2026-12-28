@@ -120,3 +120,52 @@ def test_explicit_absolute_episode_keys_do_not_collide():
     report = build_ranked_report([a, b], anime_identity="anilist:1")
     assert "1:TV:1:abs13" in report["smallest_web_per_episode"]
     assert "1:TV:1:abs25" in report["smallest_web_per_episode"]
+
+
+
+def test_malformed_release_size_is_rejected_without_crashing():
+    malformed = r("bad size", 1, 1, 10)
+    malformed.size_bytes = "not-an-integer"
+    valid = r("valid size", 1, 1, 20)
+    report = build_ranked_report([malformed, valid], anime_identity="anilist:1")
+    assert report["smallest_web_per_episode"]["1:TV:1"]["smallest"]["title"] == "valid size"
+    assert report["diagnostics"]["rejected_candidates"]["invalid_size"] == 1
+
+
+def test_malformed_batch_file_size_is_rejected_without_crashing():
+    batch = r("bad manifest", 1, None, 100, ReleaseKind.BLURAY, batch=True)
+    batch.files = [FileEntry(
+        "S01E01.mkv", "unknown", season_number=1,
+        episode_type=EpisodeType.TV, episode_number=1,
+    )]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["rejected_candidates"]["invalid_batch_file_size"] == 1
+
+
+def test_malformed_seeder_count_is_treated_as_unknown_not_a_crash():
+    malformed = r("bad seeders", 1, 1, 10)
+    malformed.seeders = "many"
+    valid = r("known seeders", 1, 1, 10)
+    valid.seeders = 5
+    report = build_ranked_report([malformed, valid], anime_identity="anilist:1")
+    assert report["smallest_web_per_episode"]["1:TV:1"]["smallest"]["title"] == "known seeders"
+
+
+def test_unknown_episode_type_does_not_create_episode_winner():
+    item = r("untyped episode", 1, 1, 10)
+    item.episode_type = EpisodeType.UNKNOWN
+    report = build_ranked_report([item], anime_identity="anilist:1")
+    assert report["smallest_web_per_episode"] == {}
+    assert report["best_overall"][0]["title"] == "untyped episode"
+
+
+def test_batch_manifest_with_different_season_is_rejected():
+    batch = r("wrong season manifest", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S02E01.mkv", 20, season_number=2,
+                  episode_type=EpisodeType.TV, episode_number=1),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["multi_season_or_mismatched_batch"] == 1
