@@ -73,3 +73,12 @@ def test_discovery_report_keeps_provider_failures_visible():
     assert [item["provider"] for item in report["diagnostics"]["provider_results"]] == [
         "provider-a", "provider-b"
     ]
+
+
+def test_episode_binding_rejects_non_positive_numbering():
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:10",
+    )
+    with pytest.raises(ValueError, match="positive"):
+        bind_episode_key(release, EpisodeKey("anilist:10", 1, EpisodeType.TV, 0))
