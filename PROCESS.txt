@@ -9,9 +9,10 @@ ANIME PICKER — PROCESS LOG
 المستودع: askarne/anime-picker
 فرع العمل: gate6/release-discovery-ranking
 PR: #1 — Draft، مفتوح، ممنوع الدمج أو الإغلاق دون موافقة المستخدم.
-آخر HEAD معروف قبل إصلاح Regex: 79b16eae19342e63875147d27e56d3acd903dcde
-Commit إصلاح Regex: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f
-حالة Commit الإصلاح: أُرسل إلى الفرع؛ CI الخاص به لم يُتحقق منه بعد.
+آخر HEAD متحقق قبل تحديث هذا السجل: 9d0d3046acc8ee7baaff38e36f239f048589a7cf
+Push CI #360: SUCCESS — 173 passed؛ 4/4 jobs.
+PR CI #363: SUCCESS — 173 passed؛ 4/4 jobs.
+حالة Gate 6: ACCEPTANCE COMPLETE حسب المصفوفة المحددة؛ Gate 7/8 لم يبدآ.
 النطاق الحالي: Gate 6 فقط. لا تبدأ Gate 7 قبل موافقة المستخدم.
 
 ----------------------------------------------------------------------
@@ -780,3 +781,15 @@ Synthetic resolver contract test added:
 - أضيف قسم PROVIDER_CONTRACTS يحدد أنواع الحقول الاختيارية التي تم تدقيقها لكل من NekoBT وTsukiHime وSeaDex.
 - يوثق أن malformed optional values تعيد INVALID_SCHEMA بدلاً من coercion أو إسقاط الصفوف، وأن الحقول الغائبة تبقى اختيارية.
 - Commit: 8e8882a41350e94db696b3261e7d27d0dac5478e.
+
+
+15.26 إغلاق قبول Gate 6 وفق المصفوفة المحددة — 2026-12-28
+- اكتملت مراجعة optional-field/type schema ضمن نطاق السجلات الحية الممثلة:
+  * NekoBT search/detail: أنواع batch وmedia_id وmedia_episode_ids والحقول العددية/النصية المرصودة.
+  * TsukiHime search/detail: totalsize/filecount/seeders/leechers/hash/group وأسماء الملفات والأحجام.
+  * SeaDex: كل entry وكل torrent وكل file row في الاستجابة المرصودة، مع أنواع entry/torrent optional fields وexpanded trs.
+- أضيفت اختبارات ترفض mixed provider arrays والحقول الاختيارية ذات الأنواع غير الصالحة؛ SeaDex لا يسقط malformed file rows بصمت.
+- Push Run #360: SUCCESS، 173 passed على Python 3.14.10 خلال 0.40s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249147560
+- PR Run #363: SUCCESS، 173 passed على Python 3.14.10 خلال 0.61s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249186935
+- Gate 6 acceptance matrix: COMPLETE. حدود التحقق الحي تخص العينات الحالية ولا تعني ضمان ثبات جميع استجابات المزود مستقبلاً.
+- PR #1 يبقى Draft/open/unmerged. لم يتم الدمج أو الإغلاق. Gate 7 UI & Integration وGate 8 Regression & Release لم يبدآ، ولا يبدأ أي منهما دون موافقة المستخدم.
