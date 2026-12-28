@@ -268,3 +268,12 @@ This section supersedes older statements above that say live provider smoke was 
 - Both runs test code commit `8ee98b8da0862051abb8a7764e167f3f1bcc79ac`.
 - The synthetic SeaDex test does not claim that live Frieren entry metadata contains theoreticalBest or incomplete.
 - Remaining Gate 6 blockers: authoritative official AniDB crosswalk verification; real episode bindings for representative live manifests; broader optional-field schema review. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
+
+
+### Optional official AniDB live crosswalk probe — 2026-12-28
+
+- Added a read-only GitHub Actions job for official AniDB HTTP XML verification of the candidate S01/S02 AniDB↔MAL↔AniList crosswalks.
+- The job checks exact AniDB AID, TV Series type, exact MAL resource type 2 identifier, full regular episode numbering, and unique AniDB episode IDs; on successful verification it emits a sanitized artifact containing real `EpisodeBinding` rows.
+- The workflow code is active and passed CI validation. In Push #321 and PR #322, the AniDB job completed as **SKIPPED** because repository secrets `ANIDB_HTTP_CLIENT_NAME` and `ANIDB_HTTP_CLIENT_VERSION` are not configured. This is not an AniDB crosswalk pass.
+- Gate 6 crosswalk and real AniDB episode bindings therefore remain BLOCKED until a registered AniDB HTTP client name/version are configured as repository secrets and the job produces its evidence artifact.
+- Push #321: 157 passed in 0.33s, live provider smoke 6/6. PR #322: 157 passed in 0.58s, live provider smoke 6/6.

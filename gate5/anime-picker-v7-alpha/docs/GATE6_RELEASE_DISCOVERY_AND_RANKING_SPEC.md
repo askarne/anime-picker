@@ -354,3 +354,11 @@ continues to establish curation provenance only, not per-file episode identity.
 - Push: https://github.com/askarne/anime-picker/actions/runs/52241156346
 - PR: https://github.com/askarne/anime-picker/actions/runs/52241161880
 - The live smoke validates public provider reachability and sample manifest invariants. It does not validate the Frieren AniDB crosswalk or live file-to-episode resolver binding.
+
+
+### Official AniDB crosswalk verification gate — 2026-12-28
+
+- Workflow job `live-anidb-crosswalk` performs read-only official XML checks for S01 (AID 17617, MAL 52991, AniList 154587, 28 regular episodes) and S02 (AID 18886, MAL 59978, AniList 182255, 10 regular episodes).
+- Promotion to VERIFIED requires exact resource type 2 MAL match, requested AID match, TV Series type, complete regular episode sequence, and unique episode IDs. Successful execution uploads `gate6-anidb-crosswalk-evidence.json` with actual episode binding tuples; no raw AniDB XML is uploaded.
+- Configure repository secrets `ANIDB_HTTP_CLIENT_NAME` and `ANIDB_HTTP_CLIENT_VERSION` with a registered AniDB HTTP API client to run the probe. Do not put these credentials in source or chat.
+- Push Run #321 and PR Run #322 both passed their regression and provider-smoke jobs (157 tests, live smoke 6/6), but the AniDB job was SKIPPED because those secrets are absent. Therefore the crosswalk is still NOT VERIFIED and Gate 6 is not closed.

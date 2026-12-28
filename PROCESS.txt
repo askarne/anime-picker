@@ -649,3 +649,14 @@ Synthetic resolver contract test added:
 - التشغيل الأول على commit 0bcbfe80857e419d80ba6aa47a884d43ec4f5f68 فشل فوراً بسبب استخدام secrets مباشرة في step-level `if`; تم إصلاح ذلك بجعل Python يتحقق من env ويطبع SKIP عند غياب secrets. لا يُعد فشل التشغيل الأول فشلاً في runtime tests.
 - الإصلاح commit `ffe891c47b6d303e5d16382790863329720ee53a`؛ Push Run #321 ID 52242974819 بدأ والوظائف test/live-provider-smoke/live-anidb-crosswalk كانت queued عند تسجيل هذه الملاحظة.
 - إذا لم تُضبط secrets، فـ AniDB job ينجح كـ SKIP ولا يمنح crosswalk حالة VERIFIED؛ تبقى هذه النقطة blocker صريحاً لإغلاق Gate 6.
+
+
+15.11 نتائج تشغيل فحص AniDB الاختياري — 2026-12-28
+- تم إصلاح workflow secret gating، وأصبح job `live-anidb-crosswalk` قابلاً للتنفيذ دون كسر الـ workflow عند غياب بيانات العميل.
+- Push Run #321: SUCCESS؛ 157 passed in 0.33s؛ Live Provider Smoke 6/6؛ AniDB job completed as SKIPPED لأن secrets غير مضبوطة.
+  https://github.com/askarne/anime-picker/actions/runs/52242974819
+- PR Run #322: SUCCESS؛ 157 passed in 0.58s؛ Live Provider Smoke 6/6؛ AniDB job completed as SKIPPED لنفس السبب.
+  https://github.com/askarne/anime-picker/actions/runs/52242982917
+- لا تعتبر نتيجة SKIPPED تحققاً من AniDB أو قبولاً للـ crosswalk. لم ينتج `gate6-anidb-crosswalk-evidence.json` ولم تُستخرج EpisodeBinding IDs حقيقية.
+- لإتمام هذا الجزء يلزم ضبط GitHub repository secrets: `ANIDB_HTTP_CLIENT_NAME` و`ANIDB_HTTP_CLIENT_VERSION` لعميل AniDB HTTP API مسجل، ثم إعادة تشغيل workflow والتحقق من artifact.
+- التحديثات في هذا السجل والوثائق لا تغير runtime code. Gate 6 يبقى IN PROGRESS.
