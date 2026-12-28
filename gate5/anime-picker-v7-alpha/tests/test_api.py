@@ -365,3 +365,44 @@ def test_search_connects_exact_tsukihime_anidb_crosswalk_to_live_batch_episode_r
     statuses = {item["provider"]: item for item in response.json()["provider_status"]}
     assert statuses["anidb"]["status"] == "OK"
     assert "10 batch files" in statuses["anidb"]["warnings"][-1]
+
+def test_search_resolves_title_without_batch_keyword_and_returns_file_outcomes():
+    from anime_picker.providers.normalization import normalize_release
+
+    files = [
+        {
+            "path": f"Sousou no Frieren 2nd Season - {episode:02d} (BD 1080p HEVC Opus).mkv",
+            "length": 100,
+        }
+        for episode in range(1, 11)
+    ]
+    batch = normalize_release("nekobt", {
+        "id": "kikuri-live-fixture",
+        "title": "[kikuri] Sousou no Frieren 2nd Season (BD 1080p HEVC Opus)",
+        "size": 1000,
+        "files": files,
+        "anilist_id": 182255,
+    })
+    assert batch is not None
+    assert batch.is_batch is True
+
+    nekobt = FakeProvider("nekobt", [batch])
+    tsukihime = SeasonTwoTsukiHime("tsukihime", [])
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
+        "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+
+    assert response.status_code == 200, response.text
+    ranked = response.json()["report"]["best_overall"]
+    assert ranked
+    result = next(item for item in ranked if "kikuri" in item["title"].casefold())
+    outcomes = result["provider_ids"]["episode_resolution_outcomes"]
+    assert [item["status"] for item in outcomes] == ["RESOLVED"] * 10
+    assert [item["episode"] for item in outcomes] == list(range(1, 11))
+    assert [item["episode"] for item in result["files"]] == list(range(1, 11))
+
