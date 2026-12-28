@@ -152,7 +152,7 @@ The matrix distinguishes automated offline evidence from live-provider evidence.
 | Exact target anime identity; unknown/mismatched identity excluded | `test_ranking.py` identity filtering; `test_release_discovery.py` identity mismatch and end-to-end pipeline | PASS |
 | Season and episode number isolation | `test_ranking.py` season-scoped episode pools | PASS |
 | Anime identity isolation | `test_ranking.py` identity filtering; release-discovery identity-binding tests | PASS |
-| Episode-type isolation and UNKNOWN exclusion | `test_ranking.py::test_episode_types_remain_isolated_for_the_same_season_and_number`; `test_unknown_episode_type_does_not_create_episode_winner` | PARTIAL — TV/SPECIAL and UNKNOWN are explicit; OVA/ONA/MOVIE do not yet have dedicated pairwise collision tests |
+| Episode-type isolation and UNKNOWN exclusion | `test_ranking.py::test_episode_types_remain_isolated_for_the_same_season_and_number`; `test_all_known_episode_types_have_independent_episode_pools`; `test_unknown_episode_type_does_not_create_episode_winner` | PASS — TV, SPECIAL, OVA, ONA, and MOVIE are asserted in independent pools; UNKNOWN is excluded from episode winners |
 | WEB-only recommendation; no Blu-ray/OTHER fallback | `test_ranking.py` WEB eligibility and per-episode winner tests | PASS |
 | Blu-ray batch requires known single season, valid manifest, file sizes and resolver confirmation | `test_ranking.py` batch rejection tests; `test_release_discovery.py::test_provider_file_manifest_flows_through_episode_binding_into_batch_ranking` | PASS |
 | Multi-season/unresolved batch excluded from single-season winner | `test_ranking.py` batch diagnostics and rejection cases | PASS |
@@ -172,8 +172,14 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 
 ### Remaining acceptance work
 
-1. Add dedicated pairwise collision tests for OVA, ONA, and MOVIE against TV and SPECIAL. The domain enum and grouping key support distinct types, but do not mark those exact pairwise cases as tested until they exist.
-2. Execute live, read-only provider smoke checks when endpoints are reachable and credentials/terms permit; record sanitized status/schema evidence only.
-3. Review representative provider payload fixtures (including contradictory SeaDex state and incomplete manifests) against the adapters; keep fixtures synthetic or sanitized.
-4. Re-run the complete Python 3.14.10 suite after any further changes.
+1. Execute live, read-only provider smoke checks when endpoints are reachable and credentials/terms permit; record sanitized status/schema evidence only.
+2. Review representative provider payload fixtures (including contradictory SeaDex state and incomplete manifests) against the adapters; keep fixtures synthetic or sanitized.
+3. Re-run the complete Python 3.14.10 suite after any further changes.
 
+
+
+### Additional type-isolation verification
+
+- Commit `f08eeeb58280390df7f7f948c7e3b185a167d2bf` adds a direct all-known-types isolation test covering TV, SPECIAL, OVA, ONA, and MOVIE under the same season and episode number.
+- Push CI run #154 passed on Python 3.14.10: **131 passed in 0.41s**. Run: https://github.com/askarne/anime-picker/actions/runs/52220985493
+- The matrix now marks all known episode-type isolation as covered. This is a deterministic unit-test guarantee, not evidence about provider-side classification accuracy.
