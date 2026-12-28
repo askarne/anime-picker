@@ -220,3 +220,26 @@ The remaining Gate 6 external dependency is a permitted, read-only live smoke ch
 - JUnit artifact: `gate6-regression-junit`, artifact ID `18025379789`.
 - This validates the observed sample manifests' count/size/offset integrity at run time. It does not prove episode/season/type mapping, because provider file names and IDs still require Gate 5 resolver confirmation; nor does it prove all possible provider response variants.
 - Gate 6 remains in progress; PR #1 remains Draft and unmerged.
+
+
+## Gate 6 current verification — 2026-12-28
+
+This section supersedes older statements above that say live provider smoke was not run.
+
+- Current implementation branch: `gate6/release-discovery-ranking`.
+- Gate 6 full regression suite: **152 passed** on Python 3.14.10 (run #277; 0.30s).
+- PR regression run #278 also passed.
+- Live read-only provider smoke: **6/6 operations passed** in both runs:
+  - NekoBT search HTTP 200, 2 rows.
+  - TsukiHime search HTTP 200, 2 rows.
+  - NekoBT detail HTTP 200, 12 files; manifest bytes validated.
+  - TsukiHime S01 detail HTTP 200, 28 files; count and byte sum validated.
+  - TsukiHime S02 detail ID 26062 HTTP 200, 10 files; S02E01..S02E10 and byte sum 3,206,426,111 validated.
+  - SeaDex lookup HTTP 200, one entry, expanded torrent metadata inspected.
+- Push CI: https://github.com/askarne/anime-picker/actions/runs/52238257494
+- Pull Request CI: https://github.com/askarne/anime-picker/actions/runs/52238263494
+- Batch manifest bridge now invokes Gate 5 EpisodeResolver only for explicit SxxEyy filename tokens and supplied verified EpisodeBinding records. OP/ED remain unbound. It does not infer mapping from provider media_episode_ids order.
+- A raw-regex escaping defect in the bridge was fixed; the regression tests now pass.
+- The live smoke verifies source response shape and manifest integrity. It does not prove AniDB crosswalk correctness or fully bind the live manifests into Gate 5 resolver.
+- Frieren AniList season identities are verified against AniList pages: 154587 is S01/28 episodes; 182255 is S02/10 episodes. AniDB 18886 ↔ MAL 59978 ↔ AniList 182255 remains NOT VERIFIED because public third-party cross-reference evidence conflicts. Do not hardcode this crosswalk until an official AniDB XML resource match or independently authoritative mapping is obtained.
+- Gate 6 remains IN PROGRESS. Gate 7/8 have not started. PR #1 remains Draft/open/unmerged.
