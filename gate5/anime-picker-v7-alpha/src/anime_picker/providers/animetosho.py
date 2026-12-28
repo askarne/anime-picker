@@ -105,8 +105,8 @@ class AnimeToshoProvider(HttpProvider):
                             not isinstance(data, dict) or not isinstance(data.get("files"), list)):
                         # Older mirrors may only resolve the provider-native numeric ID.
                         if release.provider_ids.get("torrent_id") is not None and "btih" in detail_params:
-                            detail_response, data = await self._json(detail_api,
-                                params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                            detail_response, data = await asyncio.wait_for(self._json(detail_api,
+                                params={"show": "torrent", "id": release.provider_ids["torrent_id"]}), timeout=5.0)
                         if detail_response.status_code in (404, 410):
                             detail_warnings.append(f"Manifest endpoint disabled for release {release.provider_ids['torrent_id']}")
                             return
