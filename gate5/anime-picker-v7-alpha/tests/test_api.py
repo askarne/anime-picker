@@ -179,3 +179,11 @@ def test_ui_assets_are_external_and_strict_csp_is_enforced():
     assert "unsafe-inline" not in policy
     assert "unsafe-eval" not in policy
     assert "Content-Security-Policy" in js.headers
+
+
+def test_api_rejects_untrusted_host_header():
+    client, _, _ = make_client()
+    rejected = client.get("/healthz", headers={"host": "attacker.example"})
+    accepted = client.get("/healthz", headers={"host": "localhost"})
+    assert rejected.status_code == 400
+    assert accepted.status_code == 200
