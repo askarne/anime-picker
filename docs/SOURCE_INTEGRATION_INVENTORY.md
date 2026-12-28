@@ -16,9 +16,9 @@ This is an implementation inventory, not a claim of live availability.
 | Aniworks | ID mapping | optional anime ID mapping adapter; ANIME_METADATA_CROSSWALKS=1; https://aniworks.net/docs/mapping |
 | AniSearch | metadata and ID crosswalk | AniMap-backed optional crosswalk; exact AniList/MAL/AniDB checks; metadata snapshot only |
 | Tenrai | MAL-derived metadata | optional episode adapter; TENRAI_EPISODE_METADATA=1 |
-| AnimeTosho | historical/archive releases | AnimeTosho NEW (`animetosho_new`) v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes (404/410) |
-| TokyoTosho | release listing | RSS autodiscovery, RSS query variants, HTML search; three hostname variants; unverified title candidates |
-| TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403 or unknown search contract; no bypass |
+| AnimeTosho | historical/archive releases | AnimeTosho NEW (`animetosho_new`) v1 adapter at feed.animetosho.net/json/v1; exact AniDB-ID series search, episode-ID binding, batch manifests; DISABLED on retired routes (404/410) and unreachable server |
+| TokyoTosho | release listing | RSS autodiscovery, RSS query variants, HTML search; three hostname variants; detail pages add bytes/hash/seeders/magnet; identity still unverified |
+| TokyoInsider | release listing | conservative reachability probe; DISABLED on Cloudflare 403, server failure or unknown search contract; no bypass |
 | AniRena | release listing | optional search adapter; ANIRENA_BEARER_TOKEN required; title-only candidates |
 
 Jikan's public API was discontinued in October 2026; Tenrai is the maintained public fallback. Both Jikan/Tenrai data are MAL-derived, not independent confirmation of MAL. Episode numbers from either source are metadata only and do not establish torrent file coverage. Rate limits, partial pages and errors must not be interpreted as empty results.
@@ -60,3 +60,6 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 - AniSearch metadata is available through AniMap snapshot crosswalk when exact IDs match; otherwise it reports EMPTY/PARTIAL/UNAVAILABLE.
 - Title-only AniRena and AnimeTosho hits are always unverified, even if their raw payload contains an AniList ID.
 - Added offline tests for MAL, Tenrai, AniMap, TokyoTosho, TokyoInsider, AnimeTosho and AniRena token rotation. Execution and live verification still required.
+
+- TokyoTosho detail-page enrichment is bounded to 20 candidates with four concurrent requests; only official TokyoTosho hostnames are fetched. Size/hash/seeders/magnet are parsed from details pages; title matching never verifies anime identity.
+- AnimeTosho NEW manifests are fetched for at most eight batch releases per query, with three concurrent detail requests. Single releases bind by exact AniDB episode ID only after the registered AniDB metadata crosswalk validates.
