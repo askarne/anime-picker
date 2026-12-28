@@ -70,3 +70,8 @@ FastAPI enforces `TrustedHostMiddleware`. The local default is `localhost,127.0.
 ## Latest CI evidence
 
 PR #2 Run #468 passed all five jobs on 2026-12-28: 187 Python tests, wheel asset packaging, Chromium + FastAPI browser integration, live provider smoke, official AniDB crosswalk, and live manifest episode resolution. The browser integration uses fake provider adapters; it is not a live-upstream browser journey. Production deployment remains explicitly unsupported until the reverse-proxy, multi-worker, observability, and privacy/retention checks above are completed.
+
+
+## API schema and CSP
+
+The application disables FastAPI's built-in Swagger UI and ReDoc routes so the strict same-origin CSP does not silently break their inline bootstrap scripts or require a weaker policy. The OpenAPI document remains available at `/openapi.json` for compatible external tooling. The UI does not embed third-party scripts.
