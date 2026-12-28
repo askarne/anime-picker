@@ -60,6 +60,7 @@ def main() -> None:
         page.get_by_role("button", name="Select").click()
         assert page.locator("#search-panel").is_visible()
         page.get_by_role("button", name="Search providers").click()
+        page.locator("#results").wait_for(state="visible", timeout=5000)
         assert page.locator("#results").is_visible()
         assert "Best overall (0)" in page.locator("#ranked").inner_text()
         assert [url.rsplit("/", 1)[-1] for url, _ in calls] == ["candidates", "search"]
