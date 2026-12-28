@@ -305,3 +305,18 @@ size/offset validation but are not submitted to the episode resolver.
 Provider arrays such as NekoBT `media_episode_ids` are retained as provenance;
 they are never zipped to filenames by array position. SeaDex BTIH matching
 continues to establish curation provenance only, not per-file episode identity.
+
+
+## 11. Current bridge and live-provider verification (2026-12-28)
+
+- Gate 5 → Gate 6 bridge: `resolve_batch_manifest` in `src/anime_picker/release_discovery.py`.
+- The bridge requires an exact confirmed identity match, a batch release, and explicit `EpisodeBinding` values. It parses one unambiguous `SxxEyy` token from each episode filename, checks the filename season against the release season, then delegates to `EpisodeResolver`.
+- Only a `RESOLVED` EpisodeResolver result is bound to a file. OP/ED assets are reported as `NON_EPISODE_EXTRA`; malformed/ambiguous filenames and unmatched episodes remain unresolved.
+- It intentionally does not associate NekoBT `media_episode_ids` with filenames by array position.
+- Bridge regression tests and the full suite passed: **152 passed** on Python 3.14.10.
+- Live smoke passed **6/6** operations: NekoBT search/detail, TsukiHime search/S01 detail/S02 detail (ID 26062), and SeaDex lookup.
+- TsukiHime S02 live detail verified 10 explicit S02E01..S02E10 filenames and a file-size sum of 3,206,426,111 bytes.
+- CI runs: push https://github.com/askarne/anime-picker/actions/runs/52238257494; PR https://github.com/askarne/anime-picker/actions/runs/52238263494.
+- Evidence boundary: live provider smoke validates HTTP/schema/manifest integrity, not a complete live provider → AniDB → EpisodeResolver mapping.
+- Frieren AniList season IDs are verified (154587 = S01/28; 182255 = S02/10). The AniDB 18886 crosswalk is not accepted yet because an external third-party cross-reference conflicts with the proposed MAL/AniList pair. Require an official AniDB XML resource type 2 match or an independently authoritative mapping before adding it to production identity data.
+- Gate 6 is still in progress; UI/API integration and release hardening remain outside this gate.
