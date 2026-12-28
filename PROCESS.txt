@@ -745,3 +745,9 @@ Synthetic resolver contract test added:
 - لا يوجد ربط حسب ترتيب media_episode_ids. الربط قائم على SxxEyy الصريح + AniDB episode IDs الرسمية.
 - Push live resolver artifact ID 18031515815؛ PR artifact ID 18030288018؛ تم تنزيل Push artifact وفحصه.
 - Gate 6 لم يغلق بعد؛ المتبقي الأبرز هو optional-field/type schema review. PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.21 توسيع تحقق SeaDex file-name aliases — 2026-12-28
+- أثناء مراجعة optional file fields، تم توسيع قبول اسم الملف إلى `name` أو `filename` أو `path`، مع اشتراط قيمة نصية غير فارغة.
+- طول الملف يبقى مطلوباً كعدد صحيح موجب أو نص رقمي موجب؛ الصفوف غير الصالحة لا تُسقط بصمت.
+- Commit: 188fb68d84e8371be324f0f2f80b18de8c952b74.
