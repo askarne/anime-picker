@@ -120,7 +120,7 @@ class TokyoToshoProvider(HttpProvider):
                         warnings.append(f"TokyoTosho details unavailable for {release.title} (HTTP {response.status_code})")
                         return
                     response.raise_for_status()
-                except httpx.HTTPError:
+                except (httpx.HTTPError, asyncio.TimeoutError):
                     warnings.append(f"TokyoTosho details request failed for {release.title}")
                     return
             page = _DetailPage()
