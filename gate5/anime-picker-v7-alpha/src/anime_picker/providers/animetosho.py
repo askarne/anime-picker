@@ -160,3 +160,13 @@ class AnimeToshoProvider(HttpProvider):
             page_url=str(row.get("torrent_url") or ""),
             external_ids={"raw": row, "raw_anidb_aid": aid, "raw_anidb_eid": eid},
             provider_ids={"torrent_id": row.get("id"), "anidb_aid": aid, "anidb_eid": eid})
+
+
+class AnimeToshoLegacyProvider:
+    """Explicit status for the retired .org service; never probes its dead feed."""
+    name = "animetosho"
+
+    async def search(self, query: str, **options) -> ProviderResult:
+        return ProviderResult(self.name, ProviderStatus.DISABLED,
+            error="Legacy AnimeTosho .org is retired",
+            warnings=["The original feed stopped receiving new torrents and its feed server was retired. Use animetosho_new."])
