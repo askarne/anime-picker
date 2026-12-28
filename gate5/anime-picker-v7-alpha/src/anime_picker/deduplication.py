@@ -102,28 +102,50 @@ def _conflict_snapshot(release: Release) -> dict:
     }
 
 
+def _declared_batch(release: Release) -> bool | None:
+    """Return an explicit provider batch flag, or None when it was not supplied."""
+    raw = (release.external_ids or {}).get("raw")
+    if not isinstance(raw, dict):
+        return None
+    for key in ("batch", "is_batch"):
+        value = raw.get(key)
+        if isinstance(value, bool):
+            return value
+    return None
+
+
 def _conflicting_fields(existing: Release, incoming: Release) -> list[str]:
+    """Compare known facts; absence of metadata is not contradictory evidence."""
     fields: list[str] = []
-    if existing.size_bytes != incoming.size_bytes:
+    if existing.size_bytes > 0 and incoming.size_bytes > 0 and existing.size_bytes != incoming.size_bytes:
         fields.append("size_bytes")
-    if existing.anime_identity != incoming.anime_identity:
+    if existing.anime_identity and incoming.anime_identity and existing.anime_identity != incoming.anime_identity:
         fields.append("anime_identity")
     if existing.release_kind != incoming.release_kind:
         fields.append("release_kind")
-    if existing.season_number != incoming.season_number:
+    if (existing.season_number is not None and incoming.season_number is not None
+            and existing.season_number != incoming.season_number):
         fields.append("season_number")
-    if existing.episode_type != incoming.episode_type:
+    if (existing.episode_type.value != "UNKNOWN" and incoming.episode_type.value != "UNKNOWN"
+            and existing.episode_type != incoming.episode_type):
         fields.append("episode_type")
-    if existing.episodes != incoming.episodes:
+    if existing.episodes and incoming.episodes and existing.episodes != incoming.episodes:
         fields.append("episodes")
-    if existing.is_batch != incoming.is_batch:
+
+    existing_batch = _declared_batch(existing)
+    incoming_batch = _declared_batch(incoming)
+    if existing_batch is not None and incoming_batch is not None and existing_batch != incoming_batch:
         fields.append("is_batch")
-    if existing.resolved_episode_keys != incoming.resolved_episode_keys:
-        fields.append("resolved_episode_keys")
-    if _fingerprint(existing)[-1] != _fingerprint(incoming)[-1]:
+
+    if existing.resolved_episode_keys and incoming.resolved_episode_keys:
+        if existing.resolved_episode_keys != incoming.resolved_episode_keys:
+            fields.append("resolved_episode_keys")
+
+    existing_manifest = _fingerprint(existing)[-1]
+    incoming_manifest = _fingerprint(incoming)[-1]
+    if existing_manifest and incoming_manifest and existing_manifest != incoming_manifest:
         fields.append("file_manifest")
     return fields
-
 
 def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
     """Deduplicate conservatively and preserve provider/source provenance.
