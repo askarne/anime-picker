@@ -611,6 +611,8 @@ def test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_ga
     ("Frieren - 08 [1080p 10bit].mkv", 2, 8),
     ("Sousou no Frieren 2nd Season - 01 (BD 1080p HEVC Opus).mkv", 2, 1),
     ("Sousou no Frieren 2nd Season - 10 (BD 1080p HEVC Opus).mkv", 2, 10),
+    ("[DB]Sousou no Frieren 2nd Season_-_01_(Dual Audio_10bit_BD1080p_x265).mkv", 2, 1),
+    ("[DB]Sousou no Frieren 2nd Season_-_10_(Dual Audio_10bit_BD1080p_x265).mkv", 2, 10),
 ])
 def test_manifest_episode_parser_supports_common_episode_filename_styles(filename, season, episode):
     from anime_picker.release_discovery import _parse_manifest_episode
@@ -687,3 +689,11 @@ def test_manifest_episode_parser_does_not_guess_from_extras_or_ambiguous_numbers
     from anime_picker.release_discovery import _parse_manifest_episode
 
     assert _parse_manifest_episode(filename, expected_season=2) == (None, None)
+
+
+def test_manifest_episode_parser_rejects_multiple_db_style_episode_markers():
+    from anime_picker.release_discovery import _parse_manifest_episode
+
+    assert _parse_manifest_episode(
+        "[DB]Frieren_-_01_-_02_(Dual Audio).mkv", expected_season=2
+    ) == (None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME")
