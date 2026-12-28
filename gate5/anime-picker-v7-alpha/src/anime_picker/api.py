@@ -29,7 +29,12 @@ def _candidate(item: Any, score: float | None = None, reasons=()) -> dict:
         "native": t.native, "user_preferred": t.user_preferred}, "synonyms": list(item.synonyms),
         "format": item.format, "status": item.status, "season_year": item.season_year,
         "episodes": item.episodes, "country_of_origin": item.country_of_origin,
-        "external_ids": [{"namespace": x.namespace, "value": x.value} for x in item.external_ids]}
+        "external_ids": [{"namespace": x.namespace, "value": x.value} for x in item.external_ids],
+        "relations": [{"relation_type": x.relation_type, "anilist_id": x.anilist_id,
+            "media_type": x.media_type, "format": x.format,
+            "title": {"romaji": x.title.romaji, "english": x.title.english,
+                "native": x.title.native, "user_preferred": x.title.user_preferred}}
+            for x in item.relations]}
     if score is not None:
         result["score"], result["reasons"] = score, list(reasons)
     return result
@@ -78,6 +83,15 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     else:
         bundle = dict(provider_bundle)
     app.state.providers, app.state.last_provider_status = bundle, {}
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        return response
 
     @app.on_event("shutdown")
     async def close_client():
