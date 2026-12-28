@@ -3,6 +3,7 @@ import httpx
 from anime_picker.domain import ProviderStatus
 from anime_picker.providers.mal import MalProvider
 from anime_picker.providers.tenrai import TenraiProvider
+from anime_picker.providers.jikan import JikanProvider
 
 
 def test_mal_exact_id_and_client_header():
@@ -43,4 +44,17 @@ def test_tenrai_episode_pagination_and_rate_limit():
             assert result.status == ProviderStatus.PARTIAL
             assert len(result.episodes) == 1
             assert result.retry_after_seconds == 5
+    asyncio.run(run())
+
+
+def test_public_jikan_is_disabled_but_self_hosted_endpoint_can_be_used():
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"data": [],
+                "pagination": {"has_next_page": False}})
+        )) as client:
+            disabled = await JikanProvider(client=client).episodes(123)
+            assert disabled.status == ProviderStatus.DISABLED
+            custom = await JikanProvider(client=client, base_url="https://jikan.internal/v4").episodes(123)
+            assert custom.status == ProviderStatus.EMPTY
     asyncio.run(run())
