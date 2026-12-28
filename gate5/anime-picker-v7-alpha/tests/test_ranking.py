@@ -432,7 +432,7 @@ def test_batch_manifest_rejects_duplicate_resolved_episode_keys():
         ),
         FileEntry(
             "Show.Episode-01-copy.mkv", 10, season_number=1,
-            episode_type=EpisodeType.TV, episode_number=1,
+            episode_type=EpisodeType.TV, episode_number=1, absolute_number=99,
             confidence=0.99, evidence="Episode Resolver",
         ),
     ]
