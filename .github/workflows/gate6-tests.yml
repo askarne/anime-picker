@@ -39,6 +39,25 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Verify exact Python version
         run: python -c "import sys; assert sys.version_info[:3] == (3, 14, 10), sys.version"
+      - name: Build wheel and verify packaged UI assets
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir /tmp/anime-picker-wheel
+          python - <<'PY'
+          import glob
+          import zipfile
+          wheels = glob.glob("/tmp/anime-picker-wheel/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = set(archive.namelist())
+          required = {
+              "anime_picker/static/index.html",
+              "anime_picker/static/app.css",
+              "anime_picker/static/app.js",
+          }
+          missing = sorted(required - names)
+          assert not missing, f"wheel is missing UI assets: {missing}"
+          print("PASS wheel package contains index.html, app.css, and app.js")
+          PY
       - name: Run full regression suite
         run: python -m pytest -q --junitxml=gate6-junit.xml
       - name: Upload regression result
