@@ -721,3 +721,13 @@ Synthetic resolver contract test added:
 - أضيف snapshot للـ 38 binding إلى `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json` كبيانات رسمية موثقة، منفصل عن synthetic XML fixture.
 - تم تحديث IMPLEMENTATION_STATUS وGate6 spec لتصحيح حالة crosswalk القديمة وإبقاء live manifest resolver integration كعمل متبقٍ.
 - PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.19 ربط manifests الحية باختبار EpisodeResolver — 2026-12-28
+- أضيفت manifest file records إلى evidence الحي لمزودي NekoBT وTsukiHime: filename/path وbyte size وoffset عند توفره؛ لا magnets ولا hashes ولا download URLs.
+- أضيف job `live-manifest-episode-resolution` يعتمد على نجاح provider smoke وAniDB official crosswalk.
+- يقوم job بتنزيل الـ artifacts من نفس workflow run ويشغل `scripts/live_manifest_episode_resolution.py`.
+- يختبر NekoBT S02 (10 episodes + extras)، TsukiHime S01 (28 episodes)، وTsukiHime S02 (10 episodes) عبر Gate 5 EpisodeResolver وGate 6 bridge باستخدام actual AniDB episode IDs من artifact الرسمي.
+- لا يستخدم ترتيب `media_episode_ids` لربط الملفات، ولا يعتمد على أسماء العناوين لإثبات الهوية.
+- Workflow commit: 4d000fd909a0cbdc45840f57ce573c9d1beaf9e0.
+- يلزم فحص job الجديد؛ لا تعتبر تكامل manifests الحية ناجحاً قبل نجاحه وإنتاج artifact.
