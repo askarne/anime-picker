@@ -48,7 +48,7 @@ This is deployment guidance for local evaluation, not a production-readiness cer
 
 ## Browser verification
 
-CI includes a Playwright Chromium smoke test for the static UI. It exercises the explicit identity-selection flow and checks that HTML-looking external title text is not interpreted as markup. The current test stubs API responses; it verifies browser/UI behavior, not live provider connectivity. Production approval still requires a live backend end-to-end check and manual review on supported browsers.
+CI includes a Playwright Chromium smoke test for the static UI. It exercises the explicit identity-selection flow and checks that HTML-looking external title text is not interpreted as markup. The current test launches the real FastAPI app and exercises its HTTP endpoints using deterministic fake provider adapters; it verifies browser-to-API behavior, not live upstream provider connectivity. Production approval still requires a live backend end-to-end check and manual review on supported browsers.
 
 
 ## Content Security Policy
