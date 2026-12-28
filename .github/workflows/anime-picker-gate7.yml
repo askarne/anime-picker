@@ -125,10 +125,19 @@ jobs:
                       "http_status": series.status_code, "anidb_id": aid, "mal_id": mal,
                       "sample_releases": len(releases) if isinstance(releases, list) else 0})
                   if series.status_code == 200 and releases and isinstance(releases[0], dict) and releases[0].get("id"):
-                      detail = chain_client.get("https://feed.animetosho.net/json",
-                          params={"show": "torrent", "id": releases[0]["id"]})
-                      detail_data = detail.json().get("data", {}) if detail.status_code == 200 else {}
+                      release = releases[0]
+                      detail_params = ({"show": "torrent", "btih": release.get("info_hash")}
+                          if release.get("info_hash") else {"show": "torrent", "id": release["id"]})
+                      detail = chain_client.get("https://feed.animetosho.net/json", params=detail_params)
+                      detail_payload = detail.json() if detail.status_code == 200 else {}
+                      detail_data = detail_payload.get("data", detail_payload) if isinstance(detail_payload, dict) else {}
                       files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
+                      if detail.status_code == 200 and not files and "btih" in detail_params:
+                          detail = chain_client.get("https://feed.animetosho.net/json",
+                              params={"show": "torrent", "id": release["id"]})
+                          detail_payload = detail.json() if detail.status_code == 200 else {}
+                          detail_data = detail_payload.get("data", detail_payload) if isinstance(detail_payload, dict) else {}
+                          files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
                       evidence.append({"source": "animetosho_new_manifest",
                           "state": "AVAILABLE" if detail.status_code == 200 and isinstance(files, list) else "DISABLED",
                           "http_status": detail.status_code, "manifest_files": len(files) if isinstance(files, list) else 0})
