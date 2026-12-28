@@ -132,7 +132,7 @@ def test_provider_query_uses_specific_title_token_without_dropping_identity_scop
     candidate = AniListCandidate(
         182255, (ExternalId("anilist", "182255"),),
         AniListTitle(romaji="Sousou no Frieren 2nd Season",
-                     english="Frieren: Beyond Journey's End Season 2"),
+                     english="Frieren: Beyond Journey's End Season 2",
                      native="葬送のフリーレン 第2期"),
         format="TV",
     )
