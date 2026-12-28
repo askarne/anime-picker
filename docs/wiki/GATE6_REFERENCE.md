@@ -568,3 +568,6 @@ The SeaDex enrichment boundary now validates the lookup's AniList ID against the
 ### Declared file-count validation
 
 The provider normalizer now retains the detail response's declared `filecount` / `file_count`. NekoBT and TsukiHime enrichments carry that count into the release manifest metadata. Batch eligibility rejects a manifest whose declared count differs from the number of returned entries, including the case where partial file sizes coincidentally sum to the aggregate release size. Invalid counts are explicitly rejected. This is independent of the existing aggregate-size and contiguous-offset checks, and does not grant Episode Resolver confidence.
+
+
+Manifest declared-count verification (2026-12-28): Python 3.14.10 full suite **142 passed in 0.49s**, CI run #208 (https://github.com/askarne/anime-picker/actions/runs/52232869639). The tests prove count-mismatch rejection, including a partial manifest whose listed file sizes coincidentally equal the aggregate release size. Provider payloads remain mock/synthetic; live API status remains NOT VERIFIED.
