@@ -157,7 +157,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             bundle["aniworks"] = AniworksProvider(client=client)
         if os.getenv("ANIRENA_BEARER_TOKEN", "").strip():
             bundle["anirena"] = AniRenaProvider(client=client)
-        bundle["animetosho"] = AnimeToshoProvider(client=client)
+        bundle["animetosho_new"] = AnimeToshoProvider(client=client)
         bundle["tokyotosho"] = TokyoToshoProvider(client=client)
         bundle["tokyoinsider"] = TokyoInsiderProvider(client=client)
         bundle["animap"] = AniMapProvider(client=client)
@@ -372,10 +372,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if bundle.get("anirena") is not None:
             searchable_providers.append(bundle["anirena"])
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
-        if bundle.get("animetosho") is not None:
+        if bundle.get("animetosho_new") is not None:
             searchable_providers.append(bundle["animetosho"])
             if tsukihime_identity is not None:
-                opts["animetosho"] = {"anidb_aid": tsukihime_identity.anidb_id}
+                opts["animetosho_new"] = {"anidb_aid": tsukihime_identity.anidb_id}
         if bundle.get("tokyotosho") is not None:
             searchable_providers.append(bundle["tokyotosho"])
         if bundle.get("tokyoinsider") is not None:
@@ -399,7 +399,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and isinstance(raw, dict)
                 and raw.get("media_id") == nekobt_media_id
             ) or (
-                release.provider == "animetosho" and tsukihime_identity is not None
+                release.provider == "animetosho_new" and tsukihime_identity is not None
                 and isinstance(raw, dict) and raw.get("raw_anidb_aid") == tsukihime_identity.anidb_id
             ) or (
                 release.provider == "tsukihime" and tsukihime_anime_id is not None
@@ -499,7 +499,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     # AnimeTosho NEW series rows carry the exact AniDB episode ID.
                     # Resolve singles by that ID, never by title or episode number alone.
                     for release in verified:
-                        if release.provider != "animetosho" or release.is_batch:
+                        if release.provider != "animetosho_new" or release.is_batch:
                             continue
                         raw = release.external_ids.get("raw") or {}
                         episode_id = raw.get("raw_anidb_eid") if isinstance(raw, dict) else None
