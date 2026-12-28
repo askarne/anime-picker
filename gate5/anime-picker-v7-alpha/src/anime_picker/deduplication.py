@@ -118,7 +118,7 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
         key = _fingerprint(release)
         existing = by_fingerprint.get(key)
         if existing is not None:
-            _merge_provenance(existing, release)
+            _merge_provenance(existing, release, conflicts)
             duplicates += 1
             continue
         by_fingerprint[key] = release
