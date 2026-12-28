@@ -90,6 +90,26 @@ jobs:
       - name: Run FastAPI browser integration smoke
         run: python scripts/browser_smoke.py
 
+  live-browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install app and browser dependencies
+        run: python -m pip install -e . playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run live upstream browser journey
+        run: python scripts/live_browser_smoke.py
+
   live-provider-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 4
