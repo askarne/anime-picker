@@ -274,3 +274,25 @@ def test_best_overall_uses_seeders_before_size_within_same_quality_and_kind():
     assert [item["title"] for item in report["best_overall"]] == [
         "high seeders larger", "low seeders smaller"
     ]
+
+
+def test_all_known_episode_types_have_independent_episode_pools():
+    episode_types = [
+        EpisodeType.TV,
+        EpisodeType.SPECIAL,
+        EpisodeType.OVA,
+        EpisodeType.ONA,
+        EpisodeType.MOVIE,
+    ]
+    releases = []
+    for index, episode_type in enumerate(episode_types):
+        item = r(f"{episode_type.value} candidate", 1, 1, 100 + index)
+        item.episode_type = episode_type
+        releases.append(item)
+
+    report = build_ranked_report(releases, anime_identity="anilist:1")
+    winners = report["smallest_web_per_episode"]
+    assert len(winners) == len(episode_types)
+    for episode_type in episode_types:
+        key = f"1:{episode_type.value}:1"
+        assert winners[key]["smallest"]["title"] == f"{episode_type.value} candidate"
