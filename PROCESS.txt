@@ -898,3 +898,13 @@ Synthetic resolver contract test added:
 - تم توسيع pyproject.toml ليشمل static/*.css وstatic/*.js أيضاً، حتى لا تعمل الواجهة في checkout وتتوقف بعد تثبيت wheel.
 - Commit: 66d7106e070c57ccc6266a4d9f9cd78df4c59473.
 - يجب أن يشمل CI التالي اختبار regression + Playwright، مع التأكد أن TestClient static routes تخدم الملفات من package source. فحص wheel install/build المستقل ما زال مطلوباً قبل الإنتاج.
+
+
+15.37 إضافة تحقق wheel لتغليف أصول الواجهة — 2026-12-28
+- أضيف workflow step يبني wheel من مشروع V7 ثم يفحص archive بأسماء الملفات المطلوبة:
+  * anime_picker/static/index.html
+  * anime_picker/static/app.css
+  * anime_picker/static/app.js
+- الهدف كشف الحالة التي تعمل فيها الواجهة من source checkout لكن CSS/JS لا تدخل package distribution.
+- Workflow commit: 9655f06a565c1e225ba64c0aad76a0fea2ccc94f.
+- هذا الاختبار لا يثبت بعد؛ ينتظر Push/PR CI على workflow head الجديد.
