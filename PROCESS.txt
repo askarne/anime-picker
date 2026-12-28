@@ -856,3 +856,11 @@ Synthetic resolver contract test added:
 - حدود الإثبات: API responses mocked داخل اختبار المتصفح؛ هذا يثبت تفاعل DOM/browser وليس end-to-end مع FastAPI أو مزودي البيانات. يبقى live backend browser pass والمراجعة اليدوية للمتصفحات عملاً مفتوحاً.
 - حدثت Gate7 spec وImplementation Status وRun/Deploy notes لشرح نطاق الاختبار وحدوده.
 - يلزم انتظار CI على workflow head الجديد. Gate 7 ما زالت IN PROGRESS؛ لا merge لـ PR #1 أو #2، ولا بدء Gate 8.
+
+
+15.33 إصلاح توقيت assertion في Playwright smoke — 2026-12-28
+- أول تشغيل browser-smoke في Push Run #401 وصل إلى تنفيذ المتصفح ونجح في عرض candidate وexplicit selection، لكنه فشل لأن الاختبار قرأ حالة #results فور الضغط قبل اكتمال fetch غير المتزامن.
+- الـ traceback حدد assertion مبكراً في الاختبار، وليس exception في واجهة التطبيق.
+- تم تعديل الاختبار لاستخدام Playwright wait_for(state="visible", timeout=5000) قبل assertion.
+- لا نعتبر browser smoke ناجحاً بعد؛ الإصلاح ينتظر CI جديداً على commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Regression job في Run #401 نجح؛ live provider smoke وAniDB crosswalk نجحا أيضاً. browser job الأول فشل كما هو موضح أعلاه؛ live manifest resolver كان قيد التنفيذ عند تسجيل هذه الملاحظة.
