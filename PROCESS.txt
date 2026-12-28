@@ -532,3 +532,14 @@ Synthetic resolver contract test added:
 - CI for commit 1eb463cb2fdbd134829b496ec4bad0cd0cd075de: Push Run #293 queued at last check.
 - CI for preceding fixture-only commit c1e9380c532fb1185950ab2b516cd8cac90c07de: PR Run #292 in progress at last check; Push Run #291 in progress.
 - Next: check #291/#292/#293; if test fails, inspect logs and fix implementation/fixture without weakening assertions. If green, add official AniDB XML crosswalk validation only when a registered client is available; otherwise keep mapping provisional.
+
+
+15.1 نتيجة أول تشغيل لاختبار S02 الحقيقي عبر bridge
+- Run #293 على commit 1eb463cb2fdbd134829b496ec4bad0cd0cd075de:
+  * live-provider-smoke: SUCCESS.
+  * regression: 152 passed, 1 failed.
+  * الفشل كان في test assertion الجديد فقط: الاختبار عامل FileEntry كأنه dict، بينما هو dataclass.
+- تم تصحيح الاختبار لاستخدام attributes (season_number / episode_number / confidence) بدلاً من string-key indexing.
+- Fix commit: c1377ff2b61e11c6475410b50e12b2037c023e3b.
+- لا تعتبر اختبار S02 ناجحاً حتى CI على هذا الإصلاح يمر.
+- لا يوجد دليل على خلل في resolver أو bridge من هذا الفشل؛ traceback حدد خطأ assertion في test code.
