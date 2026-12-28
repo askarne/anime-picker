@@ -65,7 +65,7 @@ def test_tokyoinsider_does_not_bypass_cloudflare():
             lambda request: httpx.Response(403)
         )) as client:
             result = await TokyoInsiderProvider(client=client).search("Example")
-            assert result.status == ProviderStatus.UNAVAILABLE
+            assert result.status == ProviderStatus.DISABLED
     asyncio.run(run())
 
 
