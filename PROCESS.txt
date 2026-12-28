@@ -660,3 +660,15 @@ Synthetic resolver contract test added:
 - لا تعتبر نتيجة SKIPPED تحققاً من AniDB أو قبولاً للـ crosswalk. لم ينتج `gate6-anidb-crosswalk-evidence.json` ولم تُستخرج EpisodeBinding IDs حقيقية.
 - لإتمام هذا الجزء يلزم ضبط GitHub repository secrets: `ANIDB_HTTP_CLIENT_NAME` و`ANIDB_HTTP_CLIENT_VERSION` لعميل AniDB HTTP API مسجل، ثم إعادة تشغيل workflow والتحقق من artifact.
 - التحديثات في هذا السجل والوثائق لا تغير runtime code. Gate 6 يبقى IN PROGRESS.
+
+
+15.12 تشخيص آمن لفشل AniDB HTTP/XML — 2026-12-28
+- أضيفت معالجة تشخيصية إلى job `live-anidb-crosswalk` دون تغيير شروط قبول المطابقة أو بيانات الموسم.
+- عند HTTPError يسجل الاختبار حالة HTTP وContent-Type ومقتطفاً قصيراً من جسم الخطأ بعد تنقيته.
+- عند فشل XML يسجل حالة HTTP وContent-Type وحجم الاستجابة وخطأ محلل XML ومقتطفاً نصياً محدوداً ومنقحاً.
+- عند فشل الشبكة يسجل نوع سبب الاتصال فقط؛ ولا يسجل URL الكامل أو query string أو بيانات الاعتماد أو XML كاملاً.
+- تبقى متطلبات القبول كما هي: exact AniDB AID، وTV Series، وMAL resource type 2 exact ID، وتسلسل الحلقات المنتظمة كاملاً وفريداً.
+- التغيير تشخيصي في GitHub Actions فقط؛ لا يغيّر runtime resolver ولا يحوّل أي crosswalk إلى VERIFIED.
+- Workflow commit: 9b06f09c05c97caadf3ca23606298950b07742bb.
+- يلزم فحص CI على هذا commit وقراءة AniDB job log لتحديد سبب الرد غير XML قبل أي قرار لاحق.
+- PR #1 يجب أن يبقى Draft/open/unmerged؛ Gate 7 لم يبدأ.
