@@ -158,3 +158,24 @@ def test_api_rate_limit_is_per_ip_and_returns_retry_after(monkeypatch):
     assert third.headers["x-ratelimit-remaining"] == "0"
     # Health checks are deliberately outside the API quota.
     assert client.get("/healthz").status_code == 200
+
+
+def test_ui_assets_are_external_and_strict_csp_is_enforced():
+    client, _, _ = make_client()
+    page = client.get("/")
+    css = client.get("/static/app.css")
+    js = client.get("/static/app.js")
+    assert page.status_code == css.status_code == js.status_code == 200
+    assert '<style>' not in page.text
+    assert '<script>' not in page.text
+    assert 'src="/static/app.js" defer' in page.text
+    assert 'href="/static/app.css"' in page.text
+    policy = page.headers["content-security-policy"]
+    assert "default-src 'self'" in policy
+    assert "script-src 'self'" in policy
+    assert "style-src 'self'" in policy
+    assert "object-src 'none'" in policy
+    assert "frame-ancestors 'none'" in policy
+    assert "unsafe-inline" not in policy
+    assert "unsafe-eval" not in policy
+    assert "Content-Security-Policy" in js.headers
