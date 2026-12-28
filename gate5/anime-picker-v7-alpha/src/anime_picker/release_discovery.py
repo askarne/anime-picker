@@ -1,6 +1,7 @@
 """Gate 6 integration helpers for confirmed identity and Gate 5 episode bindings."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from .domain import EpisodeKey, EpisodeType, ProviderResult, Release
 from .ranking import build_ranked_report
 
@@ -91,16 +92,22 @@ def _validate_key(release: Release, key: EpisodeKey) -> None:
 
 
 def build_discovery_report(
-    provider_results: list[ProviderResult],
+    provider_results: Iterable[ProviderResult] | dict[str, ProviderResult] | object,
     *,
     anime_identity: str,
     season_number: int | None = None,
 ) -> dict:
     """Combine provider outcomes and their releases into the Gate 6 report."""
-    releases = [release for result in provider_results for release in result.items]
+    if hasattr(provider_results, "providers"):
+        results = list(provider_results.providers.values())
+    elif isinstance(provider_results, dict):
+        results = list(provider_results.values())
+    else:
+        results = list(provider_results)
+    releases = [release for result in results for release in result.items]
     return build_ranked_report(
         releases,
         anime_identity=anime_identity,
         season_number=season_number,
-        provider_results=provider_results,
+        provider_results=results,
     )
