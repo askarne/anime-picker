@@ -39,7 +39,8 @@ class FakeAnimeTosho:
         assert options["anidb_aid"] == 303
         release = Release(provider=self.name, title="[Group] Example S02E01 1080p",
             size_bytes=1_000_000, seeders=10, episodes=[1], episode_type=EpisodeType.TV,
-            external_ids={"raw": {"raw_anidb_aid": 303, "raw_anidb_eid": 777}})
+            external_ids={"raw": {"id": 99, "series": {"anidb_aid": 303, "anidb_eid": 777}},
+                "raw_anidb_aid": 303, "raw_anidb_eid": 777})
         return ProviderResult(self.name, ProviderStatus.OK, items=[release])
 
 
