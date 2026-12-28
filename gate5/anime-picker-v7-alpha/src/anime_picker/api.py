@@ -430,10 +430,14 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if "anidb" in bundle:
             anidb_provider = bundle.get("anidb")
             batch_releases = [release for release in verified if release.is_batch and release.files]
-            if not batch_releases:
+            single_episode_releases = [release for release in verified
+                if release.provider == "animetosho" and not release.is_batch
+                and isinstance(release.external_ids.get("raw"), dict)
+                and type(release.external_ids["raw"].get("raw_anidb_eid")) is int]
+            if not batch_releases and not single_episode_releases:
                 anidb_result = ProviderResult(
                     "anidb", ProviderStatus.EMPTY,
-                    warnings=["Episode resolution skipped: no verified batch manifest is available."],
+                    warnings=["Episode resolution skipped: no verified AniDB episode IDs or batch manifests are available."],
                 )
             elif request.season_number is None:
                 anidb_result = ProviderResult(
