@@ -89,8 +89,10 @@ jobs:
           # Live identity-first chain: AniMap AniList -> MAL/AniDB crosswalk,
           # then AnimeTosho NEW series -> torrent manifest. Only sanitized IDs/counts
           # are written; no torrent hashes, magnets, or response payloads are logged.
+          chain_client = httpx.Client(timeout=8.0, follow_redirects=True,
+              headers={"User-Agent": "AnimePicker-OptionalHealth/7.0"})
           try:
-              mapped = client.get("https://animap.id/api/v1/map/anilist/154587")
+              mapped = chain_chain_client.get("https://animap.id/api/v1/map/anilist/154587")
               sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
               import re
               aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
@@ -98,14 +100,14 @@ jobs:
               mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
                   and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
               if aid is None or mal != 52991:
-                  mapped = client.get("https://animap.id/api/v1/map/mal/52991")
+                  mapped = chain_client.get("https://animap.id/api/v1/map/mal/52991")
                   sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
                   aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
                       and (m := re.search(r"anidb.net/anime/(\d+)", u))), None)
                   mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
                       and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
               if aid is None or mal != 52991:
-                  fribb_response = client.get("https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json")
+                  fribb_response = chain_client.get("https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json")
                   fribb_rows = fribb_response.json() if fribb_response.status_code == 200 else []
                   match = next((row for row in fribb_rows if isinstance(row, dict)
                       and row.get("anilist_id") == 154587 and row.get("mal_id") == 52991), None)
@@ -114,7 +116,7 @@ jobs:
                       evidence.append({"source": "fribb_crosswalk", "state": "AVAILABLE",
                           "anilist_id": 154587, "mal_id": mal, "anidb_id": aid})
               if aid and mal == 52991:
-                  series = client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
+                  series = chain_client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
                       params={"limit": 1, "offset": 0})
                   series_data = series.json().get("data", {}) if series.status_code == 200 else {}
                   releases = series_data.get("releases", []) if isinstance(series_data, dict) else []
@@ -123,7 +125,7 @@ jobs:
                       "http_status": series.status_code, "anidb_id": aid, "mal_id": mal,
                       "sample_releases": len(releases) if isinstance(releases, list) else 0})
                   if series.status_code == 200 and releases and isinstance(releases[0], dict) and releases[0].get("id"):
-                      detail = client.get("https://feed.animetosho.net/json",
+                      detail = chain_client.get("https://feed.animetosho.net/json",
                           params={"show": "torrent", "id": releases[0]["id"]})
                       detail_data = detail.json().get("data", {}) if detail.status_code == 200 else {}
                       files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
@@ -136,6 +138,8 @@ jobs:
           except Exception as exc:
               evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
                   "error_type": type(exc).__name__, "error": str(exc)[:160]})
+          finally:
+              chain_client.close()
 
           evidence.extend([
               {"source": "anirena", "state": "AUTH_REQUIRED",
