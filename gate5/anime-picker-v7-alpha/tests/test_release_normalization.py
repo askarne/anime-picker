@@ -94,3 +94,32 @@ def test_nekobt_detail_file_length_is_normalized_as_bytes():
     assert release.files[0].size_bytes == 2500
     # Provider file lists are descriptive; Gate 5 must still resolve the episode.
     assert release.files[0].confidence == 0.0
+
+
+def test_nekobt_detail_file_offsets_are_preserved_as_nonnegative_bytes():
+    release = normalize_release("nekobt", {
+        "id": "13161015825677",
+        "title": "[Group] Example S02 BluRay Batch",
+        "filesize": "6107202578",
+        "batch": True,
+        "files": [
+            {"path": "Example.S02E01.mkv", "length": 2500, "offset": 0},
+            {"path": "Example.S02E02.mkv", "length": 3000, "offset": 2500},
+            {"path": "Example.OP3.mkv", "length": 100, "offset": 5500},
+        ],
+    })
+    assert release is not None
+    assert [item.offset_bytes for item in release.files] == [0, 2500, 5500]
+
+
+def test_invalid_nekobt_file_offsets_remain_unknown():
+    release = normalize_release("nekobt", {
+        "title": "Example batch",
+        "files": [
+            {"path": "negative.mkv", "length": 100, "offset": -1},
+            {"path": "boolean.mkv", "length": 100, "offset": True},
+            {"path": "fractional.mkv", "length": 100, "offset": 1.5},
+        ],
+    })
+    assert release is not None
+    assert [item.offset_bytes for item in release.files] == [None, None, None]
