@@ -160,6 +160,10 @@ The matrix distinguishes automated offline evidence from live-provider evidence.
 | Same BTIH deduplicated with provenance; conflicting hashes kept separate | `test_release_discovery.py` pipeline; `test_ranking.py` provenance and dedup tests | PASS |
 | Similar titles with different hashes not merged by title alone | `test_release_discovery.py` and deduplication tests | PASS |
 | Invalid/zero sizes and malformed numeric metadata rejected safely | `test_release_normalization.py` malformed numeric cases; `test_ranking.py` invalid size cases | PASS |
+| Batch manifest file-size sum must equal release aggregate size | `test_batch_manifest_rejects_size_sum_mismatch` | PASS |
+| Supplied file offsets must be complete, start at zero, and be contiguous in manifest order | `test_batch_manifest_requires_contiguous_offsets_when_offsets_are_supplied`; `test_batch_manifest_rejects_partially_missing_offsets`; `test_batch_manifest_rejects_nonzero_first_offset` | PASS |
+| OP/ED extras do not require episode mapping but remain in manifest integrity checks | `test_op_ed_assets_are_not_required_to_have_episode_mapping` | PASS |
+| Raw provider payload, magnets, private magnets, and unreviewed upstream fields are excluded from public report serialization | `test_public_report_never_exposes_raw_provider_payload_or_private_magnets` | PASS |
 | Provider partial/error states visible | `test_release_discovery.py::test_discovery_report_keeps_provider_failures_visible` | PASS |
 | Deterministic best-overall explanation and trade-off policy | `test_ranking.py::test_best_overall_uses_documented_lexicographic_priority`; `test_best_overall_uses_seeders_before_size_within_same_quality_and_kind` | PASS |
 | Duplicate provider names / provider-specific option isolation | `test_orchestrator.py` duplicate names and provider option validation tests | PASS |
@@ -191,3 +195,14 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - NekoBT and TsukiHime adapter payloads are inline `httpx.MockTransport` examples, not captured provider responses.
 - Existing tests exercise the documented response envelopes and important negative cases, including rate limits, invalid schemas, redacted SeaDex hashes, conflicting curation states, and incomplete/unresolved batch eligibility.
 - **Fixture source review: COMPLETE. Real-payload validation: NOT VERIFIED.** No live response is represented as a fixture, and synthetic tests do not prove current production API behavior.
+
+
+### Latest manifest integrity and public-report security verification (2026-12-28)
+
+- PR head: `83b38052f43c7baec639cac02c85ec0e9c3cc52d`.
+- Python: 3.14.10.
+- Full regression suite: **139 passed in 0.33s**.
+- PR CI: https://github.com/askarne/anime-picker/actions/runs/52231851595
+- Push CI: https://github.com/askarne/anime-picker/actions/runs/52231848347
+- The new manifest checks use synthetic test data. They do not claim that the complete user-supplied NekoBT or TsukiHime payload has been committed as a raw fixture.
+- Live provider availability remains **NOT VERIFIED**.
