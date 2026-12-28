@@ -835,3 +835,14 @@ Synthetic resolver contract test added:
 - AniDB official crosswalk وlive provider smoke وlive EpisodeResolver manifest integration اجتازت التشغيلين؛ resolver 3/3 (NekoBT S02 10/10 + 2 extras، TsukiHime S01 28/28، TsukiHime S02 10/10).
 - Gate 7 لا تزال IN PROGRESS: لم يتم إجراء browser manual/automation pass بعد؛ rate limiting وCSP وproduction hardening لم تكتمل.
 - PR #2 يبقى Draft/open/unmerged؛ PR #1 يبقى Draft/open/unmerged.
+
+
+15.31 إضافة API rate limiting في Gate 7 — 2026-12-28
+- أضيف fixed-window limiter داخل FastAPI لمسارات `/api/*`، بمفتاح socket peer IP، دون الثقة في X-Forwarded-For أو أي forwarded headers.
+- الإعداد الافتراضي: 60 طلباً لكل 60 ثانية؛ المتغيران: `ANIME_PICKER_RATE_LIMIT` و`ANIME_PICKER_RATE_WINDOW_SECONDS`.
+- عند تجاوز الحد يعاد HTTP 429 مع Retry-After وX-RateLimit-Limit وX-RateLimit-Remaining. مسار /healthz خارج الحصة.
+- أضيف اختبار API يثبت السماح بالطلبات ضمن الحد، headers، رفض الطلب الثالث، واستثناء health.
+- حدثت وثائق التشغيل لتوضح أن limiter محلي لكل process ولا يغني عن reverse-proxy/distributed rate limiting، وأن forwarded IP headers لا تُقبل تلقائياً.
+- CSP بقيت غير مفعلة عمداً: الواجهة الحالية تحتوي inline style/script، ويجب externalize assets أو استخدام nonce/hash policy مع اختبار قبل فرض CSP.
+- تحديثات التنفيذ والاختبار والوثائق أُرسلت إلى gate7/ui-integration. يلزم CI على آخر HEAD قبل اعتماد G7 rate limiting كـ PASS.
+- لم يتم دمج PR #1 أو PR #2؛ Gate 7 ما زالت IN PROGRESS، وGate 8 لم تبدأ.
