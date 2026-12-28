@@ -34,7 +34,13 @@ This Gate 7 alpha is a same-origin, single-process prototype. Do not expose it d
 
 Do not enable permissive CORS. The bundled UI calls the API on the same origin. If a separate frontend origin is introduced, use an explicit allowlist.
 
-## API request throttling\n\nThe API applies an in-process, per-socket-peer-IP fixed-window limit to `/api/*` routes. Defaults are 60 requests per 60 seconds and at most 4,096 tracked client IPs. Configure with `ANIME_PICKER_RATE_LIMIT`, `ANIME_PICKER_RATE_WINDOW_SECONDS`, and `ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS`. The middleware ignores forwarded-IP headers; if deployed behind a reverse proxy, configure trusted proxy handling deliberately and enforce authoritative per-client limits at the proxy. The in-memory counter is process-local and is not a substitute for distributed rate limiting across workers.\n\nThe UI assets are externalized under `/static/app.css` and `/static/app.js`. The API sends a restrictive same-origin CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, and related directives) without `unsafe-inline` or `unsafe-eval`. Re-test the policy whenever new external assets or integrations are introduced.\n\n## Data-safety rules
+## API request throttling
+
+The API applies an in-process, per-socket-peer-IP fixed-window limit to `/api/*` routes. Defaults are 60 requests per 60 seconds and at most 4,096 tracked client IPs. Configure with `ANIME_PICKER_RATE_LIMIT`, `ANIME_PICKER_RATE_WINDOW_SECONDS`, and `ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS`. The middleware ignores forwarded-IP headers; if deployed behind a reverse proxy, configure trusted proxy handling deliberately and enforce authoritative per-client limits at the proxy. The in-memory counter is process-local and is not a substitute for distributed rate limiting across workers.
+
+The UI assets are externalized under `/static/app.css` and `/static/app.js`. The API sends a restrictive same-origin CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, and related directives) without `unsafe-inline` or `unsafe-eval`. Re-test the policy whenever new external assets or integrations are introduced.
+
+## Data-safety rules
 
 - API responses never include magnet URIs or raw provider response payloads.
 - Provider release identity is verified only by an explicit matching AniList ID; generic provider IDs and title-only matches stay unverified.
@@ -43,7 +49,7 @@ Do not enable permissive CORS. The bundled UI calls the API on the same origin. 
 
 ## Current status
 
-This is deployment guidance for local evaluation, not a production-readiness certification. Gate 7 acceptance remains open until CI, browser interaction, and security review are complete.
+This is deployment guidance for local evaluation, not a production-readiness certification. Gate 7 acceptance remains open until live-upstream browser E2E, manual cross-browser review, and production deployment/security validation are complete.
 
 
 ## Browser verification
@@ -59,3 +65,8 @@ The static UI no longer uses inline script or style blocks. FastAPI serves `/sta
 ## Trusted hosts
 
 FastAPI enforces `TrustedHostMiddleware`. The local default is `localhost,127.0.0.1,testserver`. Set `ANIME_PICKER_ALLOWED_HOSTS` to a comma-separated list of exact production hostnames (for example, `picker.example.com,api.example.com`). Do not use `*` in production. The middleware does not trust forwarded host headers; configure the reverse proxy and application host values deliberately.
+
+
+## Latest CI evidence
+
+PR #2 Run #468 passed all five jobs on 2026-12-28: 187 Python tests, wheel asset packaging, Chromium + FastAPI browser integration, live provider smoke, official AniDB crosswalk, and live manifest episode resolution. The browser integration uses fake provider adapters; it is not a live-upstream browser journey. Production deployment remains explicitly unsupported until the reverse-proxy, multi-worker, observability, and privacy/retention checks above are completed.
