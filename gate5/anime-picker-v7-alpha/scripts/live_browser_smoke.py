@@ -36,7 +36,13 @@ def main() -> None:
             page = browser.new_page()
             page.set_default_timeout(30_000)
             page_errors: list[str] = []
+            api_responses: list[str] = []
+            request_failures: list[str] = []
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.on("response", lambda response: api_responses.append(
+                f"{response.status} {response.url}") if "/api/search" in response.url else None)
+            page.on("requestfailed", lambda request: request_failures.append(
+                f"{request.url}: {request.failure}"))
             response = page.goto("http://127.0.0.1:8766/", wait_until="networkidle")
             assert response is not None and response.status == 200
             page.locator("#query").fill("Frieren")
@@ -44,7 +50,14 @@ def main() -> None:
             page.get_by_role("button", name="Select").first.wait_for(timeout=30_000)
             page.get_by_role("button", name="Select").first.click()
             page.get_by_role("button", name="Search providers").click()
-            page.locator("#results").wait_for(state="visible", timeout=30_000)
+            try:
+                page.locator("#results").wait_for(state="visible", timeout=30_000)
+            except Exception:
+                print("Live search API responses:", api_responses)
+                print("Live search request failures:", request_failures)
+                print("Live search UI error:", page.locator("#search-error").inner_text())
+                print("Live search page errors:", page_errors)
+                raise
             page.wait_for_function(
                 "() => document.querySelector('#statuses')?.innerText.includes('nekobt') "
                 "&& document.querySelector('#statuses')?.innerText.includes('tsukihime')",
