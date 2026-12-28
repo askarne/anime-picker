@@ -138,3 +138,12 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 - These changes are under CI on the current Gate 6 branch head. The latest successful complete CI before this integration was 117 tests; do not reuse that count as evidence for the current head until its run completes.
 
 - SearchOrchestrator now supports a `provider_options` mapping so NekoBT credentials/filters are passed only to NekoBT and never leaked to unrelated adapters. Unknown provider names and invalid option containers are rejected before requests.
+
+### Latest Gate 6 integration verification
+
+- Code head `64de56469654f124d1d98ffecc2ed3ba2b91426b`: **127 passed in 0.24s** on Python 3.14.10.
+- Push CI: https://github.com/askarne/anime-picker/actions/runs/52219471019
+- Pull Request CI: https://github.com/askarne/anime-picker/actions/runs/52219475004
+- Subsequent changes at `315661a` and `0aa1aea` update documentation only. Their CI runs are pending at the time of this update.
+- Current live endpoint smoke checks were not completed. NekoBT and TsukiHime detail endpoint shapes were reviewed against their published API documentation; no claim of successful live API requests is made.
+- The Gate 6 PR remains open, draft, and unmerged. The branch is four commits behind main by history, but the four main-only commits have no file diff from the common ancestor (the main restoration sequence); PR mergeability currently reports true.
