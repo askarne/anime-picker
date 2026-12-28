@@ -623,6 +623,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             from dataclasses import asdict
             data = asdict(animap_result)
             data["status"] = animap_result.status.value
+            if isinstance(animap_result.record, dict):
+                data["record"] = {key: animap_result.record.get(key) for key in
+                    ("id", "url", "title", "title_native", "type", "episodes", "external_ids", "related")}
             crosswalks["anisearch"] = data
         elif animap is not None and animap_attempted:
             crosswalks["anisearch"] = {"status": "UNAVAILABLE", "warnings": ["AniMap/aniSearch lookup failed"]}
