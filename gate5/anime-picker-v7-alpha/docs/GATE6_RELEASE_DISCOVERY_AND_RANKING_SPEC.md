@@ -118,6 +118,8 @@ These statements describe code behavior, not live provider verification. CI for 
 - SeaDex file lists may enrich a matching release's descriptive manifest, but file episode confidence remains zero until Gate 5 resolves each file. SeaDex aggregate size is derived from validated file lengths only when no usable aggregate size is supplied.
 - An empty SeaDex torrent list is not interpreted as UNMUXED. UNMUXED requires an explicit, separately verified theoretical-best signal; it must never be fabricated from missing torrents.
 
+- SearchOrchestrator accepts per-provider options through a provider-name mapping. Provider-specific credentials and filters must not be broadcast to unrelated adapters; unknown provider names and non-mapping values are rejected before requests.
+
 ## 8. Implementation sequence
 
 1. Extend the domain model only where required for provenance, batch season coverage, and ranking explanations.
