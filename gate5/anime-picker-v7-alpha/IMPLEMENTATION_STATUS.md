@@ -104,7 +104,8 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 ### Gate 6 verification status
 
 - Implementation commits are present on gate6/release-discovery-ranking.
-- The test suite has NOT yet been executed in this environment. The new GitHub Actions run is the required next verification; do not mark Gate 6 complete until it passes on Python 3.14.10 and the Gate 1–5 regression suite remains green.
+- GitHub Actions run #4 on commit dcdbb57bea90f06772f40d36b6cf98cb10dabb62 passed on Python 3.14.10: **85 passed in 0.23s**. Run: https://github.com/askarne/anime-picker/actions/runs/52214770401
+- Important scope: run #4 predates the later absolute-number binding and release_discovery integration commits. Those newer changes still require a fresh full-suite run before Gate 6 can be considered verified.
 - Live provider tests remain separate from deterministic offline tests and must not be represented as passing without evidence.
 
 ### Remaining Gate 6 work
@@ -114,3 +115,4 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 3. Confirm batch file manifests are populated by the upstream episode resolver/provider integration.
 4. Review provider-specific provenance collisions and hashless fingerprint behavior with representative fixtures.
 5. Update the accepted baseline test count only from an actual successful run.
+6. Re-run the full suite on the latest branch head after the episode-key integration changes.
