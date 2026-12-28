@@ -774,3 +774,9 @@ Synthetic resolver contract test added:
 - تم تشديد التحقق من entry ID وAniList ID (منع bool/float/invalid string) مع المطابقة exact إلى AniList 182255.
 - هذا يمنع نجاح smoke بسبب عينة أولية سليمة مع وجود سجل لاحق مكسور في نفس الاستجابة.
 - Workflow commit: f47a378a92a185cdc77d2cd695a0b86b16ae1961.
+
+
+15.25 توثيق provider optional-field contracts — 2026-12-28
+- أضيف قسم PROVIDER_CONTRACTS يحدد أنواع الحقول الاختيارية التي تم تدقيقها لكل من NekoBT وTsukiHime وSeaDex.
+- يوثق أن malformed optional values تعيد INVALID_SCHEMA بدلاً من coercion أو إسقاط الصفوف، وأن الحقول الغائبة تبقى اختيارية.
+- Commit: 8e8882a41350e94db696b3261e7d27d0dac5478e.
