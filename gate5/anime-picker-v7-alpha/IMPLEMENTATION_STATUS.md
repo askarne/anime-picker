@@ -3,7 +3,7 @@
 - Gate 7 started with user approval on 2026-12-28.
 - Working branch: `gate7/ui-integration`; base: Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`.
 - Initial vertical slice added: FastAPI app, ASGI entry point, browser UI, AniList candidate selection, NekoBT/TsukiHime orchestration, SeaDex lookup, exact-ID-only release eligibility, and API tests.
-- Verified follow-up runs #383 and #384 passed all four jobs. Latest run #384: Python 3.14.10, **184 tests passed in 0.831s**, zero failures/errors; live provider smoke, official AniDB crosswalk, and live EpisodeResolver manifests all passed. API tests now cover exact AniList gating, explicit candidate selection, SeaDex exact-BTIH enrichment, provider rate-limit handling, homepage serving, no-magnet output, and baseline security headers. Manual browser verification, browser automation, rate limiting, CSP, and production hardening remain open. Gate 7 is **IN PROGRESS**, not complete.
+- Latest PR head CI Run #468 passed all five jobs: Python 3.14.10, **187 tests passed in 0.85s** (31 warnings), wheel asset packaging, Chromium + real FastAPI browser E2E, live provider smoke, official AniDB crosswalk, and live EpisodeResolver manifest integration. API tests cover exact AniList gating, explicit candidate selection, SeaDex exact-BTIH enrichment, bounded rate limiting, CSP, TrustedHost rejection, homepage/assets, and no-magnet output. Production deployment review and live-upstream browser journey remain open. Gate 7 is **IN PROGRESS**, not complete.
 - Gate 6 branch and PR #1 remain unchanged; no merge or closure has been performed.
 
 # Anime Picker v7 — Implementation Status
@@ -378,3 +378,14 @@ This section supersedes older statements above that say live provider smoke was 
 
 - The browser smoke now starts the actual FastAPI application in-process and drives its HTTP endpoints from Chromium. AniList, NekoBT, TsukiHime, and SeaDex are deterministic fake adapters for this test.
 - This is a real browser-to-FastAPI integration test with mocked upstream provider boundaries, not an API-response stub. Live upstream provider smoke remains a separate CI job.
+
+
+## Latest Gate 7 verification — 2026-12-28
+
+- PR #2 exact head `8aed4cf7732bd7a5617ee37ac0f44c35fc192b87`; Run #468 all five jobs SUCCESS.
+- Regression: **187 passed in 0.85s**, 31 warnings, Python 3.14.10.
+- Wheel package contains `static/index.html`, `static/app.css`, and `static/app.js`.
+- Playwright Chromium PASS against the actual FastAPI app and HTTP endpoints, with deterministic fake provider adapters; CSP and XSS-safe DOM checks passed.
+- Live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver all PASS.
+- G7-01 through G7-10 have current CI evidence. G7-11 remains PARTIAL because the browser journey does not yet use live upstream adapters and manual cross-browser review is outstanding. G7-12 remains PARTIAL because production proxy/multi-worker/observability/privacy validation is not done.
+- Gate 7 remains IN PROGRESS; PR #2 remains Draft/open/unmerged; PR #1 remains Draft/open/unmerged. Gate 8 has not started.
