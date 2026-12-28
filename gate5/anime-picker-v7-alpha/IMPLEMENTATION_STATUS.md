@@ -158,3 +158,10 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 - Ranking policy is explicitly tested as lexicographic: SeaDex state → release kind → seeders → size, with deterministic tie-breaking. This is distinct from smallest-WEB and Blu-ray-batch selection.
 - Live provider smoke tests remain unverified. Published API documentation and offline adapter fixtures are not evidence of live availability.
 - PR #1 remains draft and unmerged. Gate 6 is not yet declared closed because the remaining acceptance items above are still open.
+
+
+### Gate 6 type-isolation completion
+
+- Added `test_all_known_episode_types_have_independent_episode_pools` for TV, SPECIAL, OVA, ONA, and MOVIE, using identical season/episode coordinates to prove no cross-type collision.
+- Push CI run #154 for commit `f08eeeb58280390df7f7f948c7e3b185a167d2bf` passed on Python 3.14.10: **131 passed in 0.41s**. Run: https://github.com/askarne/anime-picker/actions/runs/52220985493
+- Gate 6 acceptance matrix now records episode-type isolation as PASS. Live provider smoke tests remain outstanding; no API availability claim is made.
