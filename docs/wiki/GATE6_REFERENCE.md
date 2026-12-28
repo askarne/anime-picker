@@ -563,3 +563,8 @@ This wiki page is a consolidated project reference, not a replacement for the or
 ### SeaDex identity-scope hardening (2026-12-28)
 
 The SeaDex enrichment boundary now validates the lookup's AniList ID against the canonical confirmed identity key (`anilist:<id>`) before examining BTIH matches. If the IDs do not match, the function returns a diagnostic and applies no BEST/ALT state and no file manifest. A regression test covers a deliberately mismatched lookup with an otherwise identical BTIH. This supplements—not replaces—the exact-BTIH and release-identity checks.
+
+
+### Declared file-count validation
+
+The provider normalizer now retains the detail response's declared `filecount` / `file_count`. NekoBT and TsukiHime enrichments carry that count into the release manifest metadata. Batch eligibility rejects a manifest whose declared count differs from the number of returned entries, including the case where partial file sizes coincidentally sum to the aggregate release size. Invalid counts are explicitly rejected. This is independent of the existing aggregate-size and contiguous-offset checks, and does not grant Episode Resolver confidence.
