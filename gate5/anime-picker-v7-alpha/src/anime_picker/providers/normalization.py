@@ -112,7 +112,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         source_providers=[provider], source_urls=[page_url] if page_url else [],
         provider_ids={provider: str(tid)} if tid is not None else {},
         external_ids={provider: str(tid) if tid is not None else None,
-        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "raw": row})
+        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _optional_positive_int(row.get("filecount", row.get("file_count"))), "raw": row})
 
 
 def invalid_result(provider: str, message: str) -> ProviderResult:
