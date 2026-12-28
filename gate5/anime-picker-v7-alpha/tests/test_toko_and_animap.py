@@ -86,6 +86,8 @@ def test_animap_uses_fribb_crosswalk_when_ani_search_id_missing():
                 return httpx.Response(200, json={"sources": [
                     "https://anilist.co/anime/101", "https://myanimelist.net/anime/202",
                     "https://anidb.net/anime/303"]})
+            if request.url.path == "/api/v1/map/mal/202":
+                return httpx.Response(404)
             if request.url.host == "raw.githubusercontent.com":
                 return httpx.Response(200, json=[{"anilist_id": 101, "anisearch_id": 404,
                     "mal_id": 202, "anidb_id": 303}])
