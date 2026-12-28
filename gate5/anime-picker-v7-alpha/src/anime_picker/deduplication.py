@@ -6,7 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
-from .domain import EpisodeType, Release, ReleaseKind
+from .domain import Release
 
 
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -36,6 +36,26 @@ def _title_key(title: str) -> str:
 
 
 def _fingerprint(release: Release) -> tuple:
+    resolved_keys = tuple(sorted(
+        (
+            key.season_number,
+            key.episode_type.value,
+            key.episode_number,
+            key.absolute_number,
+        )
+        for key in release.resolved_episode_keys
+    , key=repr))
+    file_manifest = tuple(sorted(
+        (
+            item.path,
+            item.size_bytes,
+            item.season_number,
+            item.episode_type.value,
+            item.episode_number,
+            item.absolute_number,
+        )
+        for item in release.files
+    , key=repr))
     return (
         release.anime_identity,
         _title_key(release.title),
@@ -45,10 +65,8 @@ def _fingerprint(release: Release) -> tuple:
         release.episode_type.value,
         tuple(sorted(set(release.episodes))),
         release.is_batch,
-        tuple(sorted((key.season_number, key.episode_type.value, key.episode_number, key.absolute_number)
-                     for key in release.resolved_episode_keys), key=repr)),
-        tuple(sorted((item.path, item.size_bytes, item.season_number, item.episode_type.value,
-                      item.episode_number, item.absolute_number) for item in release.files), key=repr)),
+        resolved_keys,
+        file_manifest,
     )
 
 
@@ -78,9 +96,11 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
         if digest:
             existing = by_hash.get(digest)
             if existing is not None:
-                if (existing.size_bytes != release.size_bytes or
-                    existing.anime_identity != release.anime_identity or
-                    _fingerprint(existing)[3:] != _fingerprint(release)[3:]):
+                if (
+                    existing.size_bytes != release.size_bytes
+                    or existing.anime_identity != release.anime_identity
+                    or _fingerprint(existing)[3:] != _fingerprint(release)[3:]
+                ):
                     conflicts.append(
                         f"BTIH {digest}: conflicting size, identity, or episode metadata; kept separate"
                     )
@@ -107,19 +127,19 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
 
 
 def _merge_provenance(target: Release, source: Release) -> None:
-    providers = set(getattr(target, "source_providers", []) or [target.provider])
-    providers.update(getattr(source, "source_providers", []) or [source.provider])
+    providers = set(target.source_providers or [target.provider])
+    providers.update(source.source_providers or [source.provider])
     target.source_providers = sorted(providers)
 
-    urls = set(getattr(target, "source_urls", []) or [])
+    urls = set(target.source_urls or [])
     if target.page_url:
         urls.add(target.page_url)
     if source.page_url:
         urls.add(source.page_url)
     target.source_urls = sorted(urls)
 
-    ids = dict(getattr(target, "provider_ids", {}) or {})
-    ids.update(getattr(source, "provider_ids", {}) or {})
+    ids = dict(target.provider_ids or {})
+    ids.update(source.provider_ids or {})
     for provider, value in (source.external_ids or {}).items():
         if value is not None:
             ids.setdefault(provider, value)
