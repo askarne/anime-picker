@@ -35,6 +35,11 @@ def _optional_positive_int(value: Any) -> int | None:
     return number if number is not None and number > 0 else None
 
 
+def _optional_nonnegative_int(value: Any) -> int | None:
+    number = _coerce_integer(value)
+    return number if number is not None and number >= 0 else None
+
+
 def normalize_file_entry(value: Any) -> FileEntry:
     if not isinstance(value, dict):
         return FileEntry(path=str(value or ""), size_bytes=0)
@@ -57,6 +62,7 @@ def normalize_file_entry(value: Any) -> FileEntry:
         absolute_number=_optional_positive_int(value.get("absolute_number", value.get("absolute_episode"))),
         confidence=0.0,
         evidence="provider file metadata; episode mapping not resolver-confirmed",
+        offset_bytes=_optional_nonnegative_int(value.get("offset_bytes", value.get("offset"))),
     )
 
 
