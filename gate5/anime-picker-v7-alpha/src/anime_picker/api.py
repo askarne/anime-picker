@@ -230,7 +230,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
-            "report": ranked, "unverified_releases": unverified[:50],
+            "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
             "provider_status": list(app.state.last_provider_status.values()),
             "warnings": list(lookup.warnings) + warnings}
 
