@@ -147,5 +147,5 @@ FastAPI Swagger UI and ReDoc routes are disabled because their default inline bo
 - The browser journey used the real FastAPI app and real upstream adapters, searched AniList for Frieren, explicitly selected a candidate, ran the release search, verified NekoBT and TsukiHime status output in the browser, checked no magnet URI was rendered, and observed no browser page errors.
 - In both runs, the deterministic fake-adapter browser regression, live-provider smoke, AniDB crosswalk, and Python regression jobs also passed.
 - Regression on Push #485: **188 passed in 1.06s**, 33 warnings, Python 3.14.10; wheel package verification passed.
-- At the time of this update, the dependent live-manifest EpisodeResolver jobs for #485/#486 were still queued. Do not mark those two complete until they finish; previous run #468 had the full resolver job PASS.
+- The dependent live-manifest EpisodeResolver jobs also completed SUCCESS in both runs: NekoBT S02 10/10 with 2 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
 - G7-11 is accepted for CI/browser integration. Manual cross-browser visual review remains a follow-up. G7-12 production deployment review remains open.
