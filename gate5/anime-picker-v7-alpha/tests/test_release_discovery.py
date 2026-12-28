@@ -372,3 +372,69 @@ def test_seadex_uses_available_manifest_when_duplicate_exact_hash_row_is_empty()
     assert release.seadex_state == SeaDexState.BEST
     assert [item.path for item in release.files] == ["Example.S01E01.mkv"]
     assert release.files[0].confidence == 0.0
+
+
+
+def test_nekobt_s02_manifest_binds_only_episode_files_to_season_two_identity():
+    release = Release(
+        provider="nekobt",
+        title="[Ironclad] Frieren S02 Blu-ray batch",
+        size_bytes=12,
+        release_kind=ReleaseKind.BLURAY,
+        anime_identity="anilist:182255",
+        season_number=2,
+        episode_type=EpisodeType.TV,
+        is_batch=True,
+        files=[
+            FileEntry("OP3.mkv", 1, offset_bytes=0),
+            FileEntry("ED3.mkv", 1, offset_bytes=1),
+            *[
+                FileEntry(f"Frieren.S02E{episode:02d}.mkv", 1, offset_bytes=episode + 1)
+                for episode in range(1, 11)
+            ],
+        ],
+    )
+
+    for episode in range(1, 11):
+        bind_batch_file_key(
+            release,
+            episode + 1,
+            EpisodeKey("anilist:182255", 2, EpisodeType.TV, episode),
+            confidence=0.99,
+            evidence="Gate 5 resolver fixture for AniList 182255 season 2",
+        )
+
+    assert [
+        (item.season_number, item.episode_type, item.episode_number)
+        for item in release.files[2:]
+    ] == [(2, EpisodeType.TV, episode) for episode in range(1, 11)]
+    assert all(
+        item.episode_number is None and item.episode_type == EpisodeType.UNKNOWN
+        for item in release.files[:2]
+    )
+
+
+def test_nekobt_s02_manifest_rejects_season_one_identity_binding():
+    release = Release(
+        provider="nekobt",
+        title="[Ironclad] Frieren S02 Blu-ray batch",
+        size_bytes=1,
+        release_kind=ReleaseKind.BLURAY,
+        anime_identity="anilist:182255",
+        season_number=2,
+        episode_type=EpisodeType.TV,
+        is_batch=True,
+        files=[FileEntry("Frieren.S02E01.mkv", 1)],
+    )
+
+    with pytest.raises(ValueError, match="identity"):
+        bind_batch_file_key(
+            release,
+            0,
+            EpisodeKey("anilist:154587", 1, EpisodeType.TV, 1),
+            confidence=0.99,
+            evidence="wrong season identity",
+        )
+
+    assert release.files[0].episode_number is None
+    assert release.files[0].confidence == 0.0
