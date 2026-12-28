@@ -731,3 +731,17 @@ Synthetic resolver contract test added:
 - لا يستخدم ترتيب `media_episode_ids` لربط الملفات، ولا يعتمد على أسماء العناوين لإثبات الهوية.
 - Workflow commit: 4d000fd909a0cbdc45840f57ce573c9d1beaf9e0.
 - يلزم فحص job الجديد؛ لا تعتبر تكامل manifests الحية ناجحاً قبل نجاحه وإنتاج artifact.
+
+
+15.20 نجاح ربط manifests الحية بـ Gate 5 EpisodeResolver — 2026-12-28
+- أضيف job حي يستهلك provider manifests وAniDB official EpisodeBinding artifacts من نفس تشغيل CI.
+- Push Run #343: all four jobs SUCCESS؛ regression 157 passed؛ provider smoke 6/6؛ AniDB crosswalk PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52248522531
+- PR Run #344: all four jobs SUCCESS؛ regression 157 passed؛ provider smoke 6/6؛ AniDB crosswalk PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52248532547
+- نتائج resolver الفعلية:
+  * NekoBT S02: 10/10 RESOLVED؛ OP3 وED3 بقيتا NON_EPISODE_EXTRA.
+  * TsukiHime S01: 28/28 RESOLVED.
+  * TsukiHime S02: 10/10 RESOLVED.
+  * الإجمالي 48/48 حلقة في 3 manifests؛ ملفان إضافيان لم يربطا كحلقات.
+- لا يوجد ربط حسب ترتيب media_episode_ids. الربط قائم على SxxEyy الصريح + AniDB episode IDs الرسمية.
+- Push live resolver artifact ID 18031515815؛ PR artifact ID 18030288018؛ تم تنزيل Push artifact وفحصه.
+- Gate 6 لم يغلق بعد؛ المتبقي الأبرز هو optional-field/type schema review. PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
