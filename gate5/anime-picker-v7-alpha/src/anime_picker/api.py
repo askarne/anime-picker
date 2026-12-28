@@ -76,7 +76,7 @@ def _status(r: Any) -> dict:
         "error": r.error, "retry_after_seconds": r.retry_after_seconds, "warnings": list(r.warnings)}
 
 def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
-    app = FastAPI(title="Anime Picker API", version="7.0.0-alpha")
+    app = FastAPI(title="Anime Picker API", version="7.0.0-alpha", docs_url=None, redoc_url=None)
     allowed_hosts = [host.strip() for host in os.getenv("ANIME_PICKER_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if host.strip()]
     if not allowed_hosts:
         raise RuntimeError("ANIME_PICKER_ALLOWED_HOSTS must contain at least one host")
