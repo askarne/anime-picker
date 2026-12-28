@@ -133,6 +133,7 @@ def test_provider_query_uses_specific_title_token_without_dropping_identity_scop
         182255, (ExternalId("anilist", "182255"),),
         AniListTitle(romaji="Sousou no Frieren 2nd Season",
                      english="Frieren: Beyond Journey's End Season 2"),
+                     native="葬送のフリーレン 第2期"),
         format="TV",
     )
     assert _provider_search_query("Sousou no Frieren 2nd Season", candidate) == "Frieren"
