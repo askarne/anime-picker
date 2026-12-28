@@ -103,6 +103,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     bucket_lock = Lock()
 
     @app.middleware("http")
+    async def search_concurrency_limit(request: Request, call_next):
+        if request.url.path != "/api/search":
+            return await call_next(request)
+        if not search_slots.acquire(blocking=False):
+            return JSONResponse(status_code=503,
+                content={"detail": "Search capacity is busy; retry shortly."},
+                headers={"Retry-After": "2"})
+        try:
+            return await call_next(request)
+        finally:
+            search_slots.release()
+
+    @app.middleware("http")
     async def api_rate_limit(request: Request, call_next):
         if not request.url.path.startswith("/api/"):
             return await call_next(request)
@@ -136,19 +149,6 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
-
-    @app.middleware("http")
-    async def search_concurrency_limit(request: Request, call_next):
-        if request.url.path != "/api/search":
-            return await call_next(request)
-        if not search_slots.acquire(blocking=False):
-            return JSONResponse(status_code=503,
-                content={"detail": "Search capacity is busy; retry shortly."},
-                headers={"Retry-After": "2"})
-        try:
-            return await call_next(request)
-        finally:
-            search_slots.release()
 
     @app.middleware("http")
     async def security_headers(request, call_next):
