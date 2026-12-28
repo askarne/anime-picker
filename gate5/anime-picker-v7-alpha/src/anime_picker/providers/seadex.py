@@ -47,6 +47,11 @@ class SeaDexEntry:
     anilist_id: int
     torrents: tuple[SeaDexTorrent, ...] = ()
     raw: dict[str, Any] = field(default_factory=dict)
+    # Entry-level editorial metadata is distinct from torrent-level BEST/ALT.
+    # SeaDex renders theoreticalBest as an Unmuxed/Best card, not as a torrent.
+    theoretical_best: str = ""
+    incomplete: bool = False
+    notes: str = ""
 
 
 @dataclass(slots=True)
@@ -143,6 +148,15 @@ class SeaDexProvider(HttpProvider):
             if anilist_id != requested_anilist_id:
                 # A mismatched record is a schema/contract violation, not a match.
                 return None
+            theoretical_best = row.get("theoreticalBest", "")
+            incomplete = row.get("incomplete", False)
+            notes = row.get("notes", "")
+            if not isinstance(theoretical_best, str):
+                return None
+            if not isinstance(incomplete, bool):
+                return None
+            if not isinstance(notes, str):
+                return None
             expanded = row.get("expand", {})
             if not isinstance(expanded, dict):
                 return None
@@ -159,7 +173,15 @@ class SeaDexProvider(HttpProvider):
                 if torrent is None:
                     return None
                 torrents.append(torrent)
-            entries.append(SeaDexEntry(str(record_id), anilist_id, tuple(torrents), dict(row)))
+            entries.append(SeaDexEntry(
+                str(record_id),
+                anilist_id,
+                tuple(torrents),
+                dict(row),
+                theoretical_best=theoretical_best,
+                incomplete=incomplete,
+                notes=notes,
+            ))
         return entries
 
     async def lookup(self, anilist_id: int) -> SeaDexLookup:

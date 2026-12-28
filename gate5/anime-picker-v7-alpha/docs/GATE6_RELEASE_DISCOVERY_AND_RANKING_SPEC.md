@@ -330,3 +330,14 @@ continues to establish curation provenance only, not per-file episode identity.
 - Ten explicit S02E01..S02E10 files resolve only when season-2 EpisodeBinding values are supplied; OP3/ED3 remain unbound extras; a mismatched MAL ID is rejected.
 - Verification: **153 passed in 0.57s** on Python 3.14.10, plus live provider smoke **6/6**. Push #296: https://github.com/askarne/anime-picker/actions/runs/52239858775; PR #297: https://github.com/askarne/anime-picker/actions/runs/52239864841.
 - The test validates adapter/resolver contract behavior, not live AniDB resource data. Official AniDB HTTP XML verification remains pending because the provider requires a registered client name/version.
+
+
+### SeaDex entry-level Unmuxed metadata preservation (2026-12-28)
+
+- The official SeaDex entry page renders `entry.theoreticalBest` as a separate card labelled **Unmuxed** and **Best**; it is not one of the torrent records. Torrent records are independently grouped by `isBest` into Best and Alt.
+- The same page renders `entry.incomplete` as an entry-level warning. These fields must not be collapsed into torrent-level `SeaDexState` or used to fabricate a downloadable Release.
+- `SeaDexEntry` now preserves optional `theoreticalBest`, `incomplete`, and `notes` values as typed fields, while retaining the original entry object as provenance.
+- Invalid types for those optional fields make the lookup `INVALID_SCHEMA`; an absent field receives its neutral default.
+- Regression coverage: `test_seadex_preserves_entry_level_theoretical_best_and_incomplete_metadata` and `test_seadex_rejects_invalid_entry_level_metadata_types`.
+- The tests use synthetic payloads. This change preserves the official UI's entry-level semantics but does not claim that the current live Frieren entry contains a theoretical-best or incomplete value.
+- Official source references: https://github.com/seadex-moe/seadex/blob/main/sk/src/routes/%5Bid%5D/%2Bpage.svelte and https://github.com/seadex-moe/seadex/tree/main/pb/pb_migrations.

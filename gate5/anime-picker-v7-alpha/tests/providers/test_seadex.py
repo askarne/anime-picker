@@ -91,3 +91,55 @@ def test_seadex_torrent_size_falls_back_to_file_lengths():
     })
     assert torrent is not None
     assert torrent.size_bytes == 2000
+
+
+@pytest.mark.asyncio
+async def test_seadex_preserves_entry_level_theoretical_best_and_incomplete_metadata():
+    payload = {
+        "items": [{
+            "id": "entry-editorial-001",
+            "alID": 1,
+            "theoreticalBest": "[Example-Subs] Hypothetical Best Release",
+            "incomplete": True,
+            "notes": "Comparison is still being completed.",
+            "expand": {"trs": []},
+        }]
+    }
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+
+    assert result.status == ProviderStatus.OK
+    assert result.torrents == []
+    entry = result.entries[0]
+    assert entry.theoretical_best == "[Example-Subs] Hypothetical Best Release"
+    assert entry.incomplete is True
+    assert entry.notes == "Comparison is still being completed."
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("theoreticalBest", ["not", "a", "string"]),
+        ("incomplete", "true"),
+        ("notes", {"unexpected": "object"}),
+    ],
+)
+async def test_seadex_rejects_invalid_entry_level_metadata_types(field, value):
+    payload = {
+        "items": [{
+            "id": "entry-invalid-001",
+            "alID": 1,
+            field: value,
+            "expand": {"trs": []},
+        }]
+    }
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload)
+    ))
+    result = await SeaDexProvider(client).lookup(1)
+    assert result.status == ProviderStatus.INVALID_SCHEMA
+    await client.aclose()
