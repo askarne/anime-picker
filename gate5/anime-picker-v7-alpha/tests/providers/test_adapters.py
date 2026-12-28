@@ -202,3 +202,10 @@ async def test_tsukihime_partial_detail_manifest_is_rejected_by_full_ranking_pip
     assert report["diagnostics"]["eligible_candidates"] == 1
     assert report["best_overall"][0]["provider_ids"]["manifest_declared_file_count"] == 2
     await client.aclose()
+
+
+def test_rows_from_payload_rejects_mixed_object_and_non_object_rows():
+    from anime_picker.providers.normalization import rows_from_payload
+
+    assert rows_from_payload({"results": [{"id": 1}, "invalid"]}) is None
+    assert rows_from_payload([{"id": 1}, None]) is None
