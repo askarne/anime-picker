@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from .domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus
-from .episode_resolver import EpisodeBinding, EpisodeResolver
+from .episode_resolver import EpisodeBinding, EpisodeQuery, EpisodeResolver
 from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
 from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
@@ -27,7 +27,7 @@ from .providers.aniworks import AniworksProvider
 from .providers.animap import AniMapProvider
 from .providers.tokyotosho import TokyoToshoProvider
 from .providers.tokyoinsider import TokyoInsiderProvider
-from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
+from .release_discovery import apply_seadex_lookup, bind_episode_key, build_discovery_report, resolve_batch_manifest
 
 class CandidateRequest(BaseModel):
     query: str = Field(min_length=2, max_length=100)
@@ -490,6 +490,33 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     )
                     resolver = EpisodeResolver()
                     resolved_files = 0
+                    resolved_single_releases = 0
+                    episodes_by_id = {episode.anidb_episode_id: episode for episode in anidb_lookup.anime.episodes}
+                    # AnimeTosho NEW series rows carry the exact AniDB episode ID.
+                    # Resolve singles by that ID, never by title or episode number alone.
+                    for release in verified:
+                        if release.provider != "animetosho" or release.is_batch:
+                            continue
+                        raw = release.external_ids.get("raw") or {}
+                        episode_id = raw.get("raw_anidb_eid") if isinstance(raw, dict) else None
+                        if type(episode_id) is not int or episode_id <= 0:
+                            continue
+                        source_episode = episodes_by_id.get(episode_id)
+                        if source_episode is None or source_episode.episode_type != EpisodeType.TV:
+                            continue
+                        result = resolver.resolve(identity, anidb_lookup.mapping, anidb_lookup.anime,
+                            EpisodeQuery(anime_identity=identity.identity_key,
+                                episode_type=EpisodeType.TV, season_number=request.season_number,
+                                anidb_episode_id=episode_id), bindings=bindings)
+                        if result.status.value == "RESOLVED" and result.resolved is not None:
+                            try:
+                                bind_episode_key(release, result.resolved.key, confidence=1.0,
+                                    evidence="AnimeTosho NEW exact AniDB episode ID + AniDB/MAL/AniList crosswalk")
+                                release.episodes = [result.resolved.key.episode_number] if result.resolved.key.episode_number else []
+                                release.episode_type = result.resolved.key.episode_type
+                                resolved_single_releases += 1
+                            except ValueError:
+                                anidb_warnings.append(f"AnimeTosho release '{release.title}' episode binding rejected.")
                     for release in batch_releases:
                         if release.season_number is None:
                             release.season_number = request.season_number
@@ -510,7 +537,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         resolved_files += sum(item.get("status") == "RESOLVED" for item in outcomes)
                     anidb_warnings.extend(list(anidb_lookup.warnings))
                     anidb_warnings.append(
-                        f"Episode resolver mapped {resolved_files} batch files across {len(batch_releases)} verified manifests."
+                        f"Episode resolver mapped {resolved_files} batch files across {len(batch_releases)} verified manifests "
+                        f"and {resolved_single_releases} exact-ID single releases."
                     )
                     anidb_result = ProviderResult(
                         "anidb", ProviderStatus.OK, warnings=anidb_warnings,
