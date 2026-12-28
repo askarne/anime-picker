@@ -126,3 +126,8 @@
 - G7-11 remains PARTIAL until the browser flow is exercised against live upstream providers; the existing CI has separate live-provider checks but does not join them into one browser journey.
 - G7-12 remains PARTIAL: application CSP, TrustedHostMiddleware, bounded in-process throttling, and local deployment guidance are implemented; production reverse-proxy, distributed rate limiting, multi-worker behavior, observability, privacy/retention, and provider-terms reviews are not yet validated.
 - Gate 7 remains IN PROGRESS. Gate 8 has not started.
+
+
+## CSP compatibility detail
+
+FastAPI Swagger UI and ReDoc routes are disabled because their default inline bootstrap scripts/styles conflict with the strict same-origin CSP. The machine-readable schema remains available at `/openapi.json`, with regression coverage for the disabled UI routes and working schema endpoint. This avoids weakening the application CSP with `unsafe-inline`.
