@@ -173,70 +173,6 @@ def resolve_batch_manifest(
 def _parse_manifest_episode(
     basename: str, *, expected_season: int | None
 ) -> tuple[int | None, str | None]:
-    """Parse common per-file episode naming styles conservatively.
-
-    The selected season is already identity-confirmed by the caller. This
-    helper never infers anime identity or assigns a season from file order.
-    """
-    import re
-
-    if expected_season is None:
-        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
-    stem = basename.rsplit(".", 1)[0]
-
-    explicit = list(re.finditer(
-        r"(?i)(?<![A-Z0-9])S(?P<season>\d{1,2})[ ._-]*E(?P<episode>\d{1,3})(?!\d)",
-        stem,
-    ))
-    if len(explicit) > 1:
-        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
-    if explicit:
-        match = explicit[0]
-        if int(match.group("season")) != expected_season:
-            return None, "FILENAME_SEASON_MISMATCH"
-        return int(match.group("episode")), None
-
-    season_tokens = list(re.finditer(
-        r"(?i)(?<![A-Z0-9])S(?P<season>\d{1,2})(?![A-Z0-9])", stem
-    ))
-    if len(season_tokens) > 1:
-        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
-    if season_tokens and int(season_tokens[0].group("season")) != expected_season:
-        return None, "FILENAME_SEASON_MISMATCH"
-
-    words = list(re.finditer(
-        r"(?i)\b(?:episode|ep)\s*0*(?P<episode>\d{1,3})(?!\d)", stem
-    ))
-    if len(words) > 1:
-        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
-    if words:
-        return int(words[0].group("episode")), None
-
-    # Covers "S2 - 01v2" while excluding the season token itself.
-    if season_tokens:
-        after_season = stem[season_tokens[0].end():]
-        scoped = re.match(
-            r"(?i)^[ ._-]+(?:EP[ ._-]*)?0*(?P<episode>\d{1,3})(?:v\d+)?(?!\d)",
-            after_season,
-        )
-        if scoped:
-            return int(scoped.group("episode")), None
-
-    candidates = []
-    for match in re.finditer(
-        r"(?i)(?<![A-Z0-9])0*(?P<number>\d{1,3})(?:v\d+)?(?!\d)(?!\s*(?:p|bit|fps|hz|ch))",
-        stem,
-    ):
-        number = int(match.group("number"))
-        if 0 < number <= 500:
-            candidates.append(number)
-    if len(candidates) == 1:
-        return candidates[0], None
-    return None, None
-
-def _parse_manifest_episode(
-    basename: str, *, expected_season: int | None
-) -> tuple[int | None, str | None]:
     """Parse common episode filename styles without inferring a season."""
     import re
 
@@ -290,6 +226,10 @@ def _parse_manifest_episode(
     ):
         number = int(match.group("number"))
         tail = stem[match.end():]
+        # A season ordinal such as "2nd Season" is metadata, not an
+        # episode number. The filename's separate "01" remains parseable.
+        if re.match(r"(?i)(?:st|nd|rd|th)\s+season\b", tail):
+            continue
         if 0 < number <= 500 and not re.match(
             r"(?i)\s*(?:p|bit|fps|hz|ch)\b", tail
         ):
