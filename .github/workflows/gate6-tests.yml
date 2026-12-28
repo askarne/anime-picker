@@ -7,10 +7,16 @@ on:
       - "gate6/**"
     paths:
       - "gate5/anime-picker-v7-alpha/**"
+      - "IMPLEMENTATION_STATUS.md"
+      - "GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md"
+      - "PROCESS.txt"
       - ".github/workflows/gate6-tests.yml"
   pull_request:
     paths:
       - "gate5/anime-picker-v7-alpha/**"
+      - "IMPLEMENTATION_STATUS.md"
+      - "GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md"
+      - "PROCESS.txt"
       - ".github/workflows/gate6-tests.yml"
   workflow_dispatch:
 
