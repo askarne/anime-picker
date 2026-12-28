@@ -1,6 +1,6 @@
 # Gate 6 — Release Discovery & Ranking
 
-**Status:** Implementation in progress; code head `85ff86d33d06f2c6dc80ad22fdd3048349121ce1` passed the full suite (113 tests) on Python 3.14.10. Later commits update documentation only.
+**Status:** Implementation in progress; code head `91ed91a9c904917146f62681ff66532959a4a925` passed the full suite (117 tests in 0.23s) on Python 3.14.10.
 **Branch:** `gate6/release-discovery-ranking`
 **Base:** `main` at `eca03851a40407e3e6d308d81fd1523791c201c5`
 
