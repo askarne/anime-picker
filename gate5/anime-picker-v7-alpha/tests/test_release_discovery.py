@@ -313,3 +313,62 @@ def test_seadex_lookup_for_different_anilist_identity_is_not_applied():
     ]
     assert release.seadex_state == SeaDexState.NONE
     assert release.files == []
+
+
+def test_seadex_same_btih_conflicting_manifests_are_diagnosed_and_not_applied():
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:1", info_hash="f" * 40,
+    )
+    lookup = SeaDexLookup(ProviderStatus.OK, 1, entries=[
+        SeaDexEntry("entry-1", 1, (
+            SeaDexTorrent(
+                "torrent-a", info_hash="f" * 40, is_best=True,
+                size_bytes=100,
+                files=({"name": "Example.S01E01.mkv", "length": 100},),
+            ),
+            SeaDexTorrent(
+                "torrent-b", info_hash="f" * 40, is_best=True,
+                size_bytes=100,
+                files=({"name": "Example.S01E02.mkv", "length": 100},),
+            ),
+        )),
+    ])
+
+    warnings = apply_seadex_lookup([release], lookup, anime_identity="anilist:1")
+
+    assert len(warnings) == 1
+    assert "conflicting file manifests or sizes" in warnings[0]
+    # Curation state is consistent across the exact-BTIH matches, but the
+    # ambiguous file manifest must not be selected arbitrarily.
+    assert release.seadex_state == SeaDexState.BEST
+    assert release.files == []
+    assert "seadex_file_manifest" not in release.external_ids
+
+
+def test_seadex_uses_available_manifest_when_duplicate_exact_hash_row_is_empty():
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:1", info_hash="1" * 40,
+    )
+    lookup = SeaDexLookup(ProviderStatus.OK, 1, entries=[
+        SeaDexEntry("entry-1", 1, (
+            SeaDexTorrent("empty", info_hash="1" * 40, is_best=True),
+            SeaDexTorrent(
+                "with-files", info_hash="1" * 40, is_best=True,
+                size_bytes=100,
+                files=({"name": "Example.S01E01.mkv", "length": 100},),
+            ),
+        )),
+    ])
+
+    warnings = apply_seadex_lookup([release], lookup, anime_identity="anilist:1")
+
+    assert warnings == []
+    assert release.seadex_state == SeaDexState.BEST
+    assert [item.path for item in release.files] == ["Example.S01E01.mkv"]
+    assert release.files[0].confidence == 0.0
