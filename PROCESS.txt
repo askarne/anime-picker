@@ -489,3 +489,46 @@ Before editing any source-of-truth document, fetch its latest branch version and
 - PR Run #286: in_progress وقت الفحص — https://github.com/askarne/anime-picker/actions/runs/52238534768
 - بعدهما أُضيف PROCESS update فقط في commit 4f1a45d430d6a19e606522d5f761286b22f44af9؛ هذا الملف خارج path filters، فلا يفترض أن يطلق CI جديداً.
 - يجب فحص #285/#286 قبل اعتماد التوثيق النهائي.
+
+
+----------------------------------------------------------------------
+15. Frieren S02 cross-reference research and resolver contract test
+----------------------------------------------------------------------
+
+Research correction (2026-12-28):
+- The previous note treated the Aniraws cross-reference (AniDB 18886 / MAL 56885 / AniList 170068) as a potential conflict against the user's S02 mapping.
+- A broader search found stronger cross-reference evidence for the S02 tuple:
+  * Wikidata item Q130377146 lists AniDB 18886, AniList 182255, and MAL 59978 together:
+    https://www.wikidata.org/wiki/Q130377146
+  * RetroAni page for MAL 59978 identifies AniDB aid 18886 and describes it as Sousou no Frieren 2nd Season:
+    https://retroani.me/anime/59978
+  * AniList official page verifies 182255 as S02 with 10 episodes:
+    https://anilist.co/anime/182255/Sousou-no-Frieren-2nd-Season
+  * MAL 59978 third-party index identifies S02 with 10 episodes:
+    https://waifulist.moe/anime/59978
+- Aniraws still exposes an inconsistent tuple for the same apparent season; treat that particular cross-reference record as stale/incorrect until official AniDB XML resolves it. Do not use it to overwrite the other IDs.
+- Evidence status:
+  * AniList S02 identity 182255 / 10 eps: VERIFIED against AniList.
+  * MAL 59978 / S02 / 10 eps: corroborated by external indexes; official MAL page not directly accessible during this check.
+  * AniDB 18886 ↔ MAL 59978: corroborated by Wikidata + RetroAni, but NOT yet validated from a live official AniDB HTTP XML response.
+  * Production crosswalk remains provisional until official AniDB XML resource type 2 contains exact identifier 59978.
+- AniDB HTTP API smoke was not added to GitHub Actions: adapter requires a registered AniDB client name/version, and this repository's workflow currently has no registered client configuration/secret. Do not insert an unregistered client or make the smoke fail by guessing credentials.
+
+Synthetic resolver contract test added:
+- Fixture: tests/fixtures/anidb/frieren_s02_contract.xml.
+- Test: test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_gate5.
+- It uses synthetic AniDB episode IDs 880001..880010, and explicit test-only S02 EpisodeBinding records.
+- It validates:
+  * exact MAL resource match 59978 to AniDB record ID 18886 in the fixture.
+  * AniList identity 182255 and MAL 59978 are both required by Gate 5.
+  * 10 explicit S02E01..S02E10 filenames pass through Gate 5 EpisodeResolver.
+  * OP3 and ED3 remain NON_EPISODE_EXTRA and unbound.
+  * a wrong MAL ID (56885) is rejected by exact mapping.
+- Important: this is a synthetic contract/integration fixture, NOT a downloaded AniDB record. Its synthetic episode IDs are not real-world AniDB episode IDs and must never be shipped as real mapping data.
+- Commits:
+  * fixture creation: 839ab0522c69a89dd3c3d89e8da3211b62eaa772
+  * corrected valid fixture air dates: c1e9380c532fb1185950ab2b516cd8cac90c07de
+  * resolver contract test: 1eb463cb2fdbd134829b496ec4bad0cd0cd075de
+- CI for commit 1eb463cb2fdbd134829b496ec4bad0cd0cd075de: Push Run #293 queued at last check.
+- CI for preceding fixture-only commit c1e9380c532fb1185950ab2b516cd8cac90c07de: PR Run #292 in progress at last check; Push Run #291 in progress.
+- Next: check #291/#292/#293; if test fails, inspect logs and fix implementation/fixture without weakening assertions. If green, add official AniDB XML crosswalk validation only when a registered client is available; otherwise keep mapping provisional.
