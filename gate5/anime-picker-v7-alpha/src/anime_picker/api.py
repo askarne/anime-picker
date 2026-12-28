@@ -344,13 +344,14 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         anime_tosho_anidb_id = tsukihime_identity.anidb_id if tsukihime_identity is not None else None
         animap = bundle.get("animap")
         animap_result = None
-        if animap is not None:
+        animap_attempted = False
+        if animap is not None and anime_tosho_anidb_id is None:
+            animap_attempted = True
             try:
                 expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
                 animap_result = await asyncio.wait_for(animap.anisearch(
-                    request.selected_anilist_id, expected_mal_id=expected_mal,
-                    expected_anidb_id=anime_tosho_anidb_id), timeout=15)
-                if (anime_tosho_anidb_id is None and animap_result.status == ProviderStatus.OK
+                    request.selected_anilist_id, expected_mal_id=expected_mal), timeout=15)
+                if (animap_result.status == ProviderStatus.OK
                         and type(animap_result.anidb_id) is int and animap_result.anidb_id > 0
                         and expected_mal is not None and animap_result.mal_id == expected_mal):
                     anime_tosho_anidb_id = animap_result.anidb_id
@@ -620,8 +621,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             data = asdict(animap_result)
             data["status"] = animap_result.status.value
             crosswalks["anisearch"] = data
-        elif animap is not None:
+        elif animap is not None and animap_attempted:
             crosswalks["anisearch"] = {"status": "UNAVAILABLE", "warnings": ["AniMap/aniSearch lookup failed"]}
+        elif animap is not None:
+            crosswalks["anisearch"] = {"status": "SKIPPED", "warnings": ["TsukiHime already supplied the exact AniDB crosswalk"]}
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
