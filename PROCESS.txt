@@ -605,3 +605,14 @@ Synthetic resolver contract test added:
 - التغيير الحالي في workflow فقط؛ CI جديد على HEAD a5a8cd07 أُنشئ (run ID 52240920476) وكان queued عند كتابة هذا السجل. لا تعتبر HEAD الجديد أخضر حتى اكتمال هذا التشغيل.
 - PROCESS.txt يبقى خارج path filters عمداً حتى لا يؤدي تسجيل كل نتيجة CI إلى تشغيل CI جديد بلا نهاية.
 - PR #1 ما زال Draft/open/unmerged؛ لا تغيير في runtime code ولا بدء Gate 7.
+
+
+15.7 حفظ بيانات SeaDex على مستوى مدخل الأنمي — 2026-12-28
+- مراجعة المصدر الرسمي لـ SeaDex أظهرت أن entry.theoreticalBest يعرض كعنصر منفصل موسوم Unmuxed وBest، وليس كـ torrent؛ كما أن entry.incomplete تحذير على مستوى المدخل. التورنتات نفسها تُصنّف Best/Alt عبر isBest.
+- تم تحديث SeaDexEntry للاحتفاظ بـ theoreticalBest وincomplete وnotes كحقول typed مستقلة، مع الاحتفاظ بـ raw entry provenance.
+- تم تشديد schema validation: القيم الموجودة لهذه الحقول يجب أن تكون str/bool/str على الترتيب؛ وإلا تكون نتيجة lookup INVALID_SCHEMA.
+- تمت إضافة اختبار payload اصطناعي يثبت حفظ Unmuxed metadata وعدم إنشاء torrent وهمي، واختبارات رفض الأنواع غير الصحيحة.
+- تم تحديث Gate6 spec لشرح الفرق بين entry-level Unmuxed وtorrent-level BEST/ALT.
+- التغيير في commit 8ee98b8da0862051abb8a7764e167f3f1bcc79ac.
+- هذا ليس إثباتاً أن live Frieren SeaDex entry يحتوي theoreticalBest أو incomplete؛ الاختبارات تستخدم payload اصطناعياً، وحقول metadata الفعلية ستظل غير مؤكدة حتى تظهر في استجابة حية.
+- CI على commit الجديد أُنشئ عبر workflow path filter؛ يجب التحقق من نتيجته قبل اعتماد التغيير.
