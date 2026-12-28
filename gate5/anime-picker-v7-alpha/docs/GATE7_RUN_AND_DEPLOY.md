@@ -79,4 +79,9 @@ The application disables FastAPI's built-in Swagger UI and ReDoc routes so the s
 
 ## Live-upstream browser validation
 
-A separate Playwright CI job now drives the bundled UI through the real FastAPI app and live upstream AniList, NekoBT, TsukiHime, and SeaDex adapters using a read-only sample query. This complements, rather than replaces, the deterministic fake-adapter browser regression. The live browser job must pass before G7-11 is accepted; it is not a production deployment certification.
+A separate Playwright CI job now drives the bundled UI through the real FastAPI app and live upstream AniList, NekoBT, TsukiHime, and SeaDex adapters using a read-only sample query. This complements, rather than replaces, the deterministic fake-adapter browser regression. The live browser job passed on Push #485 and PR #486. G7-11 automated browser/API integration is accepted; this is not a production deployment certification.
+
+
+## Live browser CI evidence
+
+Push #485 and PR #486 passed the live browser journey: real FastAPI app, AniList candidate selection, and actual NekoBT/TsukiHime provider search driven from Chromium. The job confirmed provider status output, no magnet URI in the UI, and no browser page errors. The dependent EpisodeResolver job was still running when this note was recorded.
