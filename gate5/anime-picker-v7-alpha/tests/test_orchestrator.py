@@ -66,3 +66,31 @@ async def test_provider_result_name_mismatch_is_reported_as_invalid_schema():
     report = await SearchOrchestrator([Mislabelled()]).search("query")
     assert list(report.providers) == ["registered-name"]
     assert report.providers["registered-name"].status == ProviderStatus.INVALID_SCHEMA
+
+
+@pytest.mark.asyncio
+async def test_provider_specific_options_are_not_leaked_to_other_adapters():
+    class PrivateProvider:
+        name = "private"
+        async def search(self, query, *, ssid=None):
+            assert ssid == "private-token"
+            return ProviderResult(self.name, ProviderStatus.OK)
+
+    class PublicProvider:
+        name = "public"
+        async def search(self, query):
+            return ProviderResult(self.name, ProviderStatus.OK)
+
+    report = await SearchOrchestrator([PrivateProvider(), PublicProvider()]).search(
+        "query", provider_options={"private": {"ssid": "private-token"}}
+    )
+    assert report.providers["private"].status == ProviderStatus.OK
+    assert report.providers["public"].status == ProviderStatus.OK
+
+
+@pytest.mark.asyncio
+async def test_provider_options_reject_unknown_provider_names():
+    with pytest.raises(ValueError, match="unknown providers"):
+        await SearchOrchestrator([GoodProvider()]).search(
+            "query", provider_options={"missing": {"token": "x"}}
+        )
