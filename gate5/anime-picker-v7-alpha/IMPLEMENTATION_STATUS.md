@@ -2,9 +2,9 @@
 
 ## Current Gate 6 acceptance status — 2026-12-28
 
-- **Gate 6 acceptance: COMPLETE** on the defined acceptance matrix; latest PR head before this documentation update: `9d0d3046acc8ee7baaff38e36f239f048589a7cf`.
-- Push CI #360: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.40s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249147560
-- PR CI #363: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.61s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249186935
+- **Gate 6 acceptance: COMPLETE** on the defined acceptance matrix; latest implementation and documentation validation is recorded in Push #364 and PR #366 below.
+- Push CI #364: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.59s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249416218
+- PR CI #366: all four jobs passed; Python 3.14.10 full suite **173 passed in 0.56s**; live provider smoke **6/6**; official AniDB crosswalk **PASS**; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52249434161
 - Official AniDB crosswalks: S01 AID 17617 / MAL 52991 / AniList 154587 (28 episodes); S02 AID 18886 / MAL 59978 / AniList 182255 (10 episodes). The 38 real episode IDs are preserved in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`.
 - Live manifest integration: NekoBT S02 10/10; TsukiHime S01 28/28; TsukiHime S02 10/10. OP3/ED3 remain non-episode extras. No positional use of NekoBT media_episode_ids.
 - Optional-field review: strict tests now reject malformed provider rows and malformed SeaDex optional fields; live smoke validates the observed NekoBT, TsukiHime, and all returned SeaDex entries/torrents/files. This is representative live-sample coverage, not a claim that every future provider record is schema-identical.
