@@ -276,3 +276,13 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - SeaDex lookup returned one matching entry and two expanded torrent records, each with ten file entries. Observed torrent fields include `infoHash`, `isBest`, `dualAudio`, `releaseGroup`, `tracker`, `url`, and `files`; observed file fields include `name` and `length`.
 - These are live shape/field-presence observations, not a complete formal schema guarantee. Optional value types, every production record variant, all detail IDs, and file-to-episode identity mapping still require explicit validation.
 - The smoke workflow retries one transient 500/502/503/504 response once, in addition to its bounded 429 retry. A prior NekoBT HTTP 500 was followed by a successful subsequent five-operation run.
+
+
+### Live manifest integrity assertions (2026-12-28)
+
+- The read-only smoke workflow validates field values and aggregate invariants on the representative live search/detail records, in addition to HTTP status and JSON structure.
+- NekoBT detail sample: 12 files; each has a path/name, positive integer `length`, and non-negative integer `offset`. Offsets are contiguous in returned order, and the sum of lengths equals the declared release size: **6,107,202,578 bytes**.
+- TsukiHime detail sample: 28 files; each has a filename and positive integer `size`. The detail file count matches declared `filecount`, and the sum of file sizes equals declared `totalsize`: **8,423,228,390 bytes**.
+- SeaDex sample: one matching AniList entry, two expanded torrent records, ten files per torrent. `isBest` and `dualAudio` are boolean when present; each file has a non-empty name and positive integer length.
+- CI run #249 passed on Python 3.14.10 with **146 tests passed in 0.45s** and all **5/5** live operations passing: https://github.com/askarne/anime-picker/actions/runs/52236474634
+- These are sample-level manifest integrity checks. They do not establish Episode Resolver-confirmed season/episode/type mappings, validate every optional field value across all provider records, or guarantee future endpoint stability.
