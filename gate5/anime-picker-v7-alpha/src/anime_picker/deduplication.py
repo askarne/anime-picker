@@ -4,7 +4,7 @@ import base64
 import binascii
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .domain import Release
 
@@ -114,6 +114,52 @@ def _declared_batch(release: Release) -> bool | None:
     return None
 
 
+def _complete_batch_manifest(release: Release) -> bool:
+    """Accept a provider manifest only when count/bytes/offsets are self-consistent."""
+    if not release.is_batch or not release.files:
+        return False
+    if not isinstance(release.size_bytes, int) or isinstance(release.size_bytes, bool) or release.size_bytes <= 0:
+        return False
+    if any(
+        not isinstance(item.path, str) or not item.path.strip()
+        or not isinstance(item.size_bytes, int) or isinstance(item.size_bytes, bool)
+        or item.size_bytes <= 0
+        for item in release.files
+    ):
+        return False
+    if sum(item.size_bytes for item in release.files) != release.size_bytes:
+        return False
+    declared = (release.external_ids or {}).get("manifest_declared_file_count")
+    if declared is not None and (
+        not isinstance(declared, int) or isinstance(declared, bool)
+        or declared <= 0 or declared != len(release.files)
+    ):
+        return False
+    offsets = [item.offset_bytes for item in release.files]
+    if any(value is not None for value in offsets):
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in offsets):
+            return False
+        expected = 0
+        for item in release.files:
+            if item.offset_bytes != expected:
+                return False
+            expected += item.size_bytes
+    return True
+
+
+def _promote_btih_manifest(target: Release, source: Release) -> None:
+    """Copy a complete manifest only across an exact, non-conflicting BTIH match."""
+    if target.files or not _complete_batch_manifest(source):
+        return
+    target.files = [replace(item) for item in source.files]
+    declared = (source.external_ids or {}).get("manifest_declared_file_count")
+    if declared is not None:
+        target.external_ids["manifest_declared_file_count"] = declared
+    target.external_ids["manifest_source_provider"] = source.provider
+    if source.external_ids.get("detail_enriched") is True:
+        target.external_ids["detail_enriched"] = True
+
+
 def _conflicting_fields(existing: Release, incoming: Release) -> list[str]:
     """Compare known facts; absence of metadata is not contradictory evidence."""
     fields: list[str] = []
@@ -181,6 +227,9 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
                     output.append(release)
                     continue
                 _merge_provenance(existing, release, conflicts)
+                # This branch is reached only for the same canonical BTIH and
+                # after known metadata conflicts have been ruled out.
+                _promote_btih_manifest(existing, release)
                 duplicates += 1
                 continue
             release.info_hash = digest
