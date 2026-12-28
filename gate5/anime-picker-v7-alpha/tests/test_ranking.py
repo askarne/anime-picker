@@ -169,3 +169,20 @@ def test_batch_manifest_with_different_season_is_rejected():
     report = build_ranked_report([batch], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"] is None
     assert report["diagnostics"]["batch_rejections"]["multi_season_or_mismatched_batch"] == 1
+
+
+
+def test_hashless_exact_fingerprint_deduplicates_across_providers_only():
+    first = r("Same release S01E01 WEB-DL", 1, 1, 100)
+    second = r("Same release S01E01 WEB-DL", 1, 1, 100)
+    second.provider = "provider-b"
+    second.page_url = "https://provider-b.example/item"
+    different_size = r("Same release S01E01 WEB-DL", 1, 1, 101)
+    report = build_ranked_report(
+        [first, second, different_size], anime_identity="anilist:1"
+    )
+    assert report["diagnostics"]["deduplicated_candidates"] == 1
+    assert report["diagnostics"]["eligible_candidates"] == 2
+    merged = next(item for item in report["best_overall"] if item["size_bytes"] == 100)
+    assert merged["source_providers"] == ["provider-b", "test"]
+    assert merged["source_urls"] == ["https://provider-b.example/item"]
