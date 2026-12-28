@@ -58,7 +58,8 @@ def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
     assert response.status_code == 200
     payload = response.json()
     assert payload["identity"]["identity_key"] == "anilist:101"
-    assert payload["report"]["diagnostics"]["input_candidates"] == 1
+    assert payload["report"]["diagnostics"]["input_candidates"] == 2
+    assert payload["report"]["diagnostics"]["eligible_candidates"] == 1
     assert len(payload["unverified_releases"]) == 1
     assert payload["unverified_releases"][0]["identity_verified"] is False
     assert len(payload["report"]["best_overall"]) == 1
