@@ -203,3 +203,16 @@ def test_non_string_info_hash_is_treated_as_missing_hash():
     report = build_ranked_report([item], anime_identity="anilist:1")
     assert report["best_overall"][0]["title"] == "valid release"
     assert report["diagnostics"]["deduplicated_candidates"] == 0
+
+
+
+def test_deduplication_preserves_verified_seadex_state_from_duplicate_source():
+    for with_hash in (False, True):
+        first = r("Same release S01E01 WEB-DL", 1, 1, 100)
+        second = r("Same release S01E01 WEB-DL", 1, 1, 100)
+        second.provider = "seadex-metadata"
+        second.seadex_state = SeaDexState.BEST
+        if with_hash:
+            first.info_hash = second.info_hash = "c" * 40
+        report = build_ranked_report([first, second], anime_identity="anilist:1")
+        assert report["best_overall"][0]["seadex_state"] == "BEST"
