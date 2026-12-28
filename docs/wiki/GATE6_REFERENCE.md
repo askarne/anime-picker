@@ -302,6 +302,7 @@ Confirmed fields and observations:
 3. Search sends `sort_by`, not `sort`.
 4. Detail manifest parser validates positive lengths, offsets, and aggregate size.
 5. OP/ED/extras are not classified as episode files.
+6. NekoBT file offsets are retained as optional nonnegative byte offsets; invalid, boolean, or fractional offsets remain unknown.
 6. Episode filenames provide hints only; Gate 5 binding remains authoritative where required.
 7. `media_episode_ids` are preserved as source identifiers but not assigned to files by assumed array order.
 8. The explicit torrent `anilist_id` wins over a generic recommended-media field for torrent identity, subject to resolver policy.
@@ -470,6 +471,14 @@ The supplied master index and audit converge on these boundaries:
 | Docs commit `4f680d0aac0cbba07b3f10ddf90b9d71d19ffca0`, push run #161 | Success, 131 passed | Python 3.14.10; 0.43 s |
 | Same docs commit, PR run #162 | Success, 131 passed | Python 3.14.10; 0.26 s on PR merge ref |
 | Later docs-only head `7182d4779d1f0bca6be1f546a77d569c445962ab` | CI pending in previous record | Must verify latest head separately |
+
+### File-manifest offset handling added after this wiki snapshot
+
+- `FileEntry` now carries optional `offset_bytes`.
+- Provider normalization reads NekoBT `offset` (or normalized `offset_bytes`) only when it is a nonnegative integer; booleans, fractions, and negative values remain unknown.
+- Ranked report file objects expose `offset_bytes` so downstream diagnostics can inspect the manifest without losing upstream layout information.
+- Unit coverage was added for valid offsets, invalid offsets, and the NekoBT detail-endpoint enrichment path.
+- The offset examples in those tests are synthetic. The full user-supplied production manifest is not committed as a raw fixture; magnet/private fields must remain excluded, and the exact per-file lengths should only be recorded from the original sanitized payload.
 
 ### Fixture provenance boundary
 
