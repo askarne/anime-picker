@@ -97,3 +97,12 @@
 - PR Run #409: all five jobs SUCCESS, including the same Playwright browser smoke, regression, live provider, AniDB, and manifest-resolution jobs.
 - Browser smoke confirms candidate discovery, explicit selection, search submission, result rendering, and XSS-safe text rendering in Chromium. API calls are mocked in this browser test; live backend/provider E2E and manual browser review remain outstanding.
 - Gate 7 remains IN PROGRESS. G7-11 is partial, not complete; G7-12 production security review remains open.
+
+
+## CSP hardening checkpoint — 2026-12-28 (CI pending)
+
+- Extracted inline CSS and JavaScript into `static/app.css` and `static/app.js`; the HTML now references same-origin static assets.
+- FastAPI adds a restrictive same-origin Content-Security-Policy without `unsafe-inline` or `unsafe-eval`.
+- Added API tests verifying the external assets are served and the CSP directives are present; browser smoke now serves the package static mount and exercises the externalized UI.
+- This addresses the application-level CSP gap. Production reverse-proxy/header precedence, host allowlisting, trusted proxy configuration, and deployment-specific validation remain part of G7-12.
+- Awaiting CI on the updated code and workflow. Do not mark G7-12 complete yet.
