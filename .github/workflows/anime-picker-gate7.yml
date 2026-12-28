@@ -37,3 +37,67 @@ jobs:
         run: python -m compileall -q src tests
       - name: Run regression suite
         run: python -m pytest -q
+
+  live-optional-source-health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe optional source availability without blocking the suite
+        run: |
+          python - <<'PY'
+          import json
+          import httpx
+          from pathlib import Path
+
+          probes = [
+              ("animetosho_new", "https://feed.animetosho.net/json/v1/search?q=Frieren&limit=1"),
+              ("tokyotosho", "https://www.tokyo-tosho.net/search.php?terms=Frieren"),
+              ("tokyoinsider", "https://tokyoinsider.com/"),
+              ("animap", "https://animap.id/api/v1/map/anilist/182255"),
+              ("kitsu", "https://kitsu.io/api/edge/mappings?filter%5BexternalSite%5D=anilist%2Fanime&filter%5BexternalId%5D=182255&include=item&page%5Blimit%5D=1"),
+              ("aniworks", "https://api.aniworks.net/records/api/mapping/anime.json"),
+              ("tenrai_docs", "https://api.tenrai.org/documentation"),
+              ("jikan_public", "https://api.jikan.moe/v4/anime/52991/episodes?page=1"),
+          ]
+          evidence = []
+          with httpx.Client(timeout=8.0, follow_redirects=True,
+                            headers={"User-Agent": "AnimePicker-OptionalHealth/7.0"}) as client:
+              for name, url in probes:
+                  try:
+                      response = client.get(url)
+                      code = response.status_code
+                      if code == 429:
+                          state = "RATE_LIMITED"
+                      elif 200 <= code < 300:
+                          state = "AVAILABLE"
+                      elif code in (401, 403, 404, 410) or code >= 500:
+                          state = "DISABLED"
+                      else:
+                          state = "UNAVAILABLE"
+                      evidence.append({"source": name, "state": state,
+                          "http_status": code, "content_type": response.headers.get("content-type", "")[:80]})
+                  except httpx.HTTPError as exc:
+                      evidence.append({"source": name, "state": "DISABLED",
+                          "error_type": type(exc).__name__})
+          evidence.extend([
+              {"source": "anirena", "state": "AUTH_REQUIRED",
+               "note": "No bearer token supplied to this public health probe."},
+              {"source": "mal_official", "state": "AUTH_REQUIRED",
+               "note": "MAL client ID is intentionally not exposed in this public probe."},
+          ])
+          Path("optional-source-health.json").write_text(
+              json.dumps({"schema_version": 1, "sources": evidence}, indent=2),
+              encoding="utf-8")
+          for item in evidence:
+              print(f"{item['source']}: {item['state']}" +
+                    (f" HTTP {item['http_status']}" if "http_status" in item else ""))
+          PY
+      - name: Upload optional source health evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate7-optional-source-health
+          path: optional-source-health.json
+          retention-days: 7
