@@ -391,3 +391,31 @@ def test_public_report_never_exposes_raw_provider_payload_or_private_magnets():
     assert "private_magnet" not in serialized
     assert "do-not-expose" not in serialized
     assert "magnet:?" not in serialized
+
+
+def test_batch_manifest_rejects_declared_file_count_mismatch():
+    batch = r("partial manifest", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, evidence="fixture"),
+        FileEntry("S01E02.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=0.99, evidence="fixture"),
+    ]
+    # Provider declared three files, but only two were returned. The byte
+    # sum happens to match, so count validation must independently reject it.
+    batch.external_ids["manifest_declared_file_count"] = 3
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["incomplete_manifest_file_count"] == 1
+
+
+def test_batch_manifest_rejects_invalid_declared_file_count():
+    batch = r("invalid manifest count", 1, None, 10, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S01E01.mkv", 10, season_number=1, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=0.99, evidence="fixture"),
+    ]
+    batch.external_ids["manifest_declared_file_count"] = True
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["invalid_manifest_declared_file_count"] == 1
