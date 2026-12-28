@@ -1,3 +1,11 @@
+# Gate 7 current status — 2026-12-28
+
+- Gate 7 started with user approval on 2026-12-28.
+- Working branch: `gate7/ui-integration`; base: Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`.
+- Initial vertical slice added: FastAPI app, ASGI entry point, browser UI, AniList candidate selection, NekoBT/TsukiHime orchestration, SeaDex lookup, exact-ID-only release eligibility, and API tests.
+- CI and browser verification are pending. Gate 7 is **IN PROGRESS**, not complete.
+- Gate 6 branch and PR #1 remain unchanged; no merge or closure has been performed.
+
 # Anime Picker v7 — Implementation Status
 
 ## Current Gate 6 acceptance status — 2026-12-28
