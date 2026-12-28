@@ -116,3 +116,10 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 4. Review provider-specific provenance collisions and hashless fingerprint behavior with representative fixtures.
 5. Update the accepted baseline test count only from an actual successful run.
 6. Re-run the full suite on the latest branch head after the episode-key integration changes.
+
+
+### Gate 6 review branch
+
+- Draft pull request: https://github.com/askarne/anime-picker/pull/1
+- The draft is not merged; main remains the integration target and is not carrying the Gate 6 implementation.
+- The latest changes include explicit EpisodeKey absolute-number preservation, Gate 5-to-release binding helpers, batch file binding, and provider-result aggregation. These changes postdate the 85-test CI run and require the PR's current-head regression run.
