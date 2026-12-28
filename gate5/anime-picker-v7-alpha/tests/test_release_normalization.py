@@ -61,3 +61,15 @@ def test_file_manifest_normalization_does_not_trust_boolean_or_fractional_number
     assert release.files[0].size_bytes == 0
     assert release.files[0].season_number is None
     assert release.files[0].episode_number is None
+
+
+
+def test_release_size_and_seeders_reject_boolean_numeric_values():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "size": True,
+        "seeders": True,
+    })
+    assert release is not None
+    assert release.size_bytes == 0
+    assert release.seeders == 0
