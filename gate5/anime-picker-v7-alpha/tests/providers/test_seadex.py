@@ -75,3 +75,19 @@ async def test_seadex_does_not_infer_unmuxed_from_empty_torrent_list():
     assert result.status == ProviderStatus.OK
     assert result.torrents == []
     await client.aclose()
+
+
+def test_seadex_torrent_size_falls_back_to_file_lengths():
+    from anime_picker.providers.seadex import SeaDexProvider
+
+    torrent = SeaDexProvider._parse_torrent({
+        "id": "torrent-2",
+        "infoHash": "a" * 40,
+        "files": [
+            {"name": "one.mkv", "length": 1200},
+            {"name": "two.mkv", "length": "800"},
+            {"name": "invalid.mkv", "length": True},
+        ],
+    })
+    assert torrent is not None
+    assert torrent.size_bytes == 2000
