@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import math
 from typing import Iterable
 
 from .deduplication import deduplicate_releases
@@ -84,6 +85,14 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
             return False, "invalid_resolved_episode_key"
     if release.is_batch and any(not _positive_int(item.size_bytes) for item in release.files):
         return False, "invalid_batch_file_size"
+    if release.is_batch and any(
+        isinstance(item.confidence, bool)
+        or not isinstance(item.confidence, (int, float))
+        or not math.isfinite(float(item.confidence))
+        or not 0.0 <= item.confidence <= 1.0
+        for item in release.files
+    ):
+        return False, "invalid_batch_file_confidence"
     return True, None
 
 
