@@ -44,8 +44,33 @@ class SearchOrchestrator:
                 # Deliberately omit exception text: it may contain URLs, headers, or credentials.
                 return ProviderResult(name, ProviderStatus.ERROR, error=type(exc).__name__)
 
-    async def search(self, query: str, **options: Any) -> SearchReport:
+    async def search(
+        self,
+        query: str,
+        *,
+        provider_options: dict[str, dict[str, Any]] | None = None,
+        **options: Any,
+    ) -> SearchReport:
+        """Search all providers with shared options plus per-provider overrides.
+
+        Provider-specific credentials and filters belong in provider_options
+        so an option intended for one adapter is never passed to unrelated ones.
+        """
         safe_query = (query or "")[:200]
-        tasks = [self._run_one(provider, safe_query, dict(options)) for provider in self.providers]
+        configured = provider_options or {}
+        if not isinstance(configured, dict):
+            raise TypeError("provider_options must map provider names to option mappings")
+        known_names = {str(getattr(provider, "name", type(provider).__name__.lower())) for provider in self.providers}
+        unknown_names = set(configured) - known_names
+        if unknown_names:
+            raise ValueError(f"provider_options contains unknown providers: {', '.join(sorted(unknown_names))}")
+        tasks = []
+        for provider in self.providers:
+            name = str(getattr(provider, "name", type(provider).__name__.lower()))
+            specific = configured.get(name, {})
+            if not isinstance(specific, dict):
+                raise TypeError(f"provider_options[{name!r}] must be a mapping")
+            merged_options = {**options, **specific}
+            tasks.append(self._run_one(provider, safe_query, merged_options))
         results = await asyncio.gather(*tasks)
         return SearchReport(query=safe_query, providers={result.provider: result for result in results})
