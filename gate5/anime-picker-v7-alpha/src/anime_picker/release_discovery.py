@@ -118,6 +118,21 @@ def apply_seadex_lookup(
     """
     if not anime_identity:
         raise ValueError("anime_identity must be a verified, non-empty identity")
+    # SeaDex is queried by AniList ID. Bind that lookup to the canonical
+    # identity key as well as to each release; otherwise a successful lookup
+    # for another anime could accidentally enrich a release with a colliding BTIH.
+    prefix, separator, raw_anilist_id = anime_identity.partition(":")
+    lookup_anilist_id = getattr(lookup, "anilist_id", None)
+    if (
+        prefix.casefold() != "anilist"
+        or not separator
+        or not raw_anilist_id.isdigit()
+        or int(raw_anilist_id) <= 0
+        or isinstance(lookup_anilist_id, bool)
+        or not isinstance(lookup_anilist_id, int)
+        or lookup_anilist_id != int(raw_anilist_id)
+    ):
+        return ["SeaDex lookup AniList ID does not match the confirmed anime identity; no curation metadata applied"]
     if getattr(lookup, "status", None) != ProviderStatus.OK:
         return ["SeaDex lookup was not successful; no curation metadata applied"]
     torrents = getattr(lookup, "torrents", None)
