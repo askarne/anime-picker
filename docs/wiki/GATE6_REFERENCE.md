@@ -571,3 +571,6 @@ The provider normalizer now retains the detail response's declared `filecount` /
 
 
 Manifest declared-count verification (2026-12-28): Python 3.14.10 full suite **142 passed in 0.49s**, CI run #208 (https://github.com/askarne/anime-picker/actions/runs/52232869639). The tests prove count-mismatch rejection, including a partial manifest whose listed file sizes coincidentally equal the aggregate release size. Provider payloads remain mock/synthetic; live API status remains NOT VERIFIED.
+
+
+End-to-end TsukiHime partial-manifest regression: the mocked search/detail adapter flow declares two files but returns one, with the returned file size intentionally equal to the release total. Gate 6 ranking rejects it as `incomplete_manifest_file_count` while preserving provider transport status as OK. Python 3.14.10: **143 passed in 0.29s**, CI run #216 (https://github.com/askarne/anime-picker/actions/runs/52233106805).
