@@ -556,3 +556,12 @@ Synthetic resolver contract test added:
 - هذا يثبت synthetic S02 AniDB→Gate5 EpisodeResolver→Gate6 manifest contract test؛ لا يثبت أن episode IDs الاصطناعية هي AniDB IDs حقيقية أو أن live AniDB XML قد تم جلبه.
 - PROCESS-only follow-up commit بعد ذلك: aef0b19bf34fae9102b401f42706e46ced75a73f.
 - PR #1 ما زال Draft/open/unmerged.
+
+
+15.3 تحديث وثائق التنفيذ والمواصفة بعد نجاح اختبار 153
+- IMPLEMENTATION_STATUS.md updated in commit 264fc2028b078ed1ae3b0bf113ce0f80c5cd1abe.
+- GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md updated in commit 274413f186cc551ca3b831af863afabcfbf8a804.
+- Both documents distinguish synthetic contract verification from official live AniDB XML evidence.
+- Push Run #299: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240008450
+- PR Run #300: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240011188
+- These docs-only updates do not change runtime source, but CI must still be checked before calling the latest branch head fully green.
