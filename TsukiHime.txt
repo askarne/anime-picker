@@ -1,0 +1,930 @@
+Welcome to the TsukiHime Wiki
+This wiki is a comprehensive resource designed to help users understand how TsukiHime works, troubleshoot common issues, and get the most out of the platform. Whether you're new to torrenting or a seasoned pro, you'll find valuable information here about our search operators, URL shortcuts, upload process, and more.
+
+We are actively developing this wiki and plan to expand it with more feature guides, troubleshooting tips, and community contributions. If you have suggestions for topics you'd like to see covered or want to contribute your own knowledge, please reach out on our Feedback Page.
+
+Search Operators
+Search is based on partially matching words. If more than one word is specified, results need to match against all words. Short generic words are automatically ignored. You can modify your search behavior using these special operators:
+
+| OR Operation: Putting a pipe between words searches for either word.
+Example: 1080p | 720p
+- Exclude: Prefixing a word with a dash excludes it from results.
+Example: 1080p -erai (Must contain 1080p, but absolutely no erai)
+" " Exact Phrase: Surrounding words in double quotes forces them to appear together exactly as typed.
+Example: "one piece"
+URL Shortcuts
+TsukiHime supports powerful URL routing shortcuts. If you already know the ID of a release or an anime from an external database, you can type it directly into your address bar and we will instantly redirect you to the correct page!
+
+Torrent Shortcuts
+Type these into your address bar to jump directly to a release.
+
+/view/.n[ID]
+Nyaa
+/view/.s[ID]
+Sukebei
+/view/.k[ID]
+NekoBT
+Anime Shortcuts
+Type these to jump directly to an Anime series page.
+
+/anime/m[ID]
+MyAnimeList
+/anime/a[ID]
+AniList
+/anime/d[ID]
+AniDB
+Uploads & Mirroring
+How do I upload torrents to TsukiHime?
+You cannot manually upload files directly to TsukiHime. We operate strictly as an automated mirror service. If you want your release mirrored here, please submit your torrents to the correct categories on Nyaa or NekoBT. TsukiHime will detect and add them automatically.
+
+What hosts do we upload to?
+Our destination hosts change over time based on reliability, limits, and server costs. The best way to see which hosts are currently supported is to check the direct download links on recent releases.
+
+How long do uploads take to appear?
+TsukiHime tries to mirror files as quickly as possible. Single files typically appear within minutes to a few hours. Massive batch releases or multi-gigabyte files can take days depending on the current server processing queue, host instability, or the seed health of the original torrent.
+
+Is there an API available?
+Yes! Developers can interact directly with our platform. Please read our API Documentation.
+
+Skipped & Missing Files
+Understanding Status Color Codes
+Yellow (Downloading / In queue)
+Waiting in the queue or still downloading.
+Pink (Processing)
+Being extracted, analysed and uploaded to mirrors.
+Gray (Skipped)
+Ignored due to size limits or duplication.
+Red (Error)
+Extraction or metadata parsing failed.
+Why hasn't a specific file been uploaded to my favorite host?
+Uploading is not instantaneous. During the seasonal anime rush, our upload queue grows massively. Furthermore, some hosts enforce rate limits. If a file has been completely absent from a host for days, it's possible that host is experiencing outages or has changed their API policies.
+
+Will you re-upload dead links?
+Unfortunately, no. Continually re-uploading old files would require an infinite amount of storage and bandwidth. Once our script processes a file and distributes it to mirrors, it is deleted from our local disk to make room for new releases. If a link dies, you will need to utilize the Torrent/NZB files or find another source.
+
+Safety & Accuracy
+Why is the Anime, Episode, or Group incorrect?
+TsukiHime utilizes heuristic scripts to automatically guess the anime title, episode number, and release group based on the raw file name. While it is highly accurate most of the time, it occasionally misclassifies items (sometimes with comical results). We do not manually review every release, but our Admins and Editors have tools to correct bad metadata when spotted.
+
+How trustworthy are the files posted here?
+All files are scraped autonomously from public torrent indexers. As with any open system, mistakes or malicious content can slip through the cracks. We strongly recommend user vigilance.
+
+Check the comments and screenshots before downloading.
+Verify the Source Link to see if the original uploader is trusted.
+Malicious Content Warning: Be highly suspicious of torrents containing unexpected executables (.exe, .bat, .cmd, .scr) or scripts.
+If you spot malicious content, please leave a comment on the release immediately so our moderators can investigate and remove it.
+
+Technical Questions
+How do I extract the .7z or .xz Extractions?
+We strongly recommend using 7-Zip. It handles our attachment packs flawlessly.
+
+Windows: 7-Zip (or PeaZip / WinRAR >= 5.00)
+Linux/Mac: p7zip or native XZ Utils
+Will TsukiHime support my favorite file host?
+You can suggest it on our Feedback Page, but the answer is usually no. Every new host exponentially increases the server bandwidth required. We only consider hosts that support anonymous uploads, offer massive storage capacities, permit long-term retention, and don't aggressively throttle or tamper with the files.
+
+Will TsukiHime mirror Manga, Light Novels, or Music?
+No. TsukiHime is exclusively dedicated to Anime releases.
+
+Comment Rules
+We want to keep the TsukiHime community helpful, safe, and welcoming. When utilizing the discussion sections on releases and news articles, please adhere to the following rules:
+
+No Spoilers: Do not post untagged spoilers for upcoming episodes, manga, or light novels. Ruining the series for others will result in moderation action.
+Be Respectful: Harassment, hate speech, and toxic behavior toward uploaders, fansubs, or other users are strictly prohibited.
+No Begging: Do not spam requests for specific uploads. If a file was skipped, politely asking if someone has a mirror is fine, but do not harass uploaders.
+Stay On Topic: Keep discussions relevant to the specific release, episode, or anime.
+Moderators reserve the right to delete comments, pin helpful information, or ban accounts that repeatedly violate these guidelines.
+
+Why "TsukiHime"?
+
+Credits & Thanks
+This platform exists entirely because of the open-source community, fansubbers, and generous supporters. We want to extend our deepest gratitude to:
+
+AnimeTosho.org – The spiritual godfather and profound inspiration for this platform.
+The Indexers – The source websites where countless files are discovered.
+Public Databases – AniList, MyAnimeList, and AniDB for maintaining the world's anime metadata.
+AnimeAPI.my.id – For making public database mapping a breeze.
+My Friend – For helping me finalize this project name and hearing me yap.
+The Seeders – The anonymous heroes who keep torrent swarms alive.
+Free File Hosts – For providing the infrastructure to distribute files globally.
+NekoBT & AnimeZ – For UI inspiration and community standards.
+Fansubbers & Encoders – The dedicated teams translating and releasing the content we all enjoy.
+-----------
+API Documentation
+Live from /openapi.json · Tsukihime beta-api 2.0.0
+
+Getting started
+Base URL is https://api.tsukihime.org; every path below is prefixed with /v1. Reads need no key and are cache-friendly (Cache-Control: public, s-maxage).
+List endpoints return a page envelope: { total, start, limit, error, results } — walk pages with limit (max 100) + offset.
+Torrent states are unprocessed, processing, completed, skipped, error; sources are 0=other, 1=Nyaa, 2=Sukebei, 3=NekoBT. IDs ≥ 1,000,000,000 are legacy AnimeTosho imports (watch for animetosho: true).
+Fair use: around 200 requests/minute per IP; slow down on 429 and honor Retry-After.
+Endpoints
+Torrents
+get/v1/torrents
+get/v1/torrents/{torrent_id}
+get/v1/torrents/btih/{btih}
+get/v1/torrents/nyaa/{eid}
+get/v1/torrents/nekobt/{eid}
+get/v1/torrents/tt/{eid}
+get/v1/torrents/sukebei/{eid}
+get/v1/torrents/{tid}/file/{fid}
+Search
+get/v1/search/torrents
+Animes
+get/v1/schedule
+get/v1/seadex
+get/v1/seadex/{anilist}
+get/v1/animes/{aid}/groups
+get/v1/animes
+get/v1/animes/mal/{mid}
+get/v1/animes/anilist/{aid}
+get/v1/animes/anidb/{aid}
+get/v1/animes/{anime_id}
+Episodes
+get/v1/animes/{aid}/episodes
+get/v1/animes/{aid}/episodes/{ep}
+Groups
+get/v1/groups
+get/v1/groups/{gid}
+get/v1/groups/{gid}/animes/{aid}
+get/v1/groups/{gid}/series
+System
+get/healthz
+get/metrics
+get/v1/stats
+Feeds
+get/feed/rss2
+get/feed
+get/feed/atom
+get/znab/torznab
+get/znab
+get/v1/sitemap/meta
+get/v1/sitemap/torrents
+get/v1/sitemap/animes
+get/v1/sitemap/groups
+Torrents
+Look up single releases by internal ID, info-hash, or upstream tracker ID. Detail responses include the anime, group, file list, and tracker stats. IDs at or above 1,000,000,000 are legacy AnimeTosho imports (flagged animetosho) whose files live under /tosho/.
+
+get
+/v1/torrents
+top
+List releases — newest first, filterable and paginated. Use it for browse pages and feeds.
+
+Parameter	In	Type	What to pass
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+state (optional)	query
+main_source (optional)	query
+is_adult (optional)	query
+has_nzb (optional)	query
+category (optional)	query		AnimeTosho category id
+anime_id (optional)	query
+group_id (optional)	query
+audiolang (optional)	query
+sublang (optional)	query
+sort_by (optional, default source_date)	query	string (^(source_date|added_date|totalsize)$)
+order (optional, default desc)	query	string (^(asc|desc)$)
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents?limit=50&offset=0&state=0&main_source=0&is_adult=0&has_nzb=0&category=0&anime_id=9528&group_id=199&audiolang=ja&sublang=en&sort_by=source_date&order=desc"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents?limit=50&offset=0&state=0&main_source=0&is_adult=0&has_nzb=0&category=0&anime_id=9528&group_id=199&audiolang=ja&sublang=en&sort_by=source_date&order=desc");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/{torrent_id}
+top
+One release with anime, group, files, and trackers. Use it for detail pages.
+
+Parameter	In	Type	What to pass
+torrent_id *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/26482"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/26482");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/btih/{btih}
+top
+Resolve a release by 40-char info-hash (with magnet fallback). Use it for hash search and redirects.
+
+Parameter	In	Type	What to pass
+btih *	path	string
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/btih/c2937bb295dfcd2339b791554d2d5831cd23f803"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/btih/c2937bb295dfcd2339b791554d2d5831cd23f803");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/nyaa/{eid}
+top
+Resolve a release by Nyaa ID. Use it for .n<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+eid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/nyaa/13686609250560"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/nyaa/13686609250560");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/nekobt/{eid}
+top
+Resolve a release by NekoBT ID. Use it for .k<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+eid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/nekobt/13686609250560"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/nekobt/13686609250560");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/tt/{eid}
+top
+Resolve a release by TokyoTosho ID. Use it for legacy links.
+
+Parameter	In	Type	What to pass
+eid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/tt/13686609250560"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/tt/13686609250560");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/sukebei/{eid}
+top
+Resolve a release by Sukebei ID. Use it for .s<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+eid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/sukebei/13686609250560"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/sukebei/13686609250560");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/torrents/{tid}/file/{fid}
+top
+Inspect one file inside a release (hashes, mediainfo, direct links, attachments). Use it for file-info dialogs.
+
+Parameter	In	Type	What to pass
+tid *	path	integer
+fid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/torrents/26482/file/35852"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/torrents/26482/file/35852");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+Search
+Full-text torrent search with OR (|), exclusions (-word), and exact phrases. Combine with audio/subtitle language, anime, group, or category filters.
+
+get
+/v1/search/torrents
+top
+Search releases by name, group, or show. Use it for the search bar and filtered browsing.
+
+Parameter	In	Type	What to pass
+q *	query	string	2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+audiolang (optional)	query
+sublang (optional)	query
+anime_id (optional)	query
+group_id (optional)	query
+category (optional)	query		AnimeTosho category id
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=50&offset=0&audiolang=ja&sublang=en&anime_id=9528&group_id=199&category=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=50&offset=0&audiolang=ja&sublang=en&anime_id=9528&group_id=199&category=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+Animes
+Browse the anime index or fetch one show with its releases. External-ID shortcuts (mal / anilist / anidb) resolve to the same records the site links to.
+
+get
+/v1/schedule
+top
+Airing Schedule
+
+Parameter	In	Type	What to pass
+days (optional, default 7)	query	integer (min 1)
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/schedule?days=7"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/schedule?days=7");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/seadex
+top
+Seadex Index
+
+Parameter	In	Type	What to pass
+limit (optional, default 48)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/seadex?limit=48&offset=0&q=Frieren"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/seadex?limit=48&offset=0&q=Frieren");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/seadex/{anilist}
+top
+Seadex Entry
+
+Parameter	In	Type	What to pass
+anilist *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/seadex/{anilist}"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/seadex/{anilist}");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/{aid}/groups
+top
+One show plus its releases, paginated. Use it for anime pages.
+
+Parameter	In	Type	What to pass
+aid *	path	integer
+limit (optional, default 40)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+sort (optional, default count_desc)	query	string
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/9528/groups?limit=40&offset=0&sort=count_desc&q=Frieren"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/9528/groups?limit=40&offset=0&sort=count_desc&q=Frieren");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes
+top
+List shows in the index. Use it for directory pages.
+
+Parameter	In	Type	What to pass
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+air_status (optional)	query
+is_movie (optional)	query
+q (optional)	query		Filter by title (prefix-leaning substring)
+sort (optional, default season)	query	string (^(alphabetical|last_updated|season)$)
+order (optional, default desc)	query	string (^(asc|desc)$)
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes?limit=50&offset=0&air_status=0&is_movie=0&q=Frieren&sort=season&order=desc"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes?limit=50&offset=0&air_status=0&is_movie=0&q=Frieren&sort=season&order=desc");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/mal/{mid}
+top
+Resolve a show by MyAnimeList ID. Use it for m<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+mid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/mal/21"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/mal/21");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/anilist/{aid}
+top
+Resolve a show by AniList ID. Use it for a<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+aid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/anilist/9528"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/anilist/9528");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/anidb/{aid}
+top
+Resolve a show by AniDB ID. Use it for d<ID> shortcut links.
+
+Parameter	In	Type	What to pass
+aid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/anidb/9528"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/anidb/9528");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/{anime_id}
+top
+One show plus its releases, paginated. Use it for anime pages.
+
+Parameter	In	Type	What to pass
+anime_id *	path	string
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/9528?limit=50&offset=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/9528?limit=50&offset=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+Episodes
+Episode lists and per-episode release batches for a show, including an uncategorised ('null') bucket.
+
+get
+/v1/animes/{aid}/episodes
+top
+Episode list for a show (only episodes that have releases). Use it for episode pickers.
+
+Parameter	In	Type	What to pass
+aid *	path	integer
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/9528/episodes"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/9528/episodes");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/animes/{aid}/episodes/{ep}
+top
+Releases for one episode, or the uncategorised bucket via 'null'. Use it for episode views.
+
+Parameter	In	Type	What to pass
+aid *	path	integer
+ep *	path	string
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/animes/9528/episodes/11?limit=50&offset=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/animes/9528/episodes/11?limit=50&offset=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+Groups
+Release groups and their torrents, optionally filtered to a single anime.
+
+get
+/v1/groups
+top
+List release groups. Use it for directory pages.
+
+Parameter	In	Type	What to pass
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+include_all (optional, default false)	query	boolean
+q (optional)	query		Filter by group name
+sort (optional, default alpha_asc)	query	string (^(count_desc|alpha_asc|alpha_desc)$)
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/groups?limit=50&offset=0&include_all=false&q=Frieren&sort=alpha_asc"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/groups?limit=50&offset=0&include_all=false&q=Frieren&sort=alpha_asc");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/groups/{gid}
+top
+One group plus its releases, paginated. Use it for group pages.
+
+Parameter	In	Type	What to pass
+gid *	path	integer
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/groups/199?limit=50&offset=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/groups/199?limit=50&offset=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/groups/{gid}/animes/{aid}
+top
+One show plus its releases, paginated. Use it for anime pages.
+
+Parameter	In	Type	What to pass
+gid *	path	integer
+aid *	path	integer
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/groups/199/animes/9528?limit=50&offset=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/groups/199/animes/9528?limit=50&offset=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/groups/{gid}/series
+top
+One group plus its releases, paginated. Use it for group pages.
+
+Parameter	In	Type	What to pass
+gid *	path	integer
+limit (optional, default 48)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/groups/199/series?limit=48&offset=0&q=Frieren"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/groups/199/series?limit=48&offset=0&q=Frieren");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+System
+Health and counters for monitoring, plus the JSON schema this page is rendered from.
+
+get
+/healthz
+top
+Liveness probe with DB status. Use it for uptime checks and load-balancer healthchecks.
+
+Try it — curl
+
+curl "https://api.tsukihime.org/healthz"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/healthz");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ …single object, no paging… }
+get
+/metrics
+top
+Cache hit-rate and size counters. Use it to tune TTLs and CDN rules.
+
+Try it — curl
+
+curl "https://api.tsukihime.org/metrics"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/metrics");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ …single object, no paging… }
+get
+/v1/stats
+top
+Platform totals: shows, files, and release states. Use it for dashboards and status pages.
+
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/stats"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/stats");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ …single object, no paging… }
+Feeds
+get
+/feed/rss2
+top
+Feed Rss2
+
+Parameter	In	Type	What to pass
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+anime_id (optional)	query
+group_id (optional)	query
+category (optional)	query
+audiolang (optional)	query
+sublang (optional)	query
+only_tor (optional)	query
+magnet_only (optional)	query
+only_nzb (optional)	query
+Try it — curl
+
+curl "https://api.tsukihime.org/feed/rss2?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/feed/rss2?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/feed
+top
+Feed Rss2
+
+Parameter	In	Type	What to pass
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+anime_id (optional)	query
+group_id (optional)	query
+category (optional)	query
+audiolang (optional)	query
+sublang (optional)	query
+only_tor (optional)	query
+magnet_only (optional)	query
+only_nzb (optional)	query
+Try it — curl
+
+curl "https://api.tsukihime.org/feed?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/feed?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/feed/atom
+top
+Feed Atom
+
+Parameter	In	Type	What to pass
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 50)	query	integer (min 1)	Page size, 1–100
+anime_id (optional)	query
+group_id (optional)	query
+category (optional)	query
+audiolang (optional)	query
+sublang (optional)	query
+only_tor (optional)	query
+magnet_only (optional)	query
+only_nzb (optional)	query
+Try it — curl
+
+curl "https://api.tsukihime.org/feed/atom?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/feed/atom?q=Frieren&limit=50&anime_id=9528&group_id=199&category=0&audiolang=ja&sublang=en&only_tor=0&magnet_only=0&only_nzb=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/znab/torznab
+top
+Znab
+
+Parameter	In	Type	What to pass
+t (optional)	query
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 75)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+aid (optional)	query
+aids (optional)	query
+gid (optional)	query
+gids (optional)	query
+tvdbid (optional)	query
+tmdbid (optional)	query
+malid (optional)	query
+myanimelistid (optional)	query
+imdbid (optional)	query
+kitsuid (optional)	query
+season (optional)	query
+ep (optional)	query
+cat (optional)	query
+apikey (optional)	query
+Try it — curl
+
+curl "https://api.tsukihime.org/znab/torznab?t=0&q=Frieren&limit=75&offset=0&aid=0&aids=0&gid=0&gids=0&tvdbid=0&tmdbid=0&malid=0&myanimelistid=0&imdbid=0&kitsuid=0&season=0&ep=0&cat=0&apikey=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/znab/torznab?t=0&q=Frieren&limit=75&offset=0&aid=0&aids=0&gid=0&gids=0&tvdbid=0&tmdbid=0&malid=0&myanimelistid=0&imdbid=0&kitsuid=0&season=0&ep=0&cat=0&apikey=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/znab
+top
+Znab
+
+Parameter	In	Type	What to pass
+t (optional)	query
+q (optional)	query		2+ characters; supports word | word, -word, "exact phrase"
+limit (optional, default 75)	query	integer (min 1)	Page size, 1–100
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+aid (optional)	query
+aids (optional)	query
+gid (optional)	query
+gids (optional)	query
+tvdbid (optional)	query
+tmdbid (optional)	query
+malid (optional)	query
+myanimelistid (optional)	query
+imdbid (optional)	query
+kitsuid (optional)	query
+season (optional)	query
+ep (optional)	query
+cat (optional)	query
+apikey (optional)	query
+Try it — curl
+
+curl "https://api.tsukihime.org/znab?t=0&q=Frieren&limit=75&offset=0&aid=0&aids=0&gid=0&gids=0&tvdbid=0&tmdbid=0&malid=0&myanimelistid=0&imdbid=0&kitsuid=0&season=0&ep=0&cat=0&apikey=0"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/znab?t=0&q=Frieren&limit=75&offset=0&aid=0&aids=0&gid=0&gids=0&tvdbid=0&tmdbid=0&malid=0&myanimelistid=0&imdbid=0&kitsuid=0&season=0&ep=0&cat=0&apikey=0");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/sitemap/meta
+top
+Sitemap Meta
+
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/sitemap/meta"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/sitemap/meta");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/sitemap/torrents
+top
+Sitemap Torrents
+
+Parameter	In	Type	What to pass
+offset (optional, default 0)	query	integer (min 0)	How many rows to skip
+limit (optional, default 45000)	query	integer (min 1)	Page size, 1–100
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/sitemap/torrents?offset=0&limit=45000"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/sitemap/torrents?offset=0&limit=45000");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/sitemap/animes
+top
+Sitemap Animes
+
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/sitemap/animes"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/sitemap/animes");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
+get
+/v1/sitemap/groups
+top
+Sitemap Groups
+
+Try it — curl
+
+curl "https://api.tsukihime.org/v1/sitemap/groups"
+Try it — JavaScript
+
+const r = await fetch("https://api.tsukihime.org/v1/sitemap/groups");
+const data = await r.json();
+console.log(data.total, data.results?.[0]);
+What comes back
+
+{ "total": 123, "start": 0, "limit": 30, "error": false, "results": [ … ] }
