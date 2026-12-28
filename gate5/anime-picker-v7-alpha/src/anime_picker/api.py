@@ -352,10 +352,17 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
                 animap_result = await asyncio.wait_for(animap.anisearch(
                     request.selected_anilist_id, expected_mal_id=expected_mal), timeout=15)
-                if (animap_result.status == ProviderStatus.OK
-                        and type(animap_result.anidb_id) is int and animap_result.anidb_id > 0
-                        and expected_mal is not None and animap_result.mal_id == expected_mal):
-                    anime_tosho_anidb_id = animap_result.anidb_id
+                safe_crosswalk_only = (
+                    animap_result.status == ProviderStatus.PARTIAL
+                    and bool(animap_result.warnings)
+                    and all(w.startswith("aniSearch record not present") or
+                            w.startswith("aniSearch metadata endpoint unavailable")
+                            for w in animap_result.warnings)
+                )
+                if (animap_result.status == ProviderStatus.OK or safe_crosswalk_only):
+                    if (type(animap_result.anidb_id) is int and animap_result.anidb_id > 0
+                            and expected_mal is not None and animap_result.mal_id == expected_mal):
+                        anime_tosho_anidb_id = animap_result.anidb_id
             except (asyncio.TimeoutError, ValueError, TypeError):
                 animap_result = None
 
