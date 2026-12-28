@@ -793,3 +793,15 @@ Synthetic resolver contract test added:
 - PR Run #366: SUCCESS، 173 passed على Python 3.14.10 خلال 0.56s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249434161
 - Gate 6 acceptance matrix: COMPLETE. حدود التحقق الحي تخص العينات الحالية ولا تعني ضمان ثبات جميع استجابات المزود مستقبلاً.
 - PR #1 يبقى Draft/open/unmerged. لم يتم الدمج أو الإغلاق. Gate 7 UI & Integration وGate 8 Regression & Release لم يبدآ، ولا يبدأ أي منهما دون موافقة المستخدم.
+
+
+15.27 بدء Gate 7 — UI & Integration — 2026-12-28
+- بدأ Gate 7 بعد موافقة المستخدم، على branch مستقل `gate7/ui-integration` انطلاقاً من Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`. لم يتم تعديل branch Gate 6 أو دمج PR #1.
+- أضيفت طبقة FastAPI: `/healthz` و`/api/providers/status` و`/api/meta/candidates` و`/api/search`.
+- أضيف ASGI entry point `anime_picker.main:app` وواجهة ويب أولية في `src/anime_picker/static/index.html`.
+- تدفق الهوية لا يختار تلقائياً: المستخدم يختار مرشح AniList، ثم يعاد التحقق من وجوده في نتيجة AniList الحية قبل البحث.
+- بحث NekoBT وTsukiHime يمر عبر SearchOrchestrator؛ إعداد NekoBT الاختياري يقرأ من server environment فقط.
+- SeaDex lookup مقيد بمعرف AniList المختار، والربط مع الإصدارات يستخدم BTIH الدقيق.
+- لا تدخل الإصدارات في ranking إلا عند وجود AniList ID صريح مطابق في metadata المصدر؛ generic IDs أو تطابق العنوان وحده لا يكفيان. الإصدارات الأخرى تظهر كـ unverified.
+- أضيفت اختبارات API وملف قبول Gate 7. جميع النتائج ما زالت بانتظار CI/browser validation.
+- تحديث workflow لتشغيل regression + live verification على فروع `gate7/**`.
