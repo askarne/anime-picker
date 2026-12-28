@@ -846,3 +846,13 @@ Synthetic resolver contract test added:
 - CSP بقيت غير مفعلة عمداً: الواجهة الحالية تحتوي inline style/script، ويجب externalize assets أو استخدام nonce/hash policy مع اختبار قبل فرض CSP.
 - تحديثات التنفيذ والاختبار والوثائق أُرسلت إلى gate7/ui-integration. يلزم CI على آخر HEAD قبل اعتماد G7 rate limiting كـ PASS.
 - لم يتم دمج PR #1 أو PR #2؛ Gate 7 ما زالت IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.32 إضافة اختبار متصفح حقيقي للواجهة — 2026-12-28
+- أضيف `scripts/browser_smoke.py` باستخدام Playwright Chromium.
+- الاختبار يفتح صفحة الواجهة عبر HTTP server، ينفذ Find candidates، ثم اختيار AniList صراحةً، ثم Search providers، ويتحقق من ظهور النتائج.
+- أضيف XSS regression probe بعنوان مرشح يحتوي نصاً يشبه HTML؛ يجب أن يبقى نصاً حرفياً دون إنشاء img أو تنفيذ onerror.
+- أضيف job مستقل `browser-smoke` إلى GitHub Actions لتثبيت Chromium وتشغيل التفاعل في متصفح headless.
+- حدود الإثبات: API responses mocked داخل اختبار المتصفح؛ هذا يثبت تفاعل DOM/browser وليس end-to-end مع FastAPI أو مزودي البيانات. يبقى live backend browser pass والمراجعة اليدوية للمتصفحات عملاً مفتوحاً.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy notes لشرح نطاق الاختبار وحدوده.
+- يلزم انتظار CI على workflow head الجديد. Gate 7 ما زالت IN PROGRESS؛ لا merge لـ PR #1 أو #2، ولا بدء Gate 8.
