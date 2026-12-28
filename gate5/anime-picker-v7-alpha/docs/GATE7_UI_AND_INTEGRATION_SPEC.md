@@ -20,17 +20,17 @@
 
 | ID | Requirement | Status |
 |---|---|---|
-| G7-01 | FastAPI app and health endpoint | Implemented; CI pending |
-| G7-02 | Candidate alternatives/reasons, no auto-confirm | Implemented; CI pending |
-| G7-03 | Search requires fresh, user-selected AniList candidate | Implemented; CI pending |
-| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | Implemented; CI pending |
-| G7-05 | Shared orchestrator and provider option isolation | Implemented; CI pending |
-| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | Implemented; CI pending |
+| G7-01 | FastAPI app and health endpoint | Implemented; regression PASS #372; follow-up CI pending |
+| G7-02 | Candidate alternatives/reasons, no auto-confirm | Implemented; regression PASS #372; follow-up CI pending |
+| G7-03 | Search requires fresh, user-selected AniList candidate | Implemented; regression PASS #372; follow-up CI pending |
+| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | Implemented; regression PASS #372; follow-up CI pending |
+| G7-05 | Shared orchestrator and provider option isolation | Implemented; regression PASS #372; follow-up CI pending |
+| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | Implemented; regression PASS #372; follow-up CI pending |
 | G7-07 | Safe DOM text rendering, no inline event handlers | Implemented; browser verification pending |
-| G7-08 | Per-provider status and partial-failure visibility | Implemented; CI pending |
-| G7-09 | No magnets, raw payloads, or credentials in public responses | Implemented; tests pending |
+| G7-08 | Per-provider status and partial-failure visibility | Implemented; regression PASS #372; follow-up CI pending |
+| G7-09 | No magnets, raw payloads, or credentials in public responses | Implemented; regression PASS #372; follow-up CI pending |
 | G7-10 | Bounded input validation | Implemented; tests pending |
-| G7-11 | Live UI/API and browser smoke | Not started |
+| G7-11 | Live UI/API and browser smoke | API test coverage added; browser automation/manual verification pending |
 | G7-12 | Deployment documentation and security review | Not started |
 
 ## Deliberate limitations
@@ -49,3 +49,13 @@
 4. Add launch/configuration/deployment guidance.
 5. Review CORS, host binding, rate limiting, and security headers before production.
 6. Record actual CI evidence in \`IMPLEMENTATION_STATUS.md\` and \`PROCESS.txt\`; do not close Gate 7 until every acceptance row passes.
+
+
+## CI checkpoint — first Gate 7 vertical slice
+
+- Run #372: https://github.com/askarne/anime-picker/actions/runs/52252056102
+- Python 3.14.10 regression: **180 passed in 0.97s**.
+- All four jobs passed: regression, live provider smoke, official AniDB crosswalk, and live Gate 5 EpisodeResolver manifest integration.
+- Live resolver remains NekoBT S02 10/10, TsukiHime S01 28/28, TsukiHime S02 10/10; OP3/ED3 remain extras.
+- Follow-up changes add homepage delivery verification, AniList rate-limit handling, package-data inclusion, and a non-fixed season selector. Their CI runs #375/#378 are pending at this checkpoint.
+- Gate 7 remains in progress; browser interaction and production security review are not yet accepted.
