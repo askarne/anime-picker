@@ -87,3 +87,30 @@ Still not implemented at Gate 2: live AniList response verification, persistence
 ## Gate 5 — Episode Resolver (candidate)
 
 Implemented conservative episode lookup, explicit numbering bindings and ambiguity handling. See `docs/EPISODE_RESOLVER.md`. Local test suite: 76 passed on the build environment; user Python 3.14 validation pending. No live API verification.
+
+
+## Gate 6 — Release Discovery & Ranking (implementation in progress)
+
+- Added conservative cross-provider deduplication. Valid 40-character hexadecimal and 32-character base32 BTIH values are canonicalized; distinct valid hashes are never merged merely because titles match.
+- Hashless candidates use an exact provider-independent fingerprint. Duplicate records retain source provider names, source URLs, and provider-specific IDs.
+- Ranking now requires an exact anime_identity match. Missing identity is not treated as a wildcard; non-positive sizes and invalid episode numbers are rejected from recommendations.
+- Smallest WEB remains WEB-only and is grouped by exact season, episode type, and episode number. No Blu-ray/OTHER fallback is permitted.
+- Smallest Blu-ray batch now requires a known season and a file manifest whose files all resolve to that same season. Unknown, missing, and multi-season manifests are diagnosed and excluded from the winner.
+- Best-overall ranking exposes a deterministic per-release explanation. SeaDex BEST, ALT, NONE, and UNMUXED remain distinct; UNMUXED is explicitly labelled as requiring processing.
+- Added provider status, candidate counts, rejection counts, batch diagnostics, SeaDex coverage, and deduplication conflict reporting to the ranking report.
+- Added focused Gate 6 acceptance tests for identity isolation, batch manifests, hash deduplication/provenance, distinct hashes, SeaDex states, and invalid sizes.
+- Added a GitHub Actions workflow targeting Python 3.14.10 for Gate 6 branch pushes and pull requests.
+
+### Gate 6 verification status
+
+- Implementation commits are present on gate6/release-discovery-ranking.
+- The test suite has NOT yet been executed in this environment. The new GitHub Actions run is the required next verification; do not mark Gate 6 complete until it passes on Python 3.14.10 and the Gate 1–5 regression suite remains green.
+- Live provider tests remain separate from deterministic offline tests and must not be represented as passing without evidence.
+
+### Remaining Gate 6 work
+
+1. Run the new Python 3.14.10 GitHub Actions workflow and fix any failures.
+2. Add end-to-end tests joining provider normalization, identity binding, Episode Resolver output, deduplication, and ranking.
+3. Confirm batch file manifests are populated by the upstream episode resolver/provider integration.
+4. Review provider-specific provenance collisions and hashless fingerprint behavior with representative fixtures.
+5. Update the accepted baseline test count only from an actual successful run.
