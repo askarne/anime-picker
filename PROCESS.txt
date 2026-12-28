@@ -908,3 +908,12 @@ Synthetic resolver contract test added:
 - الهدف كشف الحالة التي تعمل فيها الواجهة من source checkout لكن CSS/JS لا تدخل package distribution.
 - Workflow commit: 9655f06a565c1e225ba64c0aad76a0fea2ccc94f.
 - هذا الاختبار لا يثبت بعد؛ ينتظر Push/PR CI على workflow head الجديد.
+
+
+15.38 إضافة TrustedHostMiddleware — 2026-12-28
+- أضيف allowlist للمضيفين عبر Starlette TrustedHostMiddleware.
+- الإعداد المحلي الافتراضي: localhost,127.0.0.1,testserver؛ المتغير ANIME_PICKER_ALLOWED_HOSTS يقبل قائمة comma-separated من أسماء المضيفين المسموحة.
+- إذا كانت القائمة فارغة يفشل إنشاء التطبيق بدلاً من العمل دون حماية.
+- أضيف اختبار Host header يثبت رفض attacker.example وقبول localhost.
+- حدثت .env.example وGATE7_RUN_AND_DEPLOY.md وspec وImplementation Status.
+- CI على code commit 6f4460d7ec993634a032dd2a9bf6b58b47bbe612 والتحديثات التابعة مطلوب قبل اعتماد الحماية.
