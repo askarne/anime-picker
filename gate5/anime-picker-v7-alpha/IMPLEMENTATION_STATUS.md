@@ -147,3 +147,14 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 - Subsequent changes at `315661a` and `0aa1aea` update documentation only. Their CI runs are pending at the time of this update.
 - Current live endpoint smoke checks were not completed. NekoBT and TsukiHime detail endpoint shapes were reviewed against their published API documentation; no claim of successful live API requests is made.
 - The Gate 6 PR remains open, draft, and unmerged. The branch is four commits behind main by history, but the four main-only commits have no file diff from the common ancestor (the main restoration sequence); PR mergeability currently reports true.
+
+
+### Gate 6 current-head verification and acceptance review (2026-12-28)
+
+- Commit `817f284981c8de5d7062f463fc6853bb830928d6` adds three ranking-policy regression tests: TV/SPECIAL episode-type isolation, SeaDex/release-kind lexicographic priority, and seeder-before-size ordering within equal curation/release-kind groups.
+- GitHub Actions run #149 passed on Python 3.14.10: **130 passed in 0.42s**. Run: https://github.com/askarne/anime-picker/actions/runs/52219924562
+- The test log confirms the exact interpreter assertion and full pytest suite completed successfully.
+- The acceptance matrix is now recorded in `docs/GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md`. TV/SPECIAL and UNKNOWN episode types have direct coverage; dedicated OVA/ONA/MOVIE pairwise collision tests remain outstanding and are not marked passed.
+- Ranking policy is explicitly tested as lexicographic: SeaDex state → release kind → seeders → size, with deterministic tie-breaking. This is distinct from smallest-WEB and Blu-ray-batch selection.
+- Live provider smoke tests remain unverified. Published API documentation and offline adapter fixtures are not evidence of live availability.
+- PR #1 remains draft and unmerged. Gate 6 is not yet declared closed because the remaining acceptance items above are still open.
