@@ -9,6 +9,23 @@ from .deduplication import deduplicate_releases
 from .domain import EpisodeKey, ProviderResult, Release, ReleaseKind, SeaDexState
 
 
+def _public_provider_ids(release: Release) -> dict:
+    # Never serialize the raw provider payload: it may contain magnet/private_magnet,
+    # tracker credentials, or other fields that are not part of the public report.
+    safe_external_keys = {
+        "raw_episode_ids",
+        "raw_media_id",
+        "detail_enriched",
+        "episode_resolution",
+        "seadex_file_manifest",
+    }
+    safe_external = {
+        key: value for key, value in release.external_ids.items()
+        if key in safe_external_keys
+    }
+    return {**safe_external, **dict(release.provider_ids)}
+
+
 def _public(release: Release, *, explanation: str | None = None) -> dict:
     result = {
         "provider": release.provider,
@@ -24,7 +41,7 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "info_hash": release.info_hash,
         "page_url": release.page_url,
         "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
-        "provider_ids": {**dict(release.external_ids), **dict(release.provider_ids)},
+        "provider_ids": _public_provider_ids(release),
         "is_batch": release.is_batch,
         "resolved_episode_keys": [
             {
