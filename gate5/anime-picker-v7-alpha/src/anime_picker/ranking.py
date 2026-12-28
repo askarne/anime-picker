@@ -200,7 +200,7 @@ def build_ranked_report(
         if not web:
             continue
         ordered = sorted(web, key=lambda release: (
-            release.size_bytes, -max(0, release.seeders),
+            release.size_bytes, -_seeders(release),
             release.title.casefold(), release.provider.casefold(),
         ))
         winner = ordered[0]
