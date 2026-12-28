@@ -243,3 +243,17 @@ This section supersedes older statements above that say live provider smoke was 
 - The live smoke verifies source response shape and manifest integrity. It does not prove AniDB crosswalk correctness or fully bind the live manifests into Gate 5 resolver.
 - Frieren AniList season identities are verified against AniList pages: 154587 is S01/28 episodes; 182255 is S02/10 episodes. AniDB 18886 ↔ MAL 59978 ↔ AniList 182255 remains NOT VERIFIED because public third-party cross-reference evidence conflicts. Do not hardcode this crosswalk until an official AniDB XML resource match or independently authoritative mapping is obtained.
 - Gate 6 remains IN PROGRESS. Gate 7/8 have not started. PR #1 remains Draft/open/unmerged.
+
+
+### Frieren S02 resolver contract regression — 2026-12-28
+
+- Added a synthetic AniDB XML contract fixture for AniDB record ID 18886 with exact MAL resource ID 59978 and AniList candidate ID 182255.
+- Added an end-to-end contract test through `map_from_anidb_xml`, `EpisodeResolver`, and `resolve_batch_manifest`.
+- The test resolves S02E01..S02E10 only when explicit season-2 EpisodeBinding records are supplied; OP3/ED3 remain non-episode extras. A mismatched MAL ID is rejected.
+- The fixture's AniDB episode IDs (880001..880010) are synthetic test IDs, not real AniDB episode identifiers.
+- CI on code commit `c1377ff2b61e11c6475410b50e12b2037c023e3b`:
+  - Push run #296: **153 passed in 0.57s**, Python 3.14.10; live smoke 6/6.
+  - PR run #297: **success**, same test suite and live smoke.
+  - https://github.com/askarne/anime-picker/actions/runs/52239858775
+  - https://github.com/askarne/anime-picker/actions/runs/52239864841
+- This is a synthetic adapter/resolver contract test, not proof of the current live AniDB record or actual AniDB episode IDs. Production crosswalk remains provisional until the official AniDB XML response is verified.
