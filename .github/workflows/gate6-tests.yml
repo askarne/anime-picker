@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "gate6/**"
+      - "gate7/**"
     paths:
       - "gate5/anime-picker-v7-alpha/**"
       - "docs/**"
@@ -38,6 +39,25 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Verify exact Python version
         run: python -c "import sys; assert sys.version_info[:3] == (3, 14, 10), sys.version"
+      - name: Build wheel and verify packaged UI assets
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir /tmp/anime-picker-wheel
+          python - <<'PY'
+          import glob
+          import zipfile
+          wheels = glob.glob("/tmp/anime-picker-wheel/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = set(archive.namelist())
+          required = {
+              "anime_picker/static/index.html",
+              "anime_picker/static/app.css",
+              "anime_picker/static/app.js",
+          }
+          missing = sorted(required - names)
+          assert not missing, f"wheel is missing UI assets: {missing}"
+          print("PASS wheel package contains index.html, app.css, and app.js")
+          PY
       - name: Run full regression suite
         run: python -m pytest -q --junitxml=gate6-junit.xml
       - name: Upload regression result
@@ -48,6 +68,47 @@ jobs:
           path: gate5/anime-picker-v7-alpha/gate6-junit.xml
           if-no-files-found: ignore
           retention-days: 7
+
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install browser test dependencies
+        run: python -m pip install -e . playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run FastAPI browser integration smoke
+        run: python scripts/browser_smoke.py
+
+  live-browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install app and browser dependencies
+        run: python -m pip install -e . playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run live upstream browser journey
+        run: python scripts/live_browser_smoke.py
 
   live-provider-smoke:
     runs-on: ubuntu-latest

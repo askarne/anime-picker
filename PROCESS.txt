@@ -793,3 +793,267 @@ Synthetic resolver contract test added:
 - PR Run #366: SUCCESS، 173 passed على Python 3.14.10 خلال 0.56s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249434161
 - Gate 6 acceptance matrix: COMPLETE. حدود التحقق الحي تخص العينات الحالية ولا تعني ضمان ثبات جميع استجابات المزود مستقبلاً.
 - PR #1 يبقى Draft/open/unmerged. لم يتم الدمج أو الإغلاق. Gate 7 UI & Integration وGate 8 Regression & Release لم يبدآ، ولا يبدأ أي منهما دون موافقة المستخدم.
+
+
+15.27 بدء Gate 7 — UI & Integration — 2026-12-28
+- بدأ Gate 7 بعد موافقة المستخدم، على branch مستقل `gate7/ui-integration` انطلاقاً من Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`. لم يتم تعديل branch Gate 6 أو دمج PR #1.
+- أضيفت طبقة FastAPI: `/healthz` و`/api/providers/status` و`/api/meta/candidates` و`/api/search`.
+- أضيف ASGI entry point `anime_picker.main:app` وواجهة ويب أولية في `src/anime_picker/static/index.html`.
+- تدفق الهوية لا يختار تلقائياً: المستخدم يختار مرشح AniList، ثم يعاد التحقق من وجوده في نتيجة AniList الحية قبل البحث.
+- بحث NekoBT وTsukiHime يمر عبر SearchOrchestrator؛ إعداد NekoBT الاختياري يقرأ من server environment فقط.
+- SeaDex lookup مقيد بمعرف AniList المختار، والربط مع الإصدارات يستخدم BTIH الدقيق.
+- لا تدخل الإصدارات في ranking إلا عند وجود AniList ID صريح مطابق في metadata المصدر؛ generic IDs أو تطابق العنوان وحده لا يكفيان. الإصدارات الأخرى تظهر كـ unverified.
+- أضيفت اختبارات API وملف قبول Gate 7. جميع النتائج ما زالت بانتظار CI/browser validation.
+- تحديث workflow لتشغيل regression + live verification على فروع `gate7/**`.
+
+
+15.28 أول Gate 7 CI وتصحيح توقع diagnostics — 2026-12-28
+- Workflow run #370 و#371: اختبارات AniDB الرسمية وlive provider smoke نجحت؛ regression suite أظهرت فشلاً واحداً في test_api بسبب توقع input_candidates=1.
+- السلوك الفعلي صحيح: input_candidates=2 (كل نتائج المزودين) بينما eligible_candidates=1 فقط بعد exact AniList ID binding. تم تصحيح assertion ليختبر كلا العدادين، دون تغيير منطق المحرك.
+- Test correction commit: 0ed1c26b30398ddccd3bda56dda53076b560b0d6.
+- بقية Gate 7 acceptance ما زالت قيد التنفيذ، ولا يوجد إعلان اكتمال.
+
+
+15.29 Gate 7 vertical-slice CI PASS وفتح PR مستقل — 2026-12-28
+- Push run #372 على Gate 7 branch: SUCCESS؛ Python 3.14.10؛ **180 passed in 0.97s**؛ 4/4 jobs (regression، live provider smoke، official AniDB crosswalk، live manifest EpisodeResolver).
+- Live manifest results بقيت: NekoBT S02 10/10 مع OP3/ED3 extras؛ TsukiHime S01 28/28؛ TsukiHime S02 10/10.
+- تم فتح PR #2 Draft من `gate7/ui-integration` إلى `gate6/release-discovery-ranking`: https://github.com/askarne/anime-picker/pull/2
+- PR #1 Gate6 لم يتغير: ما زال Draft/open/unmerged.
+- أضيفت بعد ذلك معالجة AniList rate-limit في /api/search، تضمين static HTML ضمن package data، واختبار الصفحة الرئيسية، واختبار 503 عند rate-limit، وحقل موسم مرن 1–99 مع إظهار أسباب ترشيح الهوية.
+- CI follow-up runs #375/#378 قيد التنفيذ وقت التسجيل؛ لا تعتبر التغييرات الأخيرة متحققة حتى انتهاء تلك التشغيلات.
+- Gate 7 لا تزال IN PROGRESS؛ التحقق اليدوي/المتصفح، rate limiting، security headers/CSP، واختبار النشر ما زالت بنوداً مفتوحة.
+
+
+15.30 Gate 7 API hardening and final CI verification checkpoint — 2026-12-28
+- أضيف التعامل مع AniList rate-limit كـ HTTP 503 مع retry_after بدلاً من إرجاع 409 مضلل.
+- أضيفت package-data configuration لضمان تضمين static/index.html في package builds.
+- أضيفت اختبارات homepage، rate-limit، exact BTIH SeaDex enrichment، وsecurity headers الأساسية.
+- API الآن تعرض relation evidence للمرشحين، وتضيف headers: X-Content-Type-Options، X-Frame-Options، Referrer-Policy، Permissions-Policy.
+- تم تنزيل JUnit artifact والتحقق منه: **184 tests، failures=0، errors=0، 0.831s** على Python 3.14.10 في Run #384.
+- Run #383: https://github.com/askarne/anime-picker/actions/runs/52252608876 — 4/4 jobs SUCCESS.
+- Run #384: https://github.com/askarne/anime-picker/actions/runs/52252615622 — 4/4 jobs SUCCESS.
+- AniDB official crosswalk وlive provider smoke وlive EpisodeResolver manifest integration اجتازت التشغيلين؛ resolver 3/3 (NekoBT S02 10/10 + 2 extras، TsukiHime S01 28/28، TsukiHime S02 10/10).
+- Gate 7 لا تزال IN PROGRESS: لم يتم إجراء browser manual/automation pass بعد؛ rate limiting وCSP وproduction hardening لم تكتمل.
+- PR #2 يبقى Draft/open/unmerged؛ PR #1 يبقى Draft/open/unmerged.
+
+
+15.31 إضافة API rate limiting في Gate 7 — 2026-12-28
+- أضيف fixed-window limiter داخل FastAPI لمسارات `/api/*`، بمفتاح socket peer IP، دون الثقة في X-Forwarded-For أو أي forwarded headers.
+- الإعداد الافتراضي: 60 طلباً لكل 60 ثانية؛ المتغيران: `ANIME_PICKER_RATE_LIMIT` و`ANIME_PICKER_RATE_WINDOW_SECONDS`.
+- عند تجاوز الحد يعاد HTTP 429 مع Retry-After وX-RateLimit-Limit وX-RateLimit-Remaining. مسار /healthz خارج الحصة.
+- أضيف اختبار API يثبت السماح بالطلبات ضمن الحد، headers، رفض الطلب الثالث، واستثناء health.
+- حدثت وثائق التشغيل لتوضح أن limiter محلي لكل process ولا يغني عن reverse-proxy/distributed rate limiting، وأن forwarded IP headers لا تُقبل تلقائياً.
+- CSP بقيت غير مفعلة عمداً: الواجهة الحالية تحتوي inline style/script، ويجب externalize assets أو استخدام nonce/hash policy مع اختبار قبل فرض CSP.
+- تحديثات التنفيذ والاختبار والوثائق أُرسلت إلى gate7/ui-integration. يلزم CI على آخر HEAD قبل اعتماد G7 rate limiting كـ PASS.
+- لم يتم دمج PR #1 أو PR #2؛ Gate 7 ما زالت IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.32 إضافة اختبار متصفح حقيقي للواجهة — 2026-12-28
+- أضيف `scripts/browser_smoke.py` باستخدام Playwright Chromium.
+- الاختبار يفتح صفحة الواجهة عبر HTTP server، ينفذ Find candidates، ثم اختيار AniList صراحةً، ثم Search providers، ويتحقق من ظهور النتائج.
+- أضيف XSS regression probe بعنوان مرشح يحتوي نصاً يشبه HTML؛ يجب أن يبقى نصاً حرفياً دون إنشاء img أو تنفيذ onerror.
+- أضيف job مستقل `browser-smoke` إلى GitHub Actions لتثبيت Chromium وتشغيل التفاعل في متصفح headless.
+- حدود الإثبات: API responses mocked داخل اختبار المتصفح؛ هذا يثبت تفاعل DOM/browser وليس end-to-end مع FastAPI أو مزودي البيانات. يبقى live backend browser pass والمراجعة اليدوية للمتصفحات عملاً مفتوحاً.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy notes لشرح نطاق الاختبار وحدوده.
+- يلزم انتظار CI على workflow head الجديد. Gate 7 ما زالت IN PROGRESS؛ لا merge لـ PR #1 أو #2، ولا بدء Gate 8.
+
+
+15.33 إصلاح توقيت assertion في Playwright smoke — 2026-12-28
+- أول تشغيل browser-smoke في Push Run #401 وصل إلى تنفيذ المتصفح ونجح في عرض candidate وexplicit selection، لكنه فشل لأن الاختبار قرأ حالة #results فور الضغط قبل اكتمال fetch غير المتزامن.
+- الـ traceback حدد assertion مبكراً في الاختبار، وليس exception في واجهة التطبيق.
+- تم تعديل الاختبار لاستخدام Playwright wait_for(state="visible", timeout=5000) قبل assertion.
+- لا نعتبر browser smoke ناجحاً بعد؛ الإصلاح ينتظر CI جديداً على commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Regression job في Run #401 نجح؛ live provider smoke وAniDB crosswalk نجحا أيضاً. browser job الأول فشل كما هو موضح أعلاه؛ live manifest resolver كان قيد التنفيذ عند تسجيل هذه الملاحظة.
+
+
+15.34 نجاح Gate 7 rate-limit وPlaywright CI — 2026-12-28
+- تم إصلاح Playwright wait race في commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Push Run #408: SUCCESS، جميع الوظائف الخمس:
+  * regression: Python 3.14.10، **185 passed in 1.08s**، 27 warnings.
+  * browser-smoke: PASS — candidate search، explicit selection، search submission، result rendering، safe text rendering/XSS probe.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+  * live-manifest-episode-resolution: SUCCESS (3/3 manifests).
+- PR Run #409: SUCCESS، الوظائف الخمس كلها PASS، بما فيها browser-smoke.
+- API rate-limit test ضمن regression suite نجح؛ يثبت حد الطلبات و429 وRetry-After وheaders واستثناء health endpoint.
+- تم تحديث Gate7 spec وImplementation Status لتمييز browser smoke الذي يستخدم mocked API عن live FastAPI/provider E2E الذي لا يزال مطلوباً.
+- G7-11 حالياً PARTIAL: browser automation PASS، لكن live backend browser E2E والمراجعة اليدوية ما زالا مفتوحين.
+- Gate 7 تبقى IN PROGRESS. CSP وtrusted-host/proxy/reverse-proxy security review وmulti-worker distributed throttling ما زالت متطلبات نشر. لا merge لـ PR #1 أو #2، ولا Gate 8.
+
+
+15.35 إزالة inline assets وفرض CSP صارم — 2026-12-28
+- تم استخراج CSS وJavaScript من `static/index.html` إلى `static/app.css` و`static/app.js`.
+- الصفحة تحمل الملفات من نفس المصدر عبر /static، ولم تعد تحتوي inline style/script blocks.
+- أضيف Content-Security-Policy في FastAPI:
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`.
+- السياسة لا تستخدم unsafe-inline أو unsafe-eval.
+- أضيف API test يتحقق من تحميل CSS/JS ووجود CSP directives، وتم تعديل Playwright server ليخدم package root بحيث يعمل مسار /static/.
+- حدثت deployment notes وGate7 spec وImplementation Status.
+- هذا يغلق فجوة CSP على مستوى التطبيق بعد الاختبار، لكنه لا يغلق مراجعة الإنتاج: يلزم التحقق من reverse-proxy header precedence وtrusted hosts/proxy settings وملفات/تكاملات أي أصول مستقبلية.
+- CI على التغييرات الحالية قيد الانتظار؛ لا تُسجل CSP كـ PASS قبل نجاح Python + Playwright + live jobs على HEAD الجديد.
+
+
+15.36 تضمين CSS/JS في حزم التوزيع — 2026-12-28
+- بعد فصل الواجهة إلى app.css وapp.js، تبين أن package-data كان يشمل static/*.html فقط.
+- تم توسيع pyproject.toml ليشمل static/*.css وstatic/*.js أيضاً، حتى لا تعمل الواجهة في checkout وتتوقف بعد تثبيت wheel.
+- Commit: 66d7106e070c57ccc6266a4d9f9cd78df4c59473.
+- يجب أن يشمل CI التالي اختبار regression + Playwright، مع التأكد أن TestClient static routes تخدم الملفات من package source. فحص wheel install/build المستقل ما زال مطلوباً قبل الإنتاج.
+
+
+15.37 إضافة تحقق wheel لتغليف أصول الواجهة — 2026-12-28
+- أضيف workflow step يبني wheel من مشروع V7 ثم يفحص archive بأسماء الملفات المطلوبة:
+  * anime_picker/static/index.html
+  * anime_picker/static/app.css
+  * anime_picker/static/app.js
+- الهدف كشف الحالة التي تعمل فيها الواجهة من source checkout لكن CSS/JS لا تدخل package distribution.
+- Workflow commit: 9655f06a565c1e225ba64c0aad76a0fea2ccc94f.
+- هذا الاختبار لا يثبت بعد؛ ينتظر Push/PR CI على workflow head الجديد.
+
+
+15.38 إضافة TrustedHostMiddleware — 2026-12-28
+- أضيف allowlist للمضيفين عبر Starlette TrustedHostMiddleware.
+- الإعداد المحلي الافتراضي: localhost,127.0.0.1,testserver؛ المتغير ANIME_PICKER_ALLOWED_HOSTS يقبل قائمة comma-separated من أسماء المضيفين المسموحة.
+- إذا كانت القائمة فارغة يفشل إنشاء التطبيق بدلاً من العمل دون حماية.
+- أضيف اختبار Host header يثبت رفض attacker.example وقبول localhost.
+- حدثت .env.example وGATE7_RUN_AND_DEPLOY.md وspec وImplementation Status.
+- CI على code commit 6f4460d7ec993634a032dd2a9bf6b58b47bbe612 والتحديثات التابعة مطلوب قبل اعتماد الحماية.
+
+
+15.39 تحديد سعة مخزن rate limiter — 2026-12-28
+- أضيف حد أقصى افتراضي 4,096 client IP buckets لمنع نمو قاموس rate limiter بلا حد عند تغير عناوين المصدر.
+- عند بلوغ السعة يحذف أولاً buckets المنتهية؛ وإذا بقيت السعة ممتلئة يرفض عنوان IP الجديد مؤقتاً بـ429 وRetry-After بدلاً من تخصيص ذاكرة غير محدودة.
+- الإعداد الجديد: ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS؛ أضيف إلى .env.example ووثائق التشغيل.
+- Commit: 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1. CI مطلوب على آخر code/workflow head.
+
+
+15.40 تحقق CSP وwheel packaging على CI — 2026-12-28
+- Push Run #434: regression job SUCCESS؛ **186 passed in 0.58s** على Python 3.14.10؛ خطوة wheel صرحت PASS وتأكدت من وجود index.html وapp.css وapp.js داخل wheel؛ browser-smoke PASS؛ live provider smoke وAniDB crosswalk PASS.
+- PR Run #435: regression job SUCCESS؛ live provider smoke وAniDB crosswalk PASS؛ browser-smoke كان قيد الإنهاء عند تسجيل هذا السطر.
+- Push #428 وPR #429 (قبل TrustedHost update) اجتازا CSP/static asset regression: **186 passed in 0.89s** في Push #428، وbrowser smoke PASS في التشغيلين.
+- هذا يثبت تطبيق CSP والملفات الخارجية وتضمينها في wheel على CI. TrustedHostMiddleware وحدّ سعة rate limiter ما زالا ينتظران CI #438/#439.
+- live-manifest-episode-resolution في #434/#435 كان queued بعد نجاح dependencies؛ لا نعيد وصفه بأنه PASS في هذين التشغيلين حتى يكتمل.
+
+
+15.41 ترقية Playwright إلى FastAPI browser E2E — 2026-12-28
+- تم استبدال API route stubs في browser_smoke.py بتشغيل FastAPI الحقيقي داخل thread باستخدام Uvicorn.
+- Chromium يفتح / من التطبيق نفسه، يحمّل CSS/JS تحت CSP، ويرسل فعلياً POST /api/meta/candidates ثم POST /api/search.
+- AniList/NekoBT/TsukiHime/SeaDex في هذا الاختبار fake deterministic adapters؛ بذلك نختبر browser→FastAPI→orchestrator response path دون الاعتماد على استقرار الإنترنت الخارجي. live upstream provider smoke يبقى job منفصلاً.
+- الاختبار يتحقق من CSP header وsafe DOM text/XSS payload وexplicit identity selection ونتائج البحث وعدم وجود page errors.
+- تم تحديث browser-smoke workflow لتثبيت الحزمة وتشغيل Playwright ضد FastAPI، وتحديث وثائق النطاق كي لا توصف التجربة بأنها API route mocks.
+- Commit script: e3958afe52681baa6437a05bc93207dc2471d80f؛ workflow: f620e4845cfa896e89eb6ee34e691d8bf6cb4666.
+- هذا التعديل ينتظر CI جديداً؛ لا نعيد استخدام نجاح browser smoke السابق #408/#409 لإثبات هذه النسخة المعدلة من الاختبار.
+
+
+15.42 أول نجاح لـ FastAPI browser E2E وTrustedHost/rate-limiter capacity — 2026-12-28
+- Push Run #457 على workflow commit f620e4845cfa896e89eb6ee34e691d8bf6cb4666:
+  * regression: **187 passed in 1.01s** على Python 3.14.10؛ 31 warnings.
+  * wheel asset check: PASS (index.html/app.css/app.js موجودة في wheel).
+  * browser-smoke: PASS — Chromium يتصل بتطبيق FastAPI الحقيقي، يستخدم fake provider adapters، يرسل candidates/search عبر HTTP، ويتحقق من CSP وXSS-safe DOM وعدم وجود page errors.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+- هذه أول نتيجة ناجحة للاختبار بعد تحويله من API stubs إلى FastAPI real server؛ لا نخلط fake upstream adapters مع live provider job المنفصل.
+- TrustedHostMiddleware وbounded rate-limiter implementation موجودان في branch head اللاحق، لكن test job في #457 كان على commit سابق لتعديل max-client capacity؛ run #448/#449 مطلوب لتأكيد آخر limiter code.
+- live-manifest-episode-resolution في #457 ما زال queued عند تسجيل هذا التحديث؛ لا نسجلها PASS في #457 حتى اكتمالها.
+- PR Run #458 قيد الانتظار لتكرار التحقق على PR head.
+
+
+15.43 نتيجة CI لآخر limiter/TrustedHost commit — 2026-12-28
+- Push Run #448: all five jobs SUCCESS:
+  * Python 3.14.10 regression: **187 passed in 0.79s**، 31 warnings.
+  * Wheel assets: PASS.
+  * Browser smoke: PASS.
+  * Live provider smoke: PASS.
+  * Official AniDB crosswalk: PASS.
+  * Live manifest EpisodeResolver: PASS (3/3).
+- هذا التشغيل على commit 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1، ويشمل TrustedHostMiddleware واختبار Host header وحد سعة rate-limiter buckets.
+- PR Run #449: regression/browser/live provider/AniDB نجحت؛ live manifest resolver كان queued عند تسجيل هذه النتيجة. يلزم فحصه قبل اعتبار PR workflow كاملاً.
+- Run #457 نجح كذلك في browser E2E مع FastAPI الحقيقي وfake provider adapters، لكنه لا يحتوي تعديل max-client capacity الذي جاء لاحقاً؛ #448 يغطي آخر limiter source.
+
+
+15.44 اعتماد نتائج PR CI #468 وتحديث مصفوفة Gate 7 — 2026-12-28
+- تم فحص PR #2 ونتيجة Actions على الـhead المطابق: 8aed4cf7732bd7a5617ee37ac0f44c35fc192b87.
+- PR Run #468: SUCCESS في الوظائف الخمس: test، live-provider-smoke، browser-smoke، live-anidb-crosswalk، live-manifest-episode-resolution.
+- regression على Python 3.14.10: **187 passed in 0.85s** مع 31 warnings.
+- wheel verification: PASS؛ الملفات static/index.html وstatic/app.css وstatic/app.js موجودة داخل wheel.
+- Chromium browser E2E: PASS مع FastAPI الحقيقي وHTTP endpoints الحقيقية، وfake deterministic adapters لمزودي AniList/NekoBT/TsukiHime/SeaDex. تحقق الاختبار من explicit identity selection وsearch وCSP وXSS-safe DOM وعدم وجود page errors.
+- live-provider-smoke وAniDB official crosswalk وlive EpisodeResolver manifest integration: SUCCESS.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md وIMPLEMENTATION_STATUS.md بمصفوفة محدثة:
+  * G7-01 إلى G7-10 لها أدلة CI حالية.
+  * G7-07 browser automation PASS؛ manual cross-browser review ما زال مطلوباً.
+  * G7-11 PARTIAL: browser E2E يستخدم fake adapters؛ لم نربط بعد رحلة المتصفح بمزودات upstream الحية في اختبار واحد.
+  * G7-12 PARTIAL: إعدادات التطبيق موجودة، لكن production reverse-proxy/TLS/forwarded headers/distributed rate limiting/multi-worker/observability/privacy/retention/provider terms لم يتم التحقق منها.
+- PR #2 ما زال Draft/open/unmerged، PR #1 ما زال Draft/open/unmerged، ولا دمج أو إغلاق.
+- Gate 7 ما زالت IN PROGRESS؛ Gate 8 لم تبدأ.
+
+
+15.45 إصلاح تعارض Swagger UI مع CSP — 2026-12-28
+- أثناء مراجعة تكامل CSP اكتشفنا أن FastAPI Swagger UI وReDoc الافتراضيين يعتمدان على bootstrap inline؛ سياسة script-src/style-src 'self' تمنعهما، وبالتالي كان وصف /docs في تعليمات التشغيل غير دقيق.
+- تم تعطيل docs_url وredoc_url في FastAPI بدلاً من إضعاف CSP بإضافة unsafe-inline أو استثناء واسع.
+- بقي OpenAPI JSON متاحاً عبر /openapi.json لأدوات التوثيق الخارجية المتوافقة.
+- أضيف regression test يثبت أن /docs و/redoc غير متاحين وأن /openapi.json يعيد schema صحيحة.
+- حدثت تعليمات التشغيل لتوضح سبب تعطيل Swagger/ReDoc.
+- هذا إصلاح وقائي مستند إلى مراجعة سياسة CSP؛ CI على commit 564db4ae8f9033c1fc380ed31c52e1eddc698472 وما بعده مطلوب قبل اعتماده.
+
+
+15.46 إضافة رحلة متصفح مع مزودات upstream الحقيقية — 2026-12-28
+- أضيف scripts/live_browser_smoke.py لتشغيل تطبيق FastAPI الفعلي عبر Uvicorn باستخدام adapters الحقيقية (AniList/NekoBT/TsukiHime/SeaDex)، بدلاً من fake adapters.
+- Chromium يفتح الواجهة، يبحث عن Frieren في AniList، يختار مرشحاً بشكل صريح، ثم ينفذ /api/search عبر الواجهة.
+- يتحقق من ظهور حالتي NekoBT وTsukiHime في DOM، عدم ظهور magnet URI، وعدم وقوع page errors.
+- أضيف job مستقل live-browser-smoke في GitHub Actions. هذا يكمل deterministic browser regression (fake adapters) وlive provider smoke (اختبارات provider منفصلة) برحلة UI→FastAPI→upstream واحدة.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy docs. النتيجة لم تصدر بعد؛ CI مطلوب، وتبقى G7-11 PARTIAL إلى أن ينجح هذا job.
+
+
+15.47 نجاح live-upstream browser E2E — 2026-12-28
+- Push Run #485 وPR Run #486: job live-browser-smoke SUCCESS في التشغيلين.
+- Chromium استخدم تطبيق FastAPI الحقيقي والـ adapters الحقيقية: بحث AniList عن Frieren، اختيار مرشح صريح، تنفيذ /api/search، ظهور NekoBT وTsukiHime status في الواجهة، عدم عرض magnet URI، وعدم وجود page errors.
+- regression في Push #485: **188 passed in 1.06s**، 33 warnings، Python 3.14.10؛ wheel packaging PASS.
+- في التشغيلين نجحت كذلك fake-adapter browser regression وlive-provider-smoke وAniDB official crosswalk.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md لقبول G7-11 كـ PASS للـ automated live browser/API integration. manual cross-browser visual review تبقى متابعة جودة.
+- live-manifest EpisodeResolver job في #485/#486 كان queued عند تسجيل هذه النتيجة؛ لا نعلن workflow كاملاً حتى ينتهي. Run #468 السابق كان قد اجتاز resolver.
+- G7-12 لا تزال PARTIAL: مراجعة production reverse proxy/TLS/multi-worker/distributed throttling/observability/privacy/retention/provider terms ما زالت مطلوبة.
+
+
+15.48 اكتمال كل وظائف Push #485 وPR #486 — 2026-12-28
+- تم إعادة فحص التشغيلين بعد انتهاء jobs التابعة؛ جميع الوظائف الست في كليهما SUCCESS، بما فيها live-manifest-episode-resolution.
+- Push #485: live-browser-smoke PASS، browser-smoke PASS، live-provider-smoke PASS، test PASS، AniDB crosswalk PASS، live resolver PASS.
+- PR #486: الوظائف الست نفسها PASS.
+- resolver evidence في التشغيلين: NekoBT detail S02 resolved=10 + extras=2؛ TsukiHime detail S01 resolved=28 + extras=0؛ TsukiHime detail_s02 S02 resolved=10 + extras=0؛ الإجمالي 3/3 manifests.
+- بذلك أصبح G7-11 PASS على CI: browser E2E مع مزودات upstream الحقيقية، إضافة إلى fake-adapter regression وlive provider checks.
+- تم تصحيح ملاحظات spec وImplementation Status وdeployment notes التي كانت تشير إلى أن resolver ما زال queued.
+- G7-12 ما زالت PARTIAL ومحصورة في production deployment/security/operations review؛ Gate 7 لم تُغلق، ولا Gate 8.
+
+
+15.49 إضافة حد للتزامن وسياسة عدم التخزين المؤقت — 2026-12-28
+- أضيف threading.BoundedSemaphore غير حاجب لمسار /api/search؛ الافتراضي 4 طلبات بحث متزامنة لكل process.
+- إذا امتلأت السعة يعاد HTTP 503 مع Retry-After: 2 بدلاً من إنشاء طابور غير محدود.
+- الإعداد: ANIME_PICKER_SEARCH_MAX_CONCURRENCY، وأضيف إلى .env.example.
+- أضيف Cache-Control: no-store لكل استجابات /api/* لمنع تخزين بيانات الاستعلام والنتائج.
+- أضيف اختبار تزامن فعلي باستخدام طلبين متوازيين: الأول يشغل مزوداً بطيئاً، والثاني يجب أن يحصل على 503، ثم يكتمل الأول بـ200. كما أضيف assertion لسياسة no-store.
+- حدثت spec وImplementation Status وdeployment notes. CI على هذا التغيير ما زال مطلوباً.
+- الحماية per-process فقط؛ لا تزال حدود reverse proxy المشتركة مطلوبة عند تعدد workers.
+
+
+15.50 تصحيح ترتيب middleware لردود overload — 2026-12-28
+- أثناء مراجعة مسار overload وجدنا أن search_concurrency_limit كان يسبق security_headers وapi_rate_limit في ترتيب التنفيذ، ما قد يجعل استجابة 503 المبكرة تتجاوز بعض headers والحصة.
+- تم نقل تعريف concurrency middleware قبل rate-limit middleware حتى يكون ترتيب التنفيذ الفعلي: security headers → API rate limiter → search concurrency gate → route.
+- أضيفت assertions تثبت أن 503 الناتجة عن امتلاء السعة تحتوي CSP وCache-Control: no-store، بالإضافة إلى Retry-After.
+- التغيير ينتظر CI جديداً مع اختبار التزامن؛ لا نعتمد الحماية حتى نجاح الاختبار.
+
+
+15.51 نجاح اختبارات حدود السعة وترتيب middleware — 2026-12-28
+- اكتملت مراجعة Push Run #521 وPR Run #522 بعد أن كانا queued؛ جميع الوظائف الست في كلا التشغيلين انتهت SUCCESS.
+- Test job في Push #521: **189 passed, 35 warnings in 0.99s** على Python 3.14.10.
+- Test job في PR #522: **189 passed, 35 warnings in 1.16s** على Python 3.14.10.
+- بذلك اجتاز اختبار التزامن الجديد، بما فيه رفض الطلب الثاني بـ503 عند امتلاء semaphore، مع Retry-After وCSP وCache-Control: no-store assertions.
+- live-browser-smoke وbrowser-smoke وlive-provider-smoke وlive-anidb-crosswalk وlive-manifest-episode-resolution جميعها SUCCESS في Push #521 وPR #522.
+- مخرجات EpisodeResolver في هذه التشغيلات محفوظة ضمن job الناجح؛ لم يظهر فشل في أي من الوظائف الست.
+- روابط CI: Push https://github.com/askarne/anime-picker/actions/runs/52258071268 وPR https://github.com/askarne/anime-picker/actions/runs/52258078020.
+- أصبحت per-process capacity guardrails وmiddleware ordering مقبولة باختبارات CI. لا يعني ذلك اكتمال G7-12: لا تزال مراجعة reverse proxy/TLS/forwarded headers، shared/distributed throttling عند تعدد workers، observability، privacy/retention، provider terms، والتحقق التشغيلي على بيئة الإنتاج مطلوبة.
+- PR #2 بقي Draft/open/unmerged وmergeable؛ PR #1 لم يتغير. لم يتم دمج أو إغلاق أي PR. Gate 7 تبقى IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.52 مراجعة اتساق تعليمات التشغيل مع CSP — 2026-12-28
+- أثناء مراجعة deployment notes مقابل create_app() تم اكتشاف أن قسم Install/Run ما زال يقول إن Swagger UI متاح على /docs، بينما التطبيق يضبط docs_url=None وredoc_url=None عمداً للحفاظ على CSP الصارمة.
+- تم تصحيح التعليمات: /docs و/redoc معطلان عمداً، وOpenAPI JSON متاح عبر /openapi.json، مع إبقاء /healthz كفحص liveness.
+- تم تحديث Current status وLatest CI evidence في deployment notes لتوضيح أن live-upstream browser E2E أصبح متحققاً وأن أحدث CI هو Push #521/PR #522 (189 passed)، مع استمرار منع اعتماد production.
+- هذا توثيق تصحيحي فقط؛ لا تغيير في runtime code. G7-12 ما زالت تتطلب إعداد وفحص reverse proxy/TLS/forwarded headers، shared limits عند تعدد workers، observability، privacy/retention، وprovider terms.

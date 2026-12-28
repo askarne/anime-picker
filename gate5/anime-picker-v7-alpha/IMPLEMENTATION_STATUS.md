@@ -1,3 +1,11 @@
+# Gate 7 current status — 2026-12-28
+
+- Gate 7 started with user approval on 2026-12-28.
+- Working branch: `gate7/ui-integration`; base: Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`.
+- Initial vertical slice added: FastAPI app, ASGI entry point, browser UI, AniList candidate selection, NekoBT/TsukiHime orchestration, SeaDex lookup, exact-ID-only release eligibility, and API tests.
+- Latest PR head CI Run #468 passed all five jobs: Python 3.14.10, **187 tests passed in 0.85s** (31 warnings), wheel asset packaging, Chromium + real FastAPI browser E2E, live provider smoke, official AniDB crosswalk, and live EpisodeResolver manifest integration. API tests cover exact AniList gating, explicit candidate selection, SeaDex exact-BTIH enrichment, bounded rate limiting, CSP, TrustedHost rejection, homepage/assets, and no-magnet output. Production deployment review and live-upstream browser journey remain open. Gate 7 is **IN PROGRESS**, not complete.
+- Gate 6 branch and PR #1 remain unchanged; no merge or closure has been performed.
+
 # Anime Picker v7 — Implementation Status
 
 ## Current Gate 6 acceptance status — 2026-12-28
@@ -321,3 +329,130 @@ This section supersedes older statements above that say live provider smoke was 
 - PR Run #344: all four jobs SUCCESS; regression **157 passed in 0.35s**; provider smoke **6/6**; AniDB crosswalk PASS; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52248532547
 - Live resolver evidence artifacts: Push ID `18031515815`; PR ID `18030288018`. The Push artifact was downloaded and inspected; it contains the 10 NekoBT S02, 28 TsukiHime S01, and 10 TsukiHime S02 resolved AniDB episode IDs.
 - Gate 6 remaining work is the broader optional-field/type schema review; UI/API integration and release hardening remain Gate 7/8. PR #1 remains Draft/open/unmerged.
+
+
+## Gate 7 API rate-limit update — 2026-12-28
+
+- Added in-process per-peer-IP fixed-window throttling for `/api/*`, default 60 requests per 60 seconds.
+- Configuration: `ANIME_PICKER_RATE_LIMIT`, `ANIME_PICKER_RATE_WINDOW_SECONDS`.
+- Returns HTTP 429 with `Retry-After` and quota headers. `/healthz` is excluded. Forwarded IP headers are ignored.
+- Added API regression coverage for quota behavior and headers.
+- Deployment notes explicitly retain reverse-proxy/distributed rate limiting as a production requirement; in-memory counters are process-local.
+- CSP remains open pending externalization or nonce/hash-based treatment of inline UI assets.
+- Awaiting CI on this commit; Gate 7 remains IN PROGRESS.
+
+
+## Gate 7 browser automation — 2026-12-28
+
+- Added Playwright Chromium browser smoke covering candidate lookup, explicit selection, search submission, result rendering, and DOM text-safety/XSS regression behavior.
+- Added a dedicated GitHub Actions browser-smoke job. The browser test launches the real FastAPI app and exercises its HTTP endpoints with deterministic fake provider adapters; it verifies browser-to-API behavior but not live upstream provider connectivity.
+- CI has been configured; acceptance remains pending until the browser job and full workflow pass. Manual/live end-to-end validation remains open.
+
+
+## Gate 7 verification update — Playwright and API throttling — 2026-12-28
+
+- Added per-peer-IP API fixed-window throttling (default 60/60s) with 429/Retry-After and deterministic API regression coverage.
+- Push Run #408: all five jobs SUCCESS; Python 3.14.10 **185 passed in 1.08s** (27 warnings); Playwright Chromium UI smoke PASS; live provider smoke, official AniDB crosswalk, and live manifest resolver PASS.
+- PR Run #409: all five jobs SUCCESS, including Playwright browser smoke and all existing live/regression jobs.
+- Browser automation launches the real FastAPI app and uses its actual HTTP endpoints with deterministic fake adapters; it proves browser-to-API integration and DOM safety but not live upstream provider connectivity. Manual browser review remains pending.
+- API limiter is in-process and per worker; reverse-proxy/distributed throttling remains a production requirement. CSP and trusted-host/proxy deployment review remain open. Gate 7 is IN PROGRESS.
+
+
+## Gate 7 CSP update — 2026-12-28 (verification pending)
+
+- Externalized the UI CSS and JavaScript to `static/app.css` and `static/app.js`; no inline style/script blocks remain in index.html.
+- Added a restrictive same-origin Content-Security-Policy with no `unsafe-inline` or `unsafe-eval`.
+- Added tests for external asset delivery and CSP headers; Playwright smoke now serves the external asset paths.
+- Application-level CSP is implemented. Production reverse-proxy behavior, trusted-host/proxy configuration, and deployment-specific security review remain open. CI for this change is pending.
+
+
+## Gate 7 trusted-host hardening — 2026-12-28 (CI pending)
+
+- Added Starlette TrustedHostMiddleware with configurable exact host allowlist through `ANIME_PICKER_ALLOWED_HOSTS`.
+- Local default allows localhost, 127.0.0.1, and TestClient's testserver host. Empty allowlist fails application startup.
+- Added a regression test proving untrusted Host values are rejected and an allowed local host is accepted.
+- Added `ANIME_PICKER_ALLOWED_HOSTS` to `.env.example` and documented production configuration. CI is pending; Gate 7 remains IN PROGRESS.
+
+
+## Playwright integration scope correction — 2026-12-28
+
+- The browser smoke now starts the actual FastAPI application in-process and drives its HTTP endpoints from Chromium. AniList, NekoBT, TsukiHime, and SeaDex are deterministic fake adapters for this test.
+- This is a real browser-to-FastAPI integration test with mocked upstream provider boundaries, not an API-response stub. Live upstream provider smoke remains a separate CI job.
+
+
+## Latest Gate 7 verification — 2026-12-28
+
+- PR #2 exact head `8aed4cf7732bd7a5617ee37ac0f44c35fc192b87`; Run #468 all five jobs SUCCESS.
+- Regression: **187 passed in 0.85s**, 31 warnings, Python 3.14.10.
+- Wheel package contains `static/index.html`, `static/app.css`, and `static/app.js`.
+- Playwright Chromium PASS against the actual FastAPI app and HTTP endpoints, with deterministic fake provider adapters; CSP and XSS-safe DOM checks passed.
+- Live provider smoke, official AniDB crosswalk, and live manifest EpisodeResolver all PASS.
+- G7-01 through G7-10 have current CI evidence. G7-11 remains PARTIAL because the browser journey does not yet use live upstream adapters and manual cross-browser review is outstanding. G7-12 remains PARTIAL because production proxy/multi-worker/observability/privacy validation is not done.
+- Gate 7 remains IN PROGRESS; PR #2 remains Draft/open/unmerged; PR #1 remains Draft/open/unmerged. Gate 8 has not started.
+
+
+## Live-upstream browser journey — 2026-12-28 (CI pending)
+
+- Added a second Playwright job that starts the real FastAPI application with its actual upstream adapters and drives AniList candidate selection plus NekoBT/TsukiHime search in Chromium.
+- This complements the deterministic fake-adapter browser regression and the separate live provider contract smoke; it joins the real UI, backend, and upstream providers in one request journey.
+- It checks that both provider status records reach the browser, no magnet URI is rendered, and no page errors occur.
+- The new live browser job has not yet passed CI. G7-11 remains PARTIAL pending its result and stability review.
+
+
+## Live-upstream browser E2E — PASS checkpoint
+
+- Push Run #485 and PR Run #486 both passed `live-browser-smoke`: Chromium drove the real FastAPI app through AniList candidate selection and real NekoBT/TsukiHime search; provider statuses appeared in the browser, no magnet URI was rendered, and no page errors occurred.
+- The same runs passed deterministic browser smoke, live provider smoke, and official AniDB crosswalk. Push #485 regression: **188 passed in 1.06s**, 33 warnings; wheel packaging PASS.
+- G7-11 is now PASS for automated live browser/API integration. Manual cross-browser visual review remains a follow-up.
+- The dependent live-manifest EpisodeResolver jobs also completed SUCCESS in both runs: NekoBT S02 10/10 with 2 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
+- G7-12 remains PARTIAL: production proxy/TLS, multi-worker distributed throttling, observability, privacy/retention, and provider-terms validation remain outstanding.
+
+
+## Per-process capacity and cache guardrails — CI pending
+
+- Added a non-blocking semaphore limiting concurrent `/api/search` work to 4 requests per process by default; saturated requests receive HTTP 503 with `Retry-After: 2`.
+- Added `ANIME_PICKER_SEARCH_MAX_CONCURRENCY` to .env.example and deployment documentation.
+- API responses now send `Cache-Control: no-store`.
+- Added a concurrency regression test using two simultaneous TestClient requests and a no-store header assertion. CI must pass before this change is accepted.
+- Multi-worker admission control and reverse-proxy rate limiting remain production requirements.
+
+
+## Capacity guardrails — CI PASS
+
+- Push Run #521 and PR Run #522 both completed all six jobs successfully.
+- Python 3.14.10 regression: 189 passed, 35 warnings (0.99s on Push; 1.16s on PR).
+- The concurrency test verifies that the first search request completes and an overlapping request is rejected with HTTP 503, `Retry-After: 2`, CSP, and `Cache-Control: no-store`.
+- Deterministic browser smoke, live-upstream browser smoke, live provider smoke, AniDB crosswalk, and live manifest EpisodeResolver also passed in both runs.
+- Per-process guardrails are CI-verified. Shared multi-worker admission control, reverse-proxy/TLS/forwarded-header behavior, observability, privacy/retention, and provider terms still require production review.
+- Gate 7 remains IN PROGRESS; Gate 8 has not started.
+
+
+## AniList-scoped native provider lookup — 2026-12-28 (local verification pending)
+
+- NekoBT adapter now resolves media_id through /api/v1/media/resolve?id=anilist-{id} and accepts it only when the returned anilist_id exactly matches the selected AniList ID.
+- TsukiHime adapter now resolves its numeric anime ID through /v1/animes/anilist/{id} and validates the response's anilist field before accepting id.
+- /api/search resolves both provider-native IDs before torrent search. Each provider is searched only when its mapping is confirmed; mapping failure suppresses that provider's unscoped search and reports it as UNAVAILABLE.
+- NekoBT receives the resolved media_id; TsukiHime receives the resolved anime_id. Existing downstream AniList identity verification remains mandatory before ranking.
+- Provider query term selection now chooses a compact informative title token (for the observed Frieren case, Frieren) to avoid full-title suffix matching misses. The native provider ID filter remains the scope boundary.
+- Added adapter tests for both resolver response shapes and mismatched-ID rejection; added API tests for provider option scoping, fail-closed behavior, and title-token selection.
+- The updated source is on gate7/ui-integration; the existing Draft PR #2 remains open and unmerged.
+- CI status checks have not yet appeared for the connector-authored commits. The local Python 3.14.10 regression suite and live browser/provider journey must be run after pulling the branch before this change is accepted.
+- Important: provider ID resolution failures intentionally do not trigger broad title-only searches. No ranking or identity-verification threshold was relaxed.
+
+
+### Provider query token script correction — 2026-12-28
+
+- Live diagnostics confirmed both upstream provider endpoints return Frieren S02 releases when queried with the resolved native IDs and the Latin query token Frieren.
+- The prior token extractor used a Unicode character class, allowing the Japanese native title to contribute a long token that could outrank the Latin/Romaji search term. This caused a mismatch with provider search behavior despite correct provider-native ID scoping.
+- Updated provider query token extraction to ASCII alphanumeric tokens. Provider-native ID filters remain mandatory, and exact AniList identity verification remains unchanged.
+- Extended the Frieren API regression fixture with the Japanese native title so the expected provider query remains Frieren.
+- Local regression and live API verification are pending after pulling this commit. No PR was merged and no identity/ranking safeguards were relaxed.
+
+
+## Gate 7 provider diagnostics and exact-BTIH manifest enrichment — 2026-12-28
+
+- Provider diagnostics now distinguish operational failures (RATE_LIMITED, AUTH_REQUIRED, UNAVAILABLE, INVALID_SCHEMA, ERROR) from PARTIAL results. PARTIAL remains visible in provider status and is exposed through `provider_partial_present`; it no longer sets `provider_failure_present` by itself.
+- Cross-provider manifest promotion is restricted to duplicate records with the same canonical BTIH and no known metadata conflicts. The target and source must both be batch releases with matching positive aggregate size, season, and episode type; the source manifest must have non-empty paths, positive file sizes, a byte sum equal to the release size, a matching declared file count when present, and contiguous offsets when offsets are supplied.
+- Manifest metadata is copied without inventing file paths, episode numbers, or mappings. Hashless records are not cross-enriched. Incomplete manifests remain unavailable and continue to be rejected by the ranking integrity checks.
+- Added regression tests for PARTIAL versus operational failure diagnostics, valid exact-BTIH manifest promotion, incomplete manifest rejection, and no hashless promotion. The hashless case remains two separate records because the manifest participates in the exact metadata fingerprint.
+- Changes are on `gate7/ui-integration`; PR #2 remains Draft/open/unmerged. CI verification for the final branch head is pending.

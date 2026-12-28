@@ -1,0 +1,301 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from fastapi.testclient import TestClient
+from anime_picker.api import create_app
+from anime_picker.domain import ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
+from anime_picker.providers.anilist import AniListCandidate, AniListLookup, AniListTitle
+from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+class FakeAniList:
+    async def search(self, query):
+        return AniListLookup(ProviderStatus.OK, query, candidates=[
+            AniListCandidate(101, (ExternalId("anilist", "101"),), AniListTitle(romaji="Example Anime", english="Example Anime"), format="TV", season_year=2024, episodes=12),
+            AniListCandidate(202, (ExternalId("anilist", "202"),), AniListTitle(romaji="Example Anime 2", english="Example Anime 2"), format="TV", season_year=2025, episodes=12),
+        ])
+
+class FakeProvider:
+    def __init__(self, name, items):
+        self.name, self.items, self.calls = name, items, []
+        self.resolution_calls = []
+    async def resolve_media_id(self, anilist_id):
+        self.resolution_calls.append(("media", anilist_id))
+        return f"media-{anilist_id}"
+    async def resolve_anime_id(self, anilist_id):
+        self.resolution_calls.append(("anime", anilist_id))
+        return str(anilist_id + 1000)
+    async def search(self, query, **options):
+        self.calls.append((query, options))
+        return ProviderResult(self.name, ProviderStatus.OK, items=list(self.items))
+
+class FakeSeaDex:
+    async def lookup(self, anilist_id):
+        return SeaDexLookup(ProviderStatus.EMPTY, anilist_id)
+
+def make_client(releases=None):
+    rows = releases or []
+    nekobt, tsukihime = FakeProvider("nekobt", rows[:1]), FakeProvider("tsukihime", rows[1:])
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": tsukihime, "seadex": FakeSeaDex()})
+    return TestClient(app), nekobt, tsukihime
+
+def test_anilist_id_extraction_recurses_through_nested_arrays():
+    from anime_picker.api import _anilist_ids
+
+    assert _anilist_ids({
+        "data": [{"metadata": [{"anilist_id": "182255"}]}, {"anilist_ids": [101, "202"]}]
+    }) == {101, 202, 182255}
+    assert _anilist_ids({"anilist_id": True, "anilist_ids": [0, -1, "invalid"]}) == set()
+
+
+def test_health_and_provider_status():
+    client, _, _ = make_client()
+    assert client.get("/healthz").json()["status"] == "ok"
+    assert client.get("/api/providers/status").json() == {"providers": []}
+
+def test_candidates_return_alternatives_without_auto_confirmation():
+    client, _, _ = make_client()
+    payload = client.post("/api/meta/candidates", json={"query": "Example Anime"}).json()
+    assert payload["status"] in {"NEEDS_CONFIRMATION", "AMBIGUOUS"}
+    assert len(payload["candidates"]) == 2
+
+def test_search_rejects_candidate_not_in_current_anilist_results():
+    client, _, _ = make_client()
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 999})
+    assert response.status_code == 409
+
+def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
+    verified = Release("nekobt", "Example Anime S01E01 WEB-DL", 1000,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="a" * 40,
+        external_ids={"raw": {"media": {"anilist_id": 101}}})
+    unverified = Release("tsukihime", "Example Anime S01E01 WEB-DL", 900,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="b" * 40,
+        external_ids={"raw": {"anime": {"id": 101}}})
+    client, nekobt, tsukihime = make_client([verified, unverified])
+    response = client.post("/api/search", json={"query": "Example Anime",
+        "selected_anilist_id": 101, "season_number": 1})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["identity"]["identity_key"] == "anilist:101"
+    assert payload["report"]["diagnostics"]["input_candidates"] == 2
+    assert payload["report"]["diagnostics"]["eligible_candidates"] == 1
+    assert len(payload["unverified_releases"]) == 1
+    assert payload["unverified_releases"][0]["identity_verified"] is False
+    assert len(payload["report"]["best_overall"]) == 1
+    assert payload["report"]["best_overall"][0]["provider"] == "nekobt"
+    assert "magnet" not in response.text
+    assert nekobt.calls and tsukihime.calls
+    assert nekobt.calls[0][1]["media_id"] == "media-101"
+    assert tsukihime.calls[0][1]["anime_id"] == "1101"
+    assert nekobt.resolution_calls == [("media", 101)]
+    assert tsukihime.resolution_calls == [("anime", 101)]
+
+def test_provider_options_are_isolated():
+    client, nekobt, tsukihime = make_client([])
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 200
+    assert nekobt.calls[0][1].get("limit") == 30
+    assert "ssid" not in nekobt.calls[0][1]
+    assert nekobt.calls[0][1]["media_id"] == "media-101"
+    assert tsukihime.calls[0][1].get("limit") == 30
+    assert "ssid" not in tsukihime.calls[0][1]
+    assert tsukihime.calls[0][1]["anime_id"] == "1101"
+
+def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
+    class NoResolver:
+        def __init__(self, name):
+            self.name = name
+            self.called = False
+        async def search(self, query, **options):
+            self.called = True
+            raise AssertionError("unscoped search must never run")
+
+    nekobt, tsukihime = NoResolver("nekobt"), NoResolver("tsukihime")
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": tsukihime, "seadex": FakeSeaDex()})
+    response = TestClient(app).post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101
+    })
+    assert response.status_code == 200
+    assert nekobt.called is False
+    assert tsukihime.called is False
+    statuses = {item["provider"]: item for item in response.json()["provider_status"]}
+    assert statuses["nekobt"]["status"] == "UNAVAILABLE"
+    assert statuses["tsukihime"]["status"] == "UNAVAILABLE"
+    assert "unscoped search suppressed" in statuses["nekobt"]["error"]
+    assert "unscoped search suppressed" in statuses["tsukihime"]["error"]
+
+
+def test_provider_query_uses_specific_title_token_without_dropping_identity_scope():
+    from anime_picker.api import _provider_search_query
+
+    candidate = AniListCandidate(
+        182255, (ExternalId("anilist", "182255"),),
+        AniListTitle(romaji="Sousou no Frieren 2nd Season",
+                     english="Frieren: Beyond Journey's End Season 2",
+                     native="葬送のフリーレン 第2期"),
+        format="TV",
+    )
+    assert _provider_search_query("Sousou no Frieren 2nd Season", candidate) == "Frieren"
+
+
+def test_search_rejects_invalid_selected_anilist_id():
+    client, _, _ = make_client()
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 0})
+    assert response.status_code == 422
+
+def test_candidates_reject_invalid_query_length():
+    client, _, _ = make_client()
+    response = client.post("/api/meta/candidates", json={"query": "x"})
+    assert response.status_code == 422
+
+
+def test_homepage_serves_the_browser_ui():
+    client, _, _ = make_client()
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Anime Picker" in response.text
+    assert "Find candidates" in response.text
+
+
+class UnavailableAniList:
+    async def search(self, query):
+        return AniListLookup(ProviderStatus.RATE_LIMITED, query, error="rate limited", retry_after_seconds=3)
+
+
+def test_search_surfaces_anilist_rate_limit_as_service_unavailable():
+    app = create_app(provider_bundle={"anilist": UnavailableAniList(),
+        "nekobt": FakeProvider("nekobt", []), "tsukihime": FakeProvider("tsukihime", []),
+        "seadex": FakeSeaDex()})
+    client = TestClient(app)
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "RATE_LIMITED"
+    assert response.json()["detail"]["retry_after_seconds"] == 3
+
+
+class CuratedSeaDex:
+    async def lookup(self, anilist_id):
+        return SeaDexLookup(ProviderStatus.OK, anilist_id, entries=[
+            SeaDexEntry("entry-101", anilist_id, (
+                SeaDexTorrent("torrent-101", info_hash="a" * 40, is_best=True),
+            )),
+        ])
+
+
+def test_search_applies_seadex_only_by_exact_btih_after_identity_confirmation():
+    release = Release("nekobt", "Example Anime S01E01 WEB-DL", 1000,
+        release_kind=ReleaseKind.WEB, season_number=1, episodes=[1], info_hash="a" * 40,
+        external_ids={"raw": {"media": {"anilist_id": 101}}})
+    nekobt = FakeProvider("nekobt", [release])
+    app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
+        "tsukihime": FakeProvider("tsukihime", []), "seadex": CuratedSeaDex()})
+    client = TestClient(app)
+    response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
+    assert response.status_code == 200
+    assert response.json()["report"]["best_overall"][0]["seadex_state"] == "BEST"
+
+
+def test_homepage_sets_baseline_security_headers():
+    client, _, _ = make_client()
+    response = client.get("/")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+def test_api_rate_limit_is_per_ip_and_returns_retry_after(monkeypatch):
+    monkeypatch.setenv("ANIME_PICKER_RATE_LIMIT", "2")
+    monkeypatch.setenv("ANIME_PICKER_RATE_WINDOW_SECONDS", "60")
+    client, _, _ = make_client()
+    first = client.get("/api/providers/status")
+    second = client.get("/api/providers/status")
+    third = client.get("/api/providers/status")
+    assert first.status_code == 200
+    assert first.headers["x-ratelimit-limit"] == "2"
+    assert first.headers["x-ratelimit-remaining"] == "1"
+    assert first.headers["cache-control"] == "no-store"
+    assert second.status_code == 200
+    assert second.headers["x-ratelimit-remaining"] == "0"
+    assert third.status_code == 429
+    assert int(third.headers["retry-after"]) >= 1
+    assert third.headers["x-ratelimit-remaining"] == "0"
+    # Health checks are deliberately outside the API quota.
+    assert client.get("/healthz").status_code == 200
+
+
+def test_ui_assets_are_external_and_strict_csp_is_enforced():
+    client, _, _ = make_client()
+    page = client.get("/")
+    css = client.get("/static/app.css")
+    js = client.get("/static/app.js")
+    assert page.status_code == css.status_code == js.status_code == 200
+    assert '<style>' not in page.text
+    assert '<script>' not in page.text
+    assert 'src="/static/app.js" defer' in page.text
+    assert 'href="/static/app.css"' in page.text
+    policy = page.headers["content-security-policy"]
+    assert "default-src 'self'" in policy
+    assert "script-src 'self'" in policy
+    assert "style-src 'self'" in policy
+    assert "object-src 'none'" in policy
+    assert "frame-ancestors 'none'" in policy
+    assert "unsafe-inline" not in policy
+    assert "unsafe-eval" not in policy
+    assert "Content-Security-Policy" in js.headers
+
+
+def test_api_rejects_untrusted_host_header():
+    client, _, _ = make_client()
+    rejected = client.get("/healthz", headers={"host": "attacker.example"})
+    accepted = client.get("/healthz", headers={"host": "localhost"})
+    assert rejected.status_code == 400
+    assert accepted.status_code == 200
+
+
+def test_openapi_schema_remains_available_without_csp_blocked_swagger_ui():
+    client, _, _ = make_client()
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200
+    assert schema.json()["info"]["title"] == "Anime Picker API"
+
+
+def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
+    monkeypatch.setenv("ANIME_PICKER_SEARCH_MAX_CONCURRENCY", "1")
+    started = Event()
+
+    class SlowProvider:
+        def __init__(self, name):
+            self.name = name
+
+        async def resolve_media_id(self, anilist_id):
+            return "s-test"
+
+        async def resolve_anime_id(self, anilist_id):
+            return "284"
+
+        async def search(self, query, **options):
+            started.set()
+            await asyncio.sleep(0.35)
+            return ProviderResult(self.name, ProviderStatus.EMPTY, items=[])
+
+    app = create_app(provider_bundle={
+        "anilist": FakeAniList(),
+        "nekobt": SlowProvider("nekobt"),
+        "tsukihime": SlowProvider("tsukihime"),
+        "seadex": FakeSeaDex(),
+    })
+    first_client, second_client = TestClient(app), TestClient(app)
+    payload = {"query": "Example Anime", "selected_anilist_id": 101}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(first_client.post, "/api/search", json=payload)
+        assert started.wait(timeout=3)
+        rejected = second_client.post("/api/search", json=payload)
+        assert rejected.status_code == 503
+        assert rejected.headers["retry-after"] == "2"
+        assert rejected.headers["content-security-policy"].startswith("default-src 'self'")
+        assert rejected.headers["cache-control"] == "no-store"
+        assert first.result(timeout=5).status_code == 200

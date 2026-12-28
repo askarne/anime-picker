@@ -10,6 +10,33 @@ class TsukiHimeProvider(HttpProvider):
     name = "tsukihime"
     BASE = "https://api.tsukihime.org/v1"
 
+    async def resolve_anime_id(self, anilist_id: int) -> str | None:
+        """Resolve TsukiHime's numeric anime ID from an exact AniList ID.
+
+        The mapping response is accepted only when it confirms the requested
+        AniList ID. Failure never falls back to an unfiltered torrent search.
+        """
+        if isinstance(anilist_id, bool) or int(anilist_id) <= 0:
+            return None
+        try:
+            response = await self.client.get(f"{self.BASE}/animes/anilist/{int(anilist_id)}")
+            if response.status_code == 429:
+                return None
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+        if not isinstance(payload, dict):
+            return None
+        try:
+            returned_anilist = int(payload.get("anilist"))
+            provider_id = int(payload.get("id"))
+        except (TypeError, ValueError):
+            return None
+        if returned_anilist != int(anilist_id) or provider_id <= 0:
+            return None
+        return str(provider_id)
+
     async def search(self, query: str, *, limit: int = 50, offset: int = 0, anime_id: str | None = None,
                      group_id: str | None = None, audiolang: str | None = None, sublang: str | None = None) -> ProviderResult:
         params: dict[str, Any] = {"q": query[:200], "limit": min(max(int(limit), 1), 100), "offset": max(0, int(offset))}
@@ -69,9 +96,19 @@ class TsukiHimeProvider(HttpProvider):
                 return
             merged = dict(release.external_ids.get("raw") or {})
             merged.update(detail)
+            # Preserve detail metadata for exact identity checks and later
+            # provenance use, even when this provider has no usable file list.
+            # The raw payload is never serialized by the public API.
+            release.external_ids["raw"] = merged
+            if not detail["files"]:
+                warnings.append(f"batch {provider_id}: detail endpoint returned an empty file manifest")
+                return
             enriched = normalize_release(self.name, merged)
-            if enriched is None or not enriched.files:
-                warnings.append(f"batch {provider_id}: file manifest could not be normalized")
+            if enriched is None:
+                warnings.append(f"batch {provider_id}: detail metadata could not be normalized (missing release title)")
+                return
+            if not enriched.files:
+                warnings.append(f"batch {provider_id}: detail file entries could not be normalized")
                 return
             release.files = enriched.files
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")

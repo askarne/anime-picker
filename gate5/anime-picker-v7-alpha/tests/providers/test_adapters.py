@@ -6,6 +6,56 @@ from anime_picker.ranking import build_ranked_report
 from anime_picker.providers import TsukiHimeProvider, NekoBTProvider
 
 @pytest.mark.asyncio
+async def test_nekobt_resolves_media_id_from_exact_anilist_identity():
+    seen = {}
+    def handler(request):
+        seen["path"] = request.url.path
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json={"error": False, "data": {
+            "media_id": "s462", "anilist_id": 182255
+        }})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    resolved = await NekoBTProvider(client).resolve_media_id(182255)
+    assert resolved == "s462"
+    assert seen["path"] == "/api/v1/media/resolve"
+    assert seen["params"] == {"id": "anilist-182255"}
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_nekobt_rejects_mismatched_anilist_resolution():
+    def handler(request):
+        return httpx.Response(200, json={"error": False, "data": {
+            "media_id": "s999", "anilist_id": 999
+        }})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    assert await NekoBTProvider(client).resolve_media_id(182255) is None
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_resolves_numeric_id_from_exact_anilist_identity():
+    seen = {}
+    def handler(request):
+        seen["path"] = request.url.path
+        return httpx.Response(200, json={"id": 284, "anilist": 182255})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    resolved = await TsukiHimeProvider(client).resolve_anime_id(182255)
+    assert resolved == "284"
+    assert seen["path"] == "/v1/animes/anilist/182255"
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_rejects_mismatched_anilist_resolution():
+    def handler(request):
+        return httpx.Response(200, json={"id": 999, "anilist": 999})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    assert await TsukiHimeProvider(client).resolve_anime_id(182255) is None
+    await client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_tsukihime_normalizes_results_and_paginates_params():
     seen = {}
     def handler(request):
@@ -78,12 +128,15 @@ async def test_nekobt_fetches_detail_file_manifest_for_batch():
         calls.append(request.url.path)
         if request.url.path.endswith("/torrents/search"):
             return httpx.Response(200, json={"data": {"results": [{"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True}]}})
-        return httpx.Response(200, json={"error": False, "data": {"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True, "files": [{"path": "Example.S01E01.mkv", "length": 4000, "offset": 0}]}})
+        return httpx.Response(200, json={"error": False, "data": {"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True, "anilist_id": 182255, "anilist_ids": [182255], "media_id": "s462", "media_episode_ids": ["12020"], "files": [{"path": "Example.S01E01.mkv", "length": 4000, "offset": 0}]}})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     result = await NekoBTProvider(client).search("Example")
     assert result.status == ProviderStatus.OK
     assert calls == ["/api/v1/torrents/search", "/api/v1/torrents/77"]
     assert result.items[0].external_ids["detail_enriched"] is True
+    assert result.items[0].external_ids["raw"]["anilist_id"] == 182255
+    assert result.items[0].external_ids["raw"]["anilist_ids"] == [182255]
+    assert result.items[0].external_ids["raw_media_id"] == "s462"
     assert result.items[0].files[0].size_bytes == 4000
     assert result.items[0].files[0].offset_bytes == 0
     assert result.items[0].files[0].confidence == 0.0

@@ -19,6 +19,7 @@ def _public_provider_ids(release: Release) -> dict:
         "episode_resolution",
         "seadex_file_manifest",
         "manifest_declared_file_count",
+        "manifest_source_provider",
     }
     safe_external = {
         key: value for key, value in release.external_ids.items()
@@ -368,9 +369,19 @@ def build_ranked_report(
             "rejected_candidates": dict(rejected),
             "batch_rejections": dict(batch_rejections),
             "deduplication_conflicts": list(dedup.conflicts),
+            "deduplication_conflict_details": list(dedup.conflict_details),
             "provider_results": provider_diagnostics,
+            # PARTIAL means usable results were returned with warnings; it is
+            # degraded coverage, not an operational provider failure.
             "provider_failure_present": any(
-                item["status"] not in {"OK", "EMPTY"} for item in provider_diagnostics
+                item["status"] in {
+                    "RATE_LIMITED", "AUTH_REQUIRED", "UNAVAILABLE",
+                    "INVALID_SCHEMA", "ERROR",
+                }
+                for item in provider_diagnostics
+            ),
+            "provider_partial_present": any(
+                item["status"] == "PARTIAL" for item in provider_diagnostics
             ),
             "seadex_state_counts": {
                 state.value: sum(1 for release in eligible if release.seadex_state == state)
