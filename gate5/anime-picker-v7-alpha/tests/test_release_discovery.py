@@ -587,6 +587,8 @@ def test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_ga
     ("Sousou_no_Frieren_-_01_[SubsPlease].mkv", 2, 1),
     ("Frieren - Episode 10 [1080p].mkv", 2, 10),
     ("Frieren - 08 [1080p 10bit].mkv", 2, 8),
+    ("Sousou no Frieren 2nd Season - 01 (BD 1080p HEVC Opus).mkv", 2, 1),
+    ("Sousou no Frieren 2nd Season - 10 (BD 1080p HEVC Opus).mkv", 2, 10),
 ])
 def test_manifest_episode_parser_supports_common_episode_filename_styles(filename, season, episode):
     from anime_picker.release_discovery import _parse_manifest_episode
