@@ -1,0 +1,98 @@
+ANIME PICKER — SOURCE REFERENCE / v1
+Research date: 2026-12-27
+Purpose: working reference for future project development. Summaries, not full copies of documentation. No live integration tests were performed. Unverified details must be checked against current official docs before implementation. Access failures do not prove service downtime. Source links below include all user-supplied URLs plus SeaDex.
+
+1. TSUKIHIME
+https://tsukihime.org/wiki
+https://tsukihime.org/api-docs
+https://api.tsukihime.org/redoc
+Official API documentation describes anime, groups, torrents, schedules and SeaDex. Base https://api.tsukihime.org . Documented routes include GET /v1/schedule (days 1–7), /v1/animes/{aid}/groups (limit 1–100, offset, sort, q), /v1/seadex (limit 1–100, offset, q), /v1/seadex/{anilist}. The latter is a SeaDex index by AniList ID. Search q supports OR, exclusions and quoted phrases where documented. Example response envelope total, start, limit, error, results. ReDoc also documents /znab with external IDs, season and episode filters; inspect full schema before use. Previous discussion mentioned anime lookup by AniList/MAL/AniDB and torrent/file details: verify exact current routes, parameters, response schemas and access policy in API docs before coding. Do not assume previously stated rate limits or authentication without checking. Source: https://tsukihime.org/api-docs and https://api.tsukihime.org/redoc .
+
+2. NEKOBT
+https://wiki.nekobt.to/
+https://github.com/nekobt/wiki
+https://wiki.nekobt.to/technical-details/json/
+Anime tracker with group/fansub focus. Main JSON API base https://nekobt.to/api/v1 . Most endpoints require API key in ssid cookie; invalid or missing authorization can return 401 JSON. Some group endpoints explicitly optional auth, e.g. GET /groups/<group_id> and /groups/<group_id>/media. Validation errors can be 400 with details. Check per-endpoint auth, schema and pagination. Store credentials outside source code; do not log them. Group/media data can include episode, season, absolute number and torrent identifiers. Wiki is work in progress. Source: https://wiki.nekobt.to/technical-details/json/ .
+
+3. ANIDB
+https://wiki.anidb.net/Main_Page
+https://anidb.net/software
+Direct documentation access was unsuccessful in this review. Potential role: identity, episode and group metadata. Verify official API registration, rate limits, terms, available fields and access before integration. Do not infer API access from third-party software listings.
+
+4. ANIMETOSHO
+https://animetosho.net/about
+https://animetosho.org/about
+https://animetosho.org/about/shutdown
+Official about describes RSS2, Atom, Newznab/Torznab and JSON feed variants; listing feed URL can be changed from rss2/atom to json as documented. Search supports partial words, exclusions and quoted phrases. Official shutdown notice says updates server stops in May 2026 and no new torrents added after that; site/API may remain for months with old data. News lists 2026-05-09 as planned cutoff. Do not rely on it for fresh results. Actual live availability not tested. Sources: https://animetosho.org/about and https://animetosho.org/about/shutdown .
+
+5. TOKYOTOSHO
+https://www.tokyotosho.info/pico/
+https://www.tokyotosho.info/?cat=1
+Direct access unsuccessful. Treat Pico format, filters, limits and availability as unverified; do not invent endpoints or assume a schema. Consider optional metadata source after verification.
+
+6. TOKYOINSIDER
+https://tokyoinsider.com/
+https://github.com/MaJoRX0/Tokyo-Downloader
+https://github.com/yoohusky/Tokyo-Downloader-Extension
+Original downloader README reports project broken/disabled due to Cloudflare; it selected episode ranges and size/popularity/date. Browser extension is an unofficial adaptation using a user browser session, supports episode/OVA/special/movie ranges, selection by size or popularity, bounded queue, retries and skip-failed. README says it does not solve Cloudflare challenges and page changes can break parsing. Treat as design reference, not a supported API; respect access controls and rights. No live test performed. Sources: the two GitHub repositories above.
+
+7. ANIRENA
+https://www.anirena.com/guide
+https://www.anirena.com/rss
+Search index of guide describes anime/manga/audio tracker, category-filterable RSS, and account/API key for API access. Direct guide and RSS retrieval failed; exact endpoints, auth and schema require verification. Source: https://www.anirena.com/guide (indexed result).
+
+8. ANILIST
+https://docs.anilist.co/guide/introduction
+https://docs.anilist.co/reference/
+https://github.com/AniList/docs
+https://docs.anilist.co/guide/graphql/
+https://docs.anilist.co/guide/rate-limiting
+Public GraphQL API; POST https://graphql.anilist.co with query and variables. Request only needed fields. Candidate fields include id, idMal, title, synonyms, format, episodes, startDate, relations; verify against schema. Relations distinguish sequel, prequel, side story, alternative, spin-off; not every relation is a season. Docs state degraded limit 30 requests/minute versus normal 90, subject to change. Respect 429, Retry-After, X-RateLimit-Remaining and reset headers. Cache identity separately from volatile release data. Source: official docs above.
+
+9. ANIWORKS
+https://aniworks.net/docs/mapping
+https://aniworks.net/docs/api
+https://api.aniworks.net/records/api/mapping/anime.json
+Mapping standard publishes anime ID crosswalk (aniworks, mal, anilist) as JSON; anime and manga IDs must be kept separate. Mapping may omit unavailable IDs. Each Aniworks series is a season; continuous episode numbering needs explicit mapping, not guessed offsets. Mapping standard describes site URL templates and catalogs; it is not itself a release search API. List API is separate; verify OAuth and scope before use. Source: https://aniworks.net/docs/mapping .
+
+10. ANISEARCH
+https://api.anisearch.com/docs/api_database.html
+Access blocked during review. No verified endpoint or access details. Potential identity enrichment only after documentation and access terms are checked.
+
+11. TENRAI
+https://publicapis.dev/resource/tenrai/xv5koeig
+Third-party directory describes unofficial MAL-derived REST catalog and Jikan-compatible schema. This is a directory claim, not independently verified. Do not assume availability, coverage, uptime or compatibility. Evaluate only if it adds value over Jikan.
+
+12. JIKAN
+https://docs.api.jikan.moe/
+https://docs.jikan.moe/
+https://github.com/jikan-me
+https://github.com/jikan-me/jikan-rest/blob/master/storage/api-docs/api-docs.json
+Unofficial MAL-derived REST API. v4 OpenAPI source describes anime search, detail and child endpoints such as /anime/{id}/episodes and /anime/{id}/relations; verify exact schema. Documented limits 3 requests/sec and 60/min; cached responses may be up to 24 hours old. No authenticated MAL account operations. Handle null/empty fields, pagination and rate limits. Same MAL origin is not independent corroboration of MAL data. Source: Jikan OpenAPI repository above.
+
+13. MYANIMELIST
+https://myanimelist.net/clubs.php?cid=13727&ref=dr-pa
+https://myanimelist.net/apiconfig/references/api/v2
+Official API v2 documentation link; direct access not verified in this review. Club link is not an API specification. Use registered client and official authentication requirements; verify endpoints and scopes. MAL ID is an external identifier, not a season number.
+
+14. KITSU
+https://kitsu.cg-wire.com/
+https://api-docs.kitsu.cloud/
+Important correction: api-docs.kitsu.cloud documents CGWire Kitsu animation/VFX production management, with JWT authentication, not necessarily the Kitsu anime catalog. Do not use it as an anime database API specification. Verify the actual anime catalog service and mapping separately before integration. Source: https://api-docs.kitsu.cloud/ (intro indexed).
+
+15. SEADEX
+https://seadex.moe/about/
+https://seadex.moe/api/collections
+https://github.com/Ravencentric/seadex
+Community-maintained index of release names and metadata, not a torrent host. About page explains best slot prioritizes video comparison and subtitle quality, not file size; alt balances decent video, subtitles, size and availability. Unmuxed means the ideal combination is not yet packaged. Entries generally cover completed shows after comparisons, with exceptions. No fixed update schedule. Public PocketBase REST collections: /entries/records, /torrents/records, /releaseGroups/records under https://seadex.moe/api/collections. Query syntax follows PocketBase; entries can be filtered by AniList ID (example alID=1). Torrent RSS also available. Tags include Broken, Deband Recommended, Patch Required, VFR, YUV444P; inspect notes and compatibility rather than treating tags as absolute quality scores. Python wrapper is third-party, not required. Use SeaDex as curated evidence, not proof of coverage or availability. Source: https://seadex.moe/about/ .
+
+16. DESIGN NOTES — PROPOSALS, NOT SOURCE FACTS
+- Separate anime identity, franchise relations, episode identity, release metadata and file-level coverage.
+- Preserve source IDs and provenance; do not merge on title alone or assume first search hit is correct.
+- Keep unknown season/episode unknown; never default to season 1 or 12 episodes without evidence.
+- Compare only equivalent content and coverage. Distinguish exact file size from batch average.
+- Separate quality preference from size, availability, source type and curated recommendation.
+- Use per-provider timeouts, bounded concurrency, cache TTLs and explicit error vs empty results.
+- Keep credentials out of logs and source control. Follow access rules and rate limits.
+- Validate live schemas, authentication, pagination and error handling before enabling each provider. Add offline fixtures and regression tests.
+- This reference is a research snapshot, not a complete copy of any wiki or API. No source code changes or live API tests are claimed.
