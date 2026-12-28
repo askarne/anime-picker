@@ -176,7 +176,7 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 
 ### Remaining acceptance work
 
-1. Verify the Frieren AniDB crosswalk from an authoritative AniDB XML response and obtain real, explicit EpisodeBinding records for S01/S02; synthetic fixture IDs must not enter production mappings.
+1. **Completed:** verify the Frieren AniDB crosswalk from official AniDB XML and obtain real, explicit EpisodeBinding records for S01/S02. The actual IDs are committed in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`; synthetic fixture IDs remain test-only.
 2. Run representative live NekoBT/TsukiHime file manifests through the Gate 5 EpisodeResolver using those authoritative bindings; never infer media_episode_ids-to-file order.
 3. Expand optional-field/type validation against additional representative production records. The live smoke currently proves only the observed six operations and the asserted manifest invariants.
 4. Keep SeaDex entry-level theoreticalBest/incomplete metadata separate from torrent-level BEST/ALT; current new tests validate the adapter contract with synthetic payloads, not the presence of those fields in the live Frieren entry.
@@ -320,7 +320,7 @@ continues to establish curation provenance only, not per-file episode identity.
 - TsukiHime S02 live detail verified 10 explicit S02E01..S02E10 filenames and a file-size sum of 3,206,426,111 bytes.
 - CI runs: push https://github.com/askarne/anime-picker/actions/runs/52238257494; PR https://github.com/askarne/anime-picker/actions/runs/52238263494.
 - Evidence boundary: live provider smoke validates HTTP/schema/manifest integrity, not a complete live provider → AniDB → EpisodeResolver mapping.
-- Frieren AniList season IDs are verified (154587 = S01/28; 182255 = S02/10). The AniDB 18886 crosswalk is not accepted yet because an external third-party cross-reference conflicts with the proposed MAL/AniList pair. Require an official AniDB XML resource type 2 match or an independently authoritative mapping before adding it to production identity data.
+- Frieren S01 and S02 crosswalks are now verified by official AniDB HTTP XML: S01 AID 17617 / MAL 52991 / AniList 154587 (28 regular episodes); S02 AID 18886 / MAL 59978 / AniList 182255 (10 regular episodes). Actual episode IDs are preserved in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`; the remaining task is to pass representative live provider manifests through the resolver with these bindings.
 - Gate 6 is still in progress; UI/API integration and release hardening remain outside this gate.
 
 
@@ -362,3 +362,16 @@ continues to establish curation provenance only, not per-file episode identity.
 - Promotion to VERIFIED requires exact resource type 2 MAL match, requested AID match, TV Series type, complete regular episode sequence, and unique episode IDs. Successful execution uploads `gate6-anidb-crosswalk-evidence.json` with actual episode binding tuples; no raw AniDB XML is uploaded.
 - Configure repository secrets `ANIDB_HTTP_CLIENT_NAME` and `ANIDB_HTTP_CLIENT_VERSION` with a registered AniDB HTTP API client to run the probe. Do not put these credentials in source or chat.
 - Push Run #321 and PR Run #322 both passed their regression and provider-smoke jobs (157 tests, live smoke 6/6), but the AniDB job was SKIPPED because those secrets are absent. Therefore the crosswalk is still NOT VERIFIED and Gate 6 is not closed.
+
+
+## 13. Official AniDB crosswalk verification and real episode IDs (2026-12-28)
+
+- The first authenticated workflow response had HTTP 200 and an XML media type, but the body was gzip-compressed. The verification job was corrected to decompress gzip before parsing.
+- Official AniDB HTTP XML confirmed:
+  - S01: AniDB 17617, MAL 52991, AniList 154587, 28 regular episodes.
+  - S02: AniDB 18886, MAL 59978, AniList 182255, 10 regular episodes.
+- The verification checks exact AID, `TV Series`, exact MAL resource type 2 identifier, complete regular episode numbering, and unique AniDB episode IDs.
+- The 38 actual AniDB episode IDs and explicit season/episode assignments are preserved in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`. Do not substitute the synthetic IDs in `frieren_s02_contract.xml` for these official IDs.
+- Push Run #334 and PR Run #336 both passed: 157 regression tests on Python 3.14.10, live provider smoke 6/6, and official AniDB crosswalk verification.
+- Evidence artifacts: Push AniDB artifact `18030082822`; PR AniDB artifact `18031610200`.
+- Remaining Gate 6 acceptance work: feed these verified bindings into representative live NekoBT/TsukiHime manifests through Gate 5 `EpisodeResolver`, preserving OP/ED as extras and refusing positional mapping of NekoBT `media_episode_ids`; then finish optional-field schema review.
