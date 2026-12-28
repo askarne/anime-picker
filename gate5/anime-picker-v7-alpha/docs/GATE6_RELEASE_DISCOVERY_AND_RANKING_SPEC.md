@@ -1,6 +1,6 @@
 # Gate 6 — Release Discovery & Ranking
 
-**Status:** Specification baseline; implementation not yet merged.
+**Status:** Implementation in progress on the dedicated Gate 6 branch; latest integration changes await a fresh CI run.
 **Branch:** `gate6/release-discovery-ranking`
 **Base:** `main` at `28a9387ffe0a337ad216e11e83801131760af8ce`
 
