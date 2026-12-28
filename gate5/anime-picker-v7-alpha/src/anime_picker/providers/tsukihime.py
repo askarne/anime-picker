@@ -1,5 +1,6 @@
 from __future__ import annotations
 from typing import Any
+import asyncio
 import httpx
 from ..domain import ProviderResult, ProviderStatus
 from .base import HttpProvider
@@ -26,4 +27,44 @@ class TsukiHimeProvider(HttpProvider):
         rows = rows_from_payload(payload)
         if rows is None: return invalid_result(self.name, "Expected a list or results/items/torrents array")
         items = [item for row in rows if (item := normalize_release(self.name, row)) is not None]
-        return ProviderResult(self.name, ProviderStatus.OK if items else ProviderStatus.EMPTY, items=items)
+        warnings: list[str] = []
+        semaphore = asyncio.Semaphore(4)
+
+        async def enrich_batch(release):
+            if not release.is_batch or release.files:
+                return
+            provider_id = release.provider_ids.get(self.name)
+            if not provider_id or not str(provider_id).isdigit():
+                warnings.append(f"batch {provider_id or release.title}: missing numeric provider ID; file manifest unavailable")
+                return
+            async with semaphore:
+                try:
+                    detail_response = await self.client.get(f"{self.BASE}/torrents/{provider_id}")
+                    if detail_response.status_code == 429:
+                        warnings.append(f"batch {provider_id}: detail endpoint rate-limited")
+                        return
+                    detail_response.raise_for_status()
+                    detail_payload = detail_response.json()
+                except (httpx.HTTPError, ValueError):
+                    warnings.append(f"batch {provider_id}: detail request failed")
+                    return
+            detail_rows = rows_from_payload(detail_payload)
+            if not detail_rows:
+                warnings.append(f"batch {provider_id}: invalid or empty detail response")
+                return
+            detail = detail_rows[0]
+            if not isinstance(detail.get("files"), list):
+                warnings.append(f"batch {provider_id}: detail response has no file manifest")
+                return
+            merged = dict(release.external_ids.get("raw") or {})
+            merged.update(detail)
+            enriched = normalize_release(self.name, merged)
+            if enriched is None or not enriched.files:
+                warnings.append(f"batch {provider_id}: file manifest could not be normalized")
+                return
+            release.files = enriched.files
+            release.external_ids["detail_enriched"] = True
+
+        await asyncio.gather(*(enrich_batch(item) for item in items))
+        status = ProviderStatus.PARTIAL if warnings and items else (ProviderStatus.OK if items else ProviderStatus.EMPTY)
+        return ProviderResult(self.name, status, items=items, warnings=warnings)
