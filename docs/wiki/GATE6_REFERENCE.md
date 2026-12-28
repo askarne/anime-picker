@@ -480,12 +480,16 @@ The supplied master index and audit converge on these boundaries:
 - Unit coverage was added for valid offsets, invalid offsets, and the NekoBT detail-endpoint enrichment path.
 - The offset examples in those tests are synthetic. The full user-supplied production manifest is not committed as a raw fixture; magnet/private fields must remain excluded, and the exact per-file lengths should only be recorded from the original sanitized payload.
 
-### Latest offset-preservation regression [Repository/CI record]
+### Latest Gate 6 manifest and report-hardening regression [Repository/CI record]
 
-- Code commit: `0638541b4f56aa0f62dbf1e7e98b3966afca1c50`.
-- Pull Request CI: **success** — https://github.com/askarne/anime-picker/actions/runs/52231535699.
-- Push CI for the same code commit was still running at the time this note was written: https://github.com/askarne/anime-picker/actions/runs/52231531818.
-- The PR workflow completed after installing dependencies, verifying Python 3.14.10, and running the full regression suite.
+- Latest PR head at this verification: `83b38052f43c7baec639cac02c85ec0e9c3cc52d`.
+- Manifest validation now rejects a file-size sum that differs from the release aggregate size.
+- When offsets are supplied, all files must have offsets and the offsets must be contiguous from byte zero in manifest order.
+- Conventional OP/ED/NCOP/NCED and opening/ending/creditless assets are excluded from episode-resolution requirements, but remain included in total-size and offset integrity checks.
+- Public report serialization now filters internal raw provider payloads. This prevents `magnet`, `private_magnet`, API-key-like fields, and other unreviewed upstream properties from leaking through the `provider_ids` report object. Safe episode/media IDs and detail-enrichment flags remain available.
+- Added adversarial tests for aggregate-size mismatch, discontinuous/partial offsets, OP/ED exclusion, and raw-provider-payload redaction.
+- Pull Request CI: **success**, Python 3.14.10, **139 passed in 0.33s** — https://github.com/askarne/anime-picker/actions/runs/52231851595.
+- Push CI: **success** — https://github.com/askarne/anime-picker/actions/runs/52231848347.
 
 ### Fixture provenance boundary
 
@@ -499,14 +503,13 @@ The PR body and implementation notes record:
 
 ### Current acceptance blockers
 
-1. Verify CI on the current head `7182d4779d1f0bca6be1f546a77d569c445962ab`.
-2. Turn the sanitized user-supplied NekoBT detail sample into a stable fixture (without magnet/private fields) and add manifest invariants.
-3. Add or update TsukiHime detail fixture coverage for torrent-level versus file-level fields; preserve the fact that the sample was partial.
-4. Obtain live read-only provider status/schema evidence from a network environment that can reach NekoBT, TsukiHime, and SeaDex, or document the exact access limitation.
-5. Keep production availability marked **NOT VERIFIED** until supported by live evidence.
-6. Review diagnostics and rejection behavior for malformed manifests, incomplete manifests, conflicting identities, and ambiguous seasons.
+1. Validate the sanitized, user-supplied NekoBT detail response as a committed fixture. Current manifest-integrity tests are synthetic; they are not a claim that the full raw provider response has been committed.
+2. Add or extend TsukiHime detail fixture coverage for torrent-level versus file-level fields; retain the fact that the supplied file listing was partial.
+3. Obtain live read-only provider status/schema evidence from a network environment that can reach NekoBT, TsukiHime, and SeaDex, or record the exact access limitation.
+4. Keep production availability marked **NOT VERIFIED** until supported by live evidence.
+5. Continue adversarial review for conflicting identities, ambiguous seasons, partial manifests, and provider schema drift.
 
-The earlier PR verification notes state that direct read-only GET attempts from the inspection environment were rejected as inaccessible. This is an access-path limitation, not proof that the providers are down.
+The earlier direct read-only GET attempts from the inspection environment were rejected as inaccessible. This is an access-path limitation, not proof that the providers are down.
 
 ---
 
@@ -514,15 +517,12 @@ The earlier PR verification notes state that direct read-only GET attempts from 
 
 Proceed in this order; do not jump to Gate 7:
 
-1. Verify latest PR head and CI state.
-2. Inspect current NekoBT and TsukiHime adapter implementations and fixture conventions on the Gate 6 branch.
-3. Add sanitized fixtures from the user-supplied samples, clearly tagged as conversation-provided examples.
-4. Add tests for NekoBT manifest length sum, cumulative offsets, OP/ED exclusion, episode-file count, season scope, raw enum preservation, and MediaInfo single-file scope.
-5. Add TsukiHime tests for torrent/file separation, partial file arrays, and season identity isolation.
-6. Run the complete Python 3.14.10 suite locally/CI and report exact results.
-7. Re-check SeaDex exact-hash matching and conflict diagnostics.
-8. Complete the live provider evidence or retain explicit NOT VERIFIED status.
-9. Present Gate 6 acceptance evidence to the project owner. Keep PR #1 draft and unmerged until approval.
+1. Inspect and sanitize the actual user-supplied NekoBT detail sample, excluding magnet/private fields, then commit it as a clearly attributed fixture if the complete payload is available.
+2. Add TsukiHime detail tests that distinguish torrent-level metadata from file-level metadata and partial manifests.
+3. Re-check SeaDex exact-BTIH matching and conflict diagnostics against representative sanitized payloads.
+4. Run the complete Python 3.14.10 suite on the resulting PR head.
+5. Record live-provider verification only if real read-only requests succeed; otherwise preserve NOT VERIFIED.
+6. Present Gate 6 acceptance evidence to the project owner. Keep PR #1 draft and unmerged until approval.
 
 ---
 
