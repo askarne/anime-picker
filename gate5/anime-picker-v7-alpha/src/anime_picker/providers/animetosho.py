@@ -6,7 +6,7 @@ from ..domain import ProviderStatus, ProviderResult, Release, FileEntry
 from .base import HttpProvider
 
 class AnimeToshoProvider(HttpProvider):
-    name = "animetosho"
+    name = "animetosho_new"
     BASE = "https://feed.animetosho.net"
     MAX_PAGES = 5
     MAX_DETAIL_REQUESTS = 8
@@ -143,7 +143,7 @@ class AnimeToshoProvider(HttpProvider):
             return value if type(value) is int and value >= 0 else 0
         file_count = count("file_count")
         is_batch = row.get("is_batch") is True or ("batch" in row["title"].casefold() and file_count > 1)
-        return Release(provider="animetosho", title=row["title"], size_bytes=size,
+        return Release(provider="animetosho_new", title=row["title"], size_bytes=size,
             seeders=count("seeders"), leechers=count("leechers"), is_batch=is_batch,
             episodes=[episode] if episode is not None else [],
             info_hash=str(row.get("info_hash") or "").lower(),
