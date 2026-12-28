@@ -30,6 +30,12 @@ class FakeProvider:
         self.name = name
         self.items = items
 
+    async def resolve_media_id(self, anilist_id):
+        return f"media-{anilist_id}"
+
+    async def resolve_anime_id(self, anilist_id):
+        return str(anilist_id + 1000)
+
     async def search(self, query, **options):
         return ProviderResult(self.name, ProviderStatus.OK, items=list(self.items))
 
