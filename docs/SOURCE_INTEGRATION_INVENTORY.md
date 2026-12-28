@@ -73,3 +73,5 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 
 - Live optional-source health probe (2026-12-28): AnimeTosho NEW search HTTP 200; TokyoTosho search HTTP 200; AniMap, Kitsu, Aniworks and Tenrai HTTP 200; TokyoInsider homepage HTTP 200 but integration remains DISABLED (no supported downloader/API contract); public Jikan DISABLED; AniRena and official MAL AUTH_REQUIRED without credentials.
 - The AnimeTosho NEW exact-series/manifest smoke resolves AniMap's AniList/MAL/AniDB crosswalk first, then calls the provider's AniDB-scoped series endpoint and detail endpoint. A missing exact crosswalk disables this optional live smoke rather than falling back to title-based identity.
+
+- AniMap fallback order is now: AniList-keyed route → MAL-keyed route → Fribb static crosswalk. The AniDB ID is accepted for AnimeTosho NEW only when the crosswalk returns the selected AniList ID and selected MAL ID without conflict; official AniDB resource matching is then checked before episode resolution.
