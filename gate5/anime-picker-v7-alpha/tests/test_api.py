@@ -32,6 +32,15 @@ def make_client(releases=None):
         "tsukihime": tsukihime, "seadex": FakeSeaDex()})
     return TestClient(app), nekobt, tsukihime
 
+def test_anilist_id_extraction_recurses_through_nested_arrays():
+    from anime_picker.api import _anilist_ids
+
+    assert _anilist_ids({
+        "data": [{"metadata": [{"anilist_id": "182255"}]}, {"anilist_ids": [101, "202"]}]
+    }) == {101, 202, 182255}
+    assert _anilist_ids({"anilist_id": True, "anilist_ids": [0, -1, "invalid"]}) == set()
+
+
 def test_health_and_provider_status():
     client, _, _ = make_client()
     assert client.get("/healthz").json()["status"] == "ok"
