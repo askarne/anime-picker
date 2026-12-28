@@ -419,3 +419,46 @@ def test_batch_manifest_rejects_invalid_declared_file_count():
     report = build_ranked_report([batch], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"] is None
     assert report["diagnostics"]["batch_rejections"]["invalid_manifest_declared_file_count"] == 1
+
+
+
+def test_batch_manifest_rejects_duplicate_resolved_episode_keys():
+    batch = r("duplicate episode mapping", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry(
+            "Show.S01E01.mkv", 10, season_number=1,
+            episode_type=EpisodeType.TV, episode_number=1,
+            confidence=0.99, evidence="Episode Resolver",
+        ),
+        FileEntry(
+            "Show.Episode-01-copy.mkv", 10, season_number=1,
+            episode_type=EpisodeType.TV, episode_number=1,
+            confidence=0.99, evidence="Episode Resolver",
+        ),
+    ]
+
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["duplicate_batch_file_episode_mapping"] == 1
+
+
+def test_batch_manifest_rejects_mixed_episode_types():
+    batch = r("mixed episode types", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry(
+            "Show.S01E01.mkv", 10, season_number=1,
+            episode_type=EpisodeType.TV, episode_number=1,
+            confidence=0.99, evidence="Episode Resolver",
+        ),
+        FileEntry(
+            "Show.Special-01.mkv", 10, season_number=1,
+            episode_type=EpisodeType.SPECIAL, episode_number=1,
+            confidence=0.99, evidence="Episode Resolver",
+        ),
+    ]
+
+    report = build_ranked_report([batch], anime_identity="anilist:1")
+
+    assert report["smallest_bluray_batch"] is None
+    assert report["diagnostics"]["batch_rejections"]["mixed_batch_episode_types"] == 1
