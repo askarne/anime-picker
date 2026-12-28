@@ -73,6 +73,8 @@ jobs:
                       code = response.status_code
                       if code == 429:
                           state = "RATE_LIMITED"
+                      elif name == "tokyoinsider" and 200 <= code < 300:
+                          state = "DISABLED"  # homepage responds; supported download/search contract remains unavailable
                       elif 200 <= code < 300:
                           state = "AVAILABLE"
                       elif code in (401, 403, 404, 410) or code >= 500:
