@@ -405,6 +405,8 @@ jobs:
           import json
           import os
           import time
+          import re
+          import urllib.error
           import urllib.parse
           import urllib.request
           import xml.etree.ElementTree as ET
@@ -426,6 +428,15 @@ jobs:
               {"season": 2, "anidb_id": 18886, "mal_id": "59978", "anilist_id": 182255, "episode_count": 10},
           ]
           evidence = []
+          def safe_preview(payload):
+              # Keep diagnostics useful without logging credentials, full responses, or XML records.
+              text = payload[:512].decode("utf-8", errors="replace")
+              text = "".join(ch if ch.isprintable() or ch in "\\t\\r\\n" else " " for ch in text)
+              text = text.replace(client, "[REDACTED]") if client else text
+              text = text.replace(version, "[REDACTED]") if version else text
+              text = re.sub(r"(?i)(token|password|secret|authorization)(\\s*[=:]\\s*)[^\\s<]+", r"\\1\\2[REDACTED]", text)
+              return " ".join(text.split())[:160]
+
           for index, target in enumerate(targets):
               if index:
                   time.sleep(2.1)  # AniDB HTTP API: at least two seconds between requests.
@@ -440,13 +451,39 @@ jobs:
                   "http://api.anidb.net:9001/httpapi?" + params,
                   headers={"Accept": "application/xml, text/xml", "User-Agent": "AnimePicker-Gate6/1.0"},
               )
-              with urllib.request.urlopen(request, timeout=25) as response:
-                  if response.status != 200:
-                      raise RuntimeError(f"AniDB HTTP status {response.status}")
-                  payload = response.read(2_000_000)
+              try:
+                  with urllib.request.urlopen(request, timeout=25) as response:
+                      status = response.status
+                      content_type = response.headers.get("Content-Type", "")
+                      payload = response.read(2_000_000)
+              except urllib.error.HTTPError as exc:
+                  error_body = exc.read(512)
+                  error_type = exc.headers.get("Content-Type", "") if exc.headers else ""
+                  preview = safe_preview(error_body)
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} HTTP failure: status={exc.code}; "
+                      f"content_type={error_type[:100]!r}; response_prefix={preview!r}"
+                  ) from None
+              except urllib.error.URLError as exc:
+                  reason_type = type(exc.reason).__name__
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} network failure: reason_type={reason_type}"
+                  ) from None
               if not payload:
-                  raise RuntimeError(f"AniDB {target['anidb_id']} returned an empty response")
-              root = ET.fromstring(payload)
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} empty response: status={status}; "
+                      f"content_type={content_type[:100]!r}; response_bytes=0"
+                  )
+              try:
+                  root = ET.fromstring(payload)
+              except ET.ParseError as exc:
+                  preview = safe_preview(payload)
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} XML parse failure: "
+                      f"status={status}; content_type={content_type[:100]!r}; "
+                      f"response_bytes={len(payload)}; parse_error={exc}; "
+                      f"response_prefix={preview!r}"
+                  ) from None
               if root.tag != "anime" or root.get("id") != str(target["anidb_id"]):
                   raise RuntimeError(f"AniDB {target['anidb_id']} response root/ID mismatch: {root.tag}/{root.get('id')}")
               if (root.findtext("type") or "").strip().casefold() != "tv series":
