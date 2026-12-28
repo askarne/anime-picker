@@ -343,7 +343,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             )
 
         orchestrator = SearchOrchestrator(
-            searchable_providers, timeout_seconds=14.0, max_concurrency=2
+            searchable_providers, timeout_seconds=90.0, max_concurrency=2
         )
         provider_query = _provider_search_query(request.query.strip(), selected)
         report = await orchestrator.search(
@@ -363,7 +363,11 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             ) or (
                 release.provider == "tsukihime" and tsukihime_anime_id is not None
                 and isinstance(raw, dict)
-                and str(raw.get("anime_id", "")) == tsukihime_anime_id
+                and (
+                    str(raw.get("anime_id", "")) == tsukihime_anime_id
+                    or (isinstance(raw.get("anime"), dict)
+                        and str(raw["anime"].get("id", "")) == tsukihime_anime_id)
+                )
             )
             reported_ids = _anilist_ids(raw)
             if (not reported_ids or reported_ids == {request.selected_anilist_id}) and (
