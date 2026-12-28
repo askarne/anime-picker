@@ -767,3 +767,10 @@ Synthetic resolver contract test added:
 - الحقول الغائبة أو null تبقى اختيارية حيث يسمح العقد؛ القيم الموجودة ذات النوع غير الصحيح تفشل smoke بدلاً من إسقاطها أو تحويلها بصمت.
 - Workflow commit: 3881343052d4cc340b1be3921411c61d0e8f92ed.
 - يلزم إعادة CI push وPR؛ لا تعتمد schema review قبل نجاحها.
+
+
+15.24 توسيع فحص SeaDex الحي لكل السجلات — 2026-12-28
+- أصبح live-provider-smoke يفحص type/identity لكل SeaDex entry في الاستجابة، وكل torrent في كل entry، وكل file row؛ يبقى تخزين العينة داخل artifact محدوداً لأول ثلاثة torrents لتقليل الحجم.
+- تم تشديد التحقق من entry ID وAniList ID (منع bool/float/invalid string) مع المطابقة exact إلى AniList 182255.
+- هذا يمنع نجاح smoke بسبب عينة أولية سليمة مع وجود سجل لاحق مكسور في نفس الاستجابة.
+- Workflow commit: f47a378a92a185cdc77d2cd695a0b86b16ae1961.
