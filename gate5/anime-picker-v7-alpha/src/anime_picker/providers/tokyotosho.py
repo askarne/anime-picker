@@ -126,6 +126,9 @@ class TokyoToshoProvider(HttpProvider):
             page = _DetailPage()
             page.feed(response.text)
             body = " ".join(page.parts)
+            title_match = re.search(r"Torrent Name:\s*(.+?)\s+(?:Date Submitted:|Torrent Number:|Filesize:)", body, re.I)
+            if title_match:
+                release.title = title_match.group(1).strip()
             size_match = re.search(r"Filesize:\s*([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)", body, re.I)
             if size_match:
                 amount, unit = float(size_match.group(1)), size_match.group(2).upper()
