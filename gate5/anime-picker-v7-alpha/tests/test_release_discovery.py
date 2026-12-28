@@ -218,7 +218,7 @@ def test_provider_file_manifest_flows_through_episode_binding_into_batch_ranking
 
 
 def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
-    from anime_picker.providers.seadex import SeaDexLookup, SeaDexTorrent
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
 
     matched = Release(
         provider="provider-a", title="Different title S01E01 WEB-DL", size_bytes=100,
@@ -232,7 +232,7 @@ def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
         ProviderStatus.OK, 1, entries=[],
     )
     lookup.entries = [
-        __import__("anime_picker.providers.seadex", fromlist=["SeaDexEntry"]).SeaDexEntry(
+        SeaDexEntry(
             "entry-1", 1, (SeaDexTorrent(
                 record_id="torrent-1", info_hash="a" * 40, is_best=True,
                 files=({"name": "Example.S01E01.mkv", "length": 4096},),
