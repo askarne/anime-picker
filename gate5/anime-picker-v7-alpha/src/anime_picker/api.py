@@ -374,6 +374,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
         if bundle.get("animetosho") is not None:
             searchable_providers.append(bundle["animetosho"])
+            if tsukihime_identity is not None:
+                opts["animetosho"] = {"anidb_aid": tsukihime_identity.anidb_id}
         if bundle.get("tokyotosho") is not None:
             searchable_providers.append(bundle["tokyotosho"])
         if bundle.get("tokyoinsider") is not None:
@@ -397,6 +399,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and isinstance(raw, dict)
                 and raw.get("media_id") == nekobt_media_id
             ) or (
+                release.provider == "animetosho" and tsukihime_identity is not None
+                and isinstance(raw, dict) and raw.get("raw_anidb_aid") == tsukihime_identity.anidb_id
+            ) or (
                 release.provider == "tsukihime" and tsukihime_anime_id is not None
                 and isinstance(raw, dict)
                 and (
@@ -411,6 +416,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 request.selected_anilist_id in reported_ids or native_match
             ):
                 release.anime_identity = identity.identity_key
+                if release.provider == "animetosho" and release.season_number is None:
+                    release.season_number = request.season_number
                 verified.append(release)
             else:
                 unverified.append(_public_release(release))
