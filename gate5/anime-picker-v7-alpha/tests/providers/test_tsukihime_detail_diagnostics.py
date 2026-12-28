@@ -68,13 +68,13 @@ async def test_tsukihime_fetches_manifest_for_season_pack_without_batch_hint():
         if request.url.path.endswith("/search/torrents"):
             return httpx.Response(200, json={"results": [{
                 "id": 368,
-                "name": "[DB] Sousou no Frieren 2nd Season [Dual Audio BD1080p]",
+                "name": "[DB] Sousou no Frieren 2nd Season | Frieren: Beyond Journey's End Season 2 [Dual Audio BD1080p]",
                 "totalsize": 9000,
             }]})
         detail_requests.append(request.url.path)
         return httpx.Response(200, json={"error": False, "data": {
             "id": 368,
-            "name": "[DB] Sousou no Frieren 2nd Season [Dual Audio BD1080p]",
+            "name": "[DB] Sousou no Frieren 2nd Season | Frieren: Beyond Journey's End Season 2 [Dual Audio BD1080p]",
             "files": [
                 {"filename": "[DB]Sousou no Frieren 2nd Season_-_01_(Dual Audio).mkv", "length": 4000},
                 {"filename": "[DB]Sousou no Frieren 2nd Season_-_02_(Dual Audio).mkv", "length": 5000},
