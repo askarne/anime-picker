@@ -579,3 +579,39 @@ def test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_ga
         title=candidate.title,
     )
     assert map_from_anidb_xml(wrong_candidate, xml) is None
+
+
+@pytest.mark.parametrize(("filename", "season", "episode"), [
+    ("Sousou.no.Frieren.S02E01.mkv", 2, 1),
+    ("Sousou no Frieren S2 - 01v2 [SubsPlease].mkv", 2, 1),
+    ("Sousou_no_Frieren_-_01_[SubsPlease].mkv", 2, 1),
+    ("Frieren - Episode 10 [1080p].mkv", 2, 10),
+    ("Frieren - 08 [1080p 10bit].mkv", 2, 8),
+])
+def test_manifest_episode_parser_supports_common_episode_filename_styles(filename, season, episode):
+    from anime_picker.release_discovery import _parse_manifest_episode
+
+    assert _parse_manifest_episode(filename, expected_season=season) == (episode, None)
+
+
+def test_manifest_episode_parser_rejects_conflicting_explicit_season():
+    from anime_picker.release_discovery import _parse_manifest_episode
+
+    assert _parse_manifest_episode("Frieren.S01E01.mkv", expected_season=2) == (
+        None, "FILENAME_SEASON_MISMATCH"
+    )
+    assert _parse_manifest_episode("Frieren S01 - 01.mkv", expected_season=2) == (
+        None, "FILENAME_SEASON_MISMATCH"
+    )
+
+
+@pytest.mark.parametrize("filename", [
+    "Frieren OP3.mkv",
+    "Frieren ED3.mkv",
+    "Frieren 2026 1080p 10bit.mkv",
+    "Frieren 01 02 1080p.mkv",
+])
+def test_manifest_episode_parser_does_not_guess_from_extras_or_ambiguous_numbers(filename):
+    from anime_picker.release_discovery import _parse_manifest_episode
+
+    assert _parse_manifest_episode(filename, expected_season=2) == (None, None)
