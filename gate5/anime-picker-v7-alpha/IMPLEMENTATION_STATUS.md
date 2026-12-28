@@ -340,3 +340,10 @@ This section supersedes older statements above that say live provider smoke was 
 - Deployment notes explicitly retain reverse-proxy/distributed rate limiting as a production requirement; in-memory counters are process-local.
 - CSP remains open pending externalization or nonce/hash-based treatment of inline UI assets.
 - Awaiting CI on this commit; Gate 7 remains IN PROGRESS.
+
+
+## Gate 7 browser automation — 2026-12-28
+
+- Added Playwright Chromium browser smoke covering candidate lookup, explicit selection, search submission, result rendering, and DOM text-safety/XSS regression behavior.
+- Added a dedicated GitHub Actions browser-smoke job. The browser test stubs API responses, so it verifies actual browser/UI behavior but not the live FastAPI/provider stack.
+- CI has been configured; acceptance remains pending until the browser job and full workflow pass. Manual/live end-to-end validation remains open.
