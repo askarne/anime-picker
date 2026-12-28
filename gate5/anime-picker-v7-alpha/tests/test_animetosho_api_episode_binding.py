@@ -107,3 +107,25 @@ def test_animap_crosswalk_falls_back_to_anidb_scoped_animetosho():
     assert payload["metadata_crosswalks"]["anisearch"]["status"] == "OK"
     choice = payload["report"]["episode_choices"][0]
     assert choice["recommended"]["provider"] == "animetosho_new"
+
+
+class FakeAniMapCrosswalkOnly:
+    async def anisearch(self, anilist_id, *, expected_mal_id=None, expected_anidb_id=None):
+        return AniSearchMapping(ProviderStatus.PARTIAL, 101, anisearch_id=404,
+            mal_id=202, anidb_id=303,
+            warnings=["aniSearch record not present in AniMap snapshot; IDs came from crosswalk"])
+
+
+def test_verified_fribb_crosswalk_can_scope_anidb_search_without_anisearch_record():
+    app = create_app(provider_bundle={
+        "anilist": FakeAniList(), "nekobt": FakeNeko(), "tsukihime": FakeTsukiUnavailable(),
+        "animetosho_new": FakeAnimeTosho(), "anidb": FakeAniDB(),
+        "seadex": FakeSeaDex(), "animap": FakeAniMapCrosswalkOnly(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101, "season_number": 2,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["metadata_crosswalks"]["anisearch"]["status"] == "PARTIAL"
+    assert payload["report"]["episode_choices"][0]["recommended"]["provider"] == "animetosho_new"
