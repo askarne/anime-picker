@@ -1,3 +1,6 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from fastapi.testclient import TestClient
 from anime_picker.api import create_app
 from anime_picker.domain import ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
@@ -151,6 +154,7 @@ def test_api_rate_limit_is_per_ip_and_returns_retry_after(monkeypatch):
     assert first.status_code == 200
     assert first.headers["x-ratelimit-limit"] == "2"
     assert first.headers["x-ratelimit-remaining"] == "1"
+    assert first.headers["cache-control"] == "no-store"
     assert second.status_code == 200
     assert second.headers["x-ratelimit-remaining"] == "0"
     assert third.status_code == 429
@@ -196,3 +200,34 @@ def test_openapi_schema_remains_available_without_csp_blocked_swagger_ui():
     schema = client.get("/openapi.json")
     assert schema.status_code == 200
     assert schema.json()["info"]["title"] == "Anime Picker API"
+
+
+def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
+    monkeypatch.setenv("ANIME_PICKER_SEARCH_MAX_CONCURRENCY", "1")
+    started = Event()
+
+    class SlowProvider:
+        def __init__(self, name):
+            self.name = name
+
+        async def search(self, query, **options):
+            started.set()
+            await asyncio.sleep(0.35)
+            return ProviderResult(self.name, ProviderStatus.EMPTY, items=[])
+
+    app = create_app(provider_bundle={
+        "anilist": FakeAniList(),
+        "nekobt": SlowProvider("nekobt"),
+        "tsukihime": SlowProvider("tsukihime"),
+        "seadex": FakeSeaDex(),
+    })
+    first_client, second_client = TestClient(app), TestClient(app)
+    payload = {"query": "Example Anime", "selected_anilist_id": 101}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(first_client.post, "/api/search", json=payload)
+        assert started.wait(timeout=3)
+        rejected = second_client.post("/api/search", json=payload)
+        assert rejected.status_code == 503
+        assert rejected.headers["retry-after"] == "2"
+        assert first.result(timeout=5).status_code == 200
