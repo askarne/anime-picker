@@ -115,7 +115,7 @@ class TokyoToshoProvider(HttpProvider):
                 return
             async with semaphore:
                 try:
-                    response = await self.client.get(release.page_url, headers={"Accept": "text/html"})
+                    response = await asyncio.wait_for(self.client.get(release.page_url, headers={"Accept": "text/html"}), timeout=4.0)
                     if response.status_code in (403, 404, 429, 503):
                         warnings.append(f"TokyoTosho details unavailable for {release.title} (HTTP {response.status_code})")
                         return
