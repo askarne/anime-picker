@@ -1001,3 +1001,13 @@ Synthetic resolver contract test added:
 - يتحقق من ظهور حالتي NekoBT وTsukiHime في DOM، عدم ظهور magnet URI، وعدم وقوع page errors.
 - أضيف job مستقل live-browser-smoke في GitHub Actions. هذا يكمل deterministic browser regression (fake adapters) وlive provider smoke (اختبارات provider منفصلة) برحلة UI→FastAPI→upstream واحدة.
 - حدثت Gate7 spec وImplementation Status وRun/Deploy docs. النتيجة لم تصدر بعد؛ CI مطلوب، وتبقى G7-11 PARTIAL إلى أن ينجح هذا job.
+
+
+15.47 نجاح live-upstream browser E2E — 2026-12-28
+- Push Run #485 وPR Run #486: job live-browser-smoke SUCCESS في التشغيلين.
+- Chromium استخدم تطبيق FastAPI الحقيقي والـ adapters الحقيقية: بحث AniList عن Frieren، اختيار مرشح صريح، تنفيذ /api/search، ظهور NekoBT وTsukiHime status في الواجهة، عدم عرض magnet URI، وعدم وجود page errors.
+- regression في Push #485: **188 passed in 1.06s**، 33 warnings، Python 3.14.10؛ wheel packaging PASS.
+- في التشغيلين نجحت كذلك fake-adapter browser regression وlive-provider-smoke وAniDB official crosswalk.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md لقبول G7-11 كـ PASS للـ automated live browser/API integration. manual cross-browser visual review تبقى متابعة جودة.
+- live-manifest EpisodeResolver job في #485/#486 كان queued عند تسجيل هذه النتيجة؛ لا نعلن workflow كاملاً حتى ينتهي. Run #468 السابق كان قد اجتاز resolver.
+- G7-12 لا تزال PARTIAL: مراجعة production reverse proxy/TLS/multi-worker/distributed throttling/observability/privacy/retention/provider terms ما زالت مطلوبة.
