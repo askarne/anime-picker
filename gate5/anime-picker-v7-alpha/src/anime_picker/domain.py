@@ -92,6 +92,9 @@ class Release:
     seadex_state: SeaDexState = SeaDexState.NONE
     files: list[FileEntry] = field(default_factory=list)
     external_ids: dict[str, Any] = field(default_factory=dict)
+    source_providers: list[str] = field(default_factory=list)
+    source_urls: list[str] = field(default_factory=list)
+    provider_ids: dict[str, Any] = field(default_factory=dict)
 
     def episode_key(self, episode_number: int) -> EpisodeKey | None:
         if not self.anime_identity:
