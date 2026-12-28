@@ -35,7 +35,7 @@ def _optional_positive_int(value: Any) -> int | None:
     return number if number is not None and number > 0 else None
 
 
-def _normalize_file_entry(value: Any) -> FileEntry:
+def normalize_file_entry(value: Any) -> FileEntry:
     if not isinstance(value, dict):
         return FileEntry(path=str(value or ""), size_bytes=0)
     path = str(value.get("path") or value.get("name") or value.get("filename") or "")
@@ -97,7 +97,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
     raw_files = row.get("files")
-    files = [_normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
+    files = [normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
     return Release(provider=provider, title=title, size_bytes=size, release_kind=parsed.release_kind,
         season_number=parsed.season_number, episode_type=parsed.episode_type, episodes=list(parsed.episodes),
         is_batch=parsed.is_batch, seeders=nonnegative_int(row.get("seeders")), leechers=nonnegative_int(row.get("leechers")),
