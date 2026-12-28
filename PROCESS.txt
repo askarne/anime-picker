@@ -565,3 +565,22 @@ Synthetic resolver contract test added:
 - Push Run #299: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240008450
 - PR Run #300: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240011188
 - These docs-only updates do not change runtime source, but CI must still be checked before calling the latest branch head fully green.
+
+
+15.4 تصحيح تشغيل CI عند تغييرات الوثائق والتحقق من HEAD — 2026-12-28
+- تم التحقق من Push Run #299 وPR Run #300:
+  * كلاهما SUCCESS.
+  * كلاهما اختبر commit 264fc2028b078ed1ae3b0bf113ce0f80c5cd1abe فقط.
+  * لذلك لم يكن صحيحاً اعتبارهما تحققاً على HEAD 17b1b8e6185881677905b2d2b196f481b6d1d463؛ هذا الأخير كان يحتوي تحديثات وثائق لاحقة.
+- تم تعديل .github/workflows/gate6-tests.yml لإضافة:
+  * IMPLEMENTATION_STATUS.md
+  * GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md
+  إلى push وpull_request paths، حتى تؤدي تغييرات الوثائق الأساسية إلى إعادة تشغيل Gate 6 regression.
+- Workflow change commits:
+  * 2b7f356db1b3da0c01fcbe5aa653e00d97e3f046 — أضاف مسارات الوثائق وPROCESS.txt مبدئياً.
+  * 0721665057c95426b836f2b43f7f27a3c939d9cf — أزال PROCESS.txt من path filters لتجنب إعادة تشغيل CI كلما أضيفت نتيجة جديدة إلى سجل PROCESS؛ أبقى ملفات المواصفة والحالة وملف workflow ضمن المسارات.
+- على commit 2b7f356db1b3da0c01fcbe5aa653e00d97e3f046: Live provider smoke job SUCCESS؛ regression job كان قيد التنفيذ عند آخر تحقق.
+- أحدث HEAD وقت هذا التحديث: 0721665057c95426b836f2b43f7f27a3c939d9cf.
+- CI على HEAD 0721665: run 52240695901 أُنشئ، وكلا jobين كانا queued عند أول تحقق. يجب إعادة التحقق من النتيجة قبل وصف HEAD بأنه أخضر.
+- PR #1 بقي open / Draft / unmerged.
+- لا تغيير في runtime code، ولا انتقال إلى Gate 7.
