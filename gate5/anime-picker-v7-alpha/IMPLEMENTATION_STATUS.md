@@ -356,3 +356,11 @@ This section supersedes older statements above that say live provider smoke was 
 - PR Run #409: all five jobs SUCCESS, including Playwright browser smoke and all existing live/regression jobs.
 - Browser automation uses mocked API responses and proves UI flow/DOM safety; it does not prove live FastAPI/provider browser E2E. Manual browser review remains pending.
 - API limiter is in-process and per worker; reverse-proxy/distributed throttling remains a production requirement. CSP and trusted-host/proxy deployment review remain open. Gate 7 is IN PROGRESS.
+
+
+## Gate 7 CSP update — 2026-12-28 (verification pending)
+
+- Externalized the UI CSS and JavaScript to `static/app.css` and `static/app.js`; no inline style/script blocks remain in index.html.
+- Added a restrictive same-origin Content-Security-Policy with no `unsafe-inline` or `unsafe-eval`.
+- Added tests for external asset delivery and CSP headers; Playwright smoke now serves the external asset paths.
+- Application-level CSP is implemented. Production reverse-proxy behavior, trusted-host/proxy configuration, and deployment-specific security review remain open. CI for this change is pending.
