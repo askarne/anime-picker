@@ -102,6 +102,7 @@ The initial observations in earlier revisions of this specification are supersed
 - Blu-ray batch winners require a known season and a complete, same-season file manifest with positive file sizes and resolved episode/type metadata.
 - Best-overall output carries deterministic explanations and separate SeaDex states.
 - Provider outcomes, rejection counts, deduplication conflicts, and source provenance are exposed.
+- Deduplication retains a verified SeaDex designation when one duplicate lacks it, and reports conflicting verified designations.
 - Ranking now rejects malformed numeric sizes, rejects invalid season/episode numbers, treats malformed seeder counts as zero for tie-breaking, and avoids creating episode winners from UNKNOWN episode types.
 - The orchestrator rejects duplicate provider names and marks a provider result with a mismatched name as INVALID_SCHEMA rather than allowing a dictionary overwrite.
 
