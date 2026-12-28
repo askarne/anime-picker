@@ -40,6 +40,15 @@ def _optional_nonnegative_int(value: Any) -> int | None:
     return number if number is not None and number >= 0 else None
 
 
+def _manifest_file_count(value: Any) -> int | Any | None:
+    if value is None:
+        return None
+    parsed = _coerce_integer(value)
+    # Preserve malformed values so ranking rejects them instead of silently
+    # treating an invalid provider count as if the field were absent.
+    return parsed if parsed is not None else value
+
+
 def normalize_file_entry(value: Any) -> FileEntry:
     if not isinstance(value, dict):
         return FileEntry(path=str(value or ""), size_bytes=0)
@@ -112,7 +121,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         source_providers=[provider], source_urls=[page_url] if page_url else [],
         provider_ids={provider: str(tid)} if tid is not None else {},
         external_ids={provider: str(tid) if tid is not None else None,
-        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _optional_positive_int(row.get("filecount", row.get("file_count"))), "raw": row})
+        "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _manifest_file_count(row.get("filecount", row.get("file_count"))), "raw": row})
 
 
 def invalid_result(provider: str, message: str) -> ProviderResult:
