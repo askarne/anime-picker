@@ -1,4 +1,7 @@
-from anime_picker.domain import EpisodeKey, EpisodeType, FileEntry, Release, ReleaseKind, SeaDexState
+from anime_picker.domain import (
+    EpisodeKey, EpisodeType, FileEntry, ProviderResult, ProviderStatus,
+    Release, ReleaseKind, SeaDexState,
+)
 from anime_picker.ranking import build_ranked_report
 
 
@@ -6,6 +9,25 @@ def r(title, season, ep, size, kind=ReleaseKind.WEB, anime="anilist:1", batch=Fa
     return Release(provider="test", title=title, size_bytes=size, release_kind=kind,
                    anime_identity=anime, season_number=season, episode_type=EpisodeType.TV,
                    episodes=[] if ep is None else [ep], is_batch=batch)
+
+
+def test_partial_provider_status_is_degraded_not_operational_failure():
+    item = ProviderResult("tsukihime", ProviderStatus.PARTIAL, warnings=["manifest unavailable"])
+    report = build_ranked_report([], anime_identity="anilist:1", provider_results=[item])
+    diagnostics = report["diagnostics"]
+    assert diagnostics["provider_failure_present"] is False
+    assert diagnostics["provider_partial_present"] is True
+
+
+def test_operational_provider_failure_is_reported_separately_from_partial():
+    partial = ProviderResult("tsukihime", ProviderStatus.PARTIAL)
+    failed = ProviderResult("nekobt", ProviderStatus.UNAVAILABLE)
+    report = build_ranked_report(
+        [], anime_identity="anilist:1", provider_results=[partial, failed]
+    )
+    diagnostics = report["diagnostics"]
+    assert diagnostics["provider_failure_present"] is True
+    assert diagnostics["provider_partial_present"] is True
 
 
 def test_seasons_and_anime_identity_do_not_collide():
