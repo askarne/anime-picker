@@ -20,16 +20,16 @@
 
 | ID | Requirement | Status |
 |---|---|---|
-| G7-01 | FastAPI app and health endpoint | PASS CI #384 |
-| G7-02 | Candidate alternatives/reasons, no auto-confirm | PASS CI #384 |
-| G7-03 | Search requires fresh, user-selected AniList candidate | PASS CI #384 |
-| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | PASS CI #384 |
-| G7-05 | Shared orchestrator and provider option isolation | PASS CI #384 |
-| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | PASS CI #384; exact-BTIH API integration test |
-| G7-07 | Safe DOM text rendering, no inline event handlers | Static UI served and baseline headers tested in CI #384; manual browser verification pending |
-| G7-08 | Per-provider status and partial-failure visibility | PASS CI #384 |
-| G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #384 |
-| G7-10 | Bounded input validation | PASS CI #384 |
+| G7-01 | FastAPI app and health endpoint | PASS CI #468 |
+| G7-02 | Candidate alternatives/reasons, no auto-confirm | PASS CI #468 |
+| G7-03 | Search requires fresh, user-selected AniList candidate | PASS CI #468 |
+| G7-04 | Exact-ID release binding; no generic-ID/title-only binding | PASS CI #468 |
+| G7-05 | Shared orchestrator and provider option isolation | PASS CI #468 |
+| G7-06 | AniList-scoped SeaDex and exact-BTIH enrichment | PASS CI #468; exact-BTIH API integration test |
+| G7-07 | Safe DOM text rendering, no inline event handlers | PASS CI #468 — Chromium XSS probe, CSP, actual FastAPI HTTP flow; manual cross-browser review pending |
+| G7-08 | Per-provider status and partial-failure visibility | PASS CI #468 |
+| G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #468 |
+| G7-10 | Bounded input validation | PASS CI #468 |
 | G7-11 | Live UI/API and browser smoke | PARTIAL — Playwright Chromium + FastAPI E2E PASS with fake adapters; live upstream provider browser flow and manual review pending |
 | G7-12 | Deployment documentation and security review | Local run/deployment notes updated; production security review pending |
 
@@ -113,3 +113,16 @@
 - Added configurable TrustedHostMiddleware; production must explicitly set `ANIME_PICKER_ALLOWED_HOSTS` to exact hostnames.
 - Added a test for rejecting an untrusted Host header.
 - Added deployment documentation and an environment example. Reverse-proxy forwarded-host trust and deployment-specific TLS/header behavior remain to be validated.
+
+
+## Latest verified head — 2026-12-28
+
+- PR #2 head: `8aed4cf7732bd7a5617ee37ac0f44c35fc192b87`; PR #2 remains Draft/open/unmerged.
+- PR Run #468: https://github.com/askarne/anime-picker/actions/runs/52256167158 — all five jobs SUCCESS on this exact PR head.
+- Python 3.14.10 regression: **187 passed in 0.85s**, 31 warnings; wheel verification confirms index.html, app.css, and app.js are packaged.
+- Chromium browser E2E PASS against the real FastAPI app and HTTP endpoints with deterministic fake provider adapters; XSS text-safety and CSP checks passed.
+- Live provider smoke PASS; official AniDB crosswalk PASS; live EpisodeResolver manifest integration PASS.
+- G7-01 through G7-10 are accepted by current CI evidence. G7-07 browser automation is PASS, while manual cross-browser review remains outstanding.
+- G7-11 remains PARTIAL until the browser flow is exercised against live upstream providers; the existing CI has separate live-provider checks but does not join them into one browser journey.
+- G7-12 remains PARTIAL: application CSP, TrustedHostMiddleware, bounded in-process throttling, and local deployment guidance are implemented; production reverse-proxy, distributed rate limiting, multi-worker behavior, observability, privacy/retention, and provider-terms reviews are not yet validated.
+- Gate 7 remains IN PROGRESS. Gate 8 has not started.
