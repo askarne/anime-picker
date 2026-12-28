@@ -993,3 +993,11 @@ Synthetic resolver contract test added:
 - أضيف regression test يثبت أن /docs و/redoc غير متاحين وأن /openapi.json يعيد schema صحيحة.
 - حدثت تعليمات التشغيل لتوضح سبب تعطيل Swagger/ReDoc.
 - هذا إصلاح وقائي مستند إلى مراجعة سياسة CSP؛ CI على commit 564db4ae8f9033c1fc380ed31c52e1eddc698472 وما بعده مطلوب قبل اعتماده.
+
+
+15.46 إضافة رحلة متصفح مع مزودات upstream الحقيقية — 2026-12-28
+- أضيف scripts/live_browser_smoke.py لتشغيل تطبيق FastAPI الفعلي عبر Uvicorn باستخدام adapters الحقيقية (AniList/NekoBT/TsukiHime/SeaDex)، بدلاً من fake adapters.
+- Chromium يفتح الواجهة، يبحث عن Frieren في AniList، يختار مرشحاً بشكل صريح، ثم ينفذ /api/search عبر الواجهة.
+- يتحقق من ظهور حالتي NekoBT وTsukiHime في DOM، عدم ظهور magnet URI، وعدم وقوع page errors.
+- أضيف job مستقل live-browser-smoke في GitHub Actions. هذا يكمل deterministic browser regression (fake adapters) وlive provider smoke (اختبارات provider منفصلة) برحلة UI→FastAPI→upstream واحدة.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy docs. النتيجة لم تصدر بعد؛ CI مطلوب، وتبقى G7-11 PARTIAL إلى أن ينجح هذا job.
