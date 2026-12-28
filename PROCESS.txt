@@ -942,3 +942,16 @@ Synthetic resolver contract test added:
 - تم تحديث browser-smoke workflow لتثبيت الحزمة وتشغيل Playwright ضد FastAPI، وتحديث وثائق النطاق كي لا توصف التجربة بأنها API route mocks.
 - Commit script: e3958afe52681baa6437a05bc93207dc2471d80f؛ workflow: f620e4845cfa896e89eb6ee34e691d8bf6cb4666.
 - هذا التعديل ينتظر CI جديداً؛ لا نعيد استخدام نجاح browser smoke السابق #408/#409 لإثبات هذه النسخة المعدلة من الاختبار.
+
+
+15.42 أول نجاح لـ FastAPI browser E2E وTrustedHost/rate-limiter capacity — 2026-12-28
+- Push Run #457 على workflow commit f620e4845cfa896e89eb6ee34e691d8bf6cb4666:
+  * regression: **187 passed in 1.01s** على Python 3.14.10؛ 31 warnings.
+  * wheel asset check: PASS (index.html/app.css/app.js موجودة في wheel).
+  * browser-smoke: PASS — Chromium يتصل بتطبيق FastAPI الحقيقي، يستخدم fake provider adapters، يرسل candidates/search عبر HTTP، ويتحقق من CSP وXSS-safe DOM وعدم وجود page errors.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+- هذه أول نتيجة ناجحة للاختبار بعد تحويله من API stubs إلى FastAPI real server؛ لا نخلط fake upstream adapters مع live provider job المنفصل.
+- TrustedHostMiddleware وbounded rate-limiter implementation موجودان في branch head اللاحق، لكن test job في #457 كان على commit سابق لتعديل max-client capacity؛ run #448/#449 مطلوب لتأكيد آخر limiter code.
+- live-manifest-episode-resolution في #457 ما زال queued عند تسجيل هذا التحديث؛ لا نسجلها PASS في #457 حتى اكتمالها.
+- PR Run #458 قيد الانتظار لتكرار التحقق على PR head.
