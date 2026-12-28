@@ -177,8 +177,8 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 ### Remaining acceptance work
 
 1. **Completed:** verify the Frieren AniDB crosswalk from official AniDB XML and obtain real, explicit EpisodeBinding records for S01/S02. The actual IDs are committed in `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json`; synthetic fixture IDs remain test-only.
-2. Run representative live NekoBT/TsukiHime file manifests through the Gate 5 EpisodeResolver using those authoritative bindings; never infer media_episode_ids-to-file order.
-3. Expand optional-field/type validation against additional representative production records. The live smoke currently proves only the observed six operations and the asserted manifest invariants.
+2. **Completed:** run representative live NekoBT/TsukiHime file manifests through Gate 5 EpisodeResolver using authoritative bindings. NekoBT S02 resolved 10/10 with OP3/ED3 left as extras; TsukiHime S01 resolved 28/28; TsukiHime S02 resolved 10/10. No media_episode_ids positional inference is used.
+3. Expand optional-field/type validation against additional representative production records. The current live smoke still proves only the observed six operations and asserted manifest invariants.
 4. Keep SeaDex entry-level theoreticalBest/incomplete metadata separate from torrent-level BEST/ALT; current new tests validate the adapter contract with synthetic payloads, not the presence of those fields in the live Frieren entry.
 5. Re-run the complete Python 3.14.10 suite after any further implementation changes.
 
@@ -375,3 +375,18 @@ continues to establish curation provenance only, not per-file episode identity.
 - Push Run #334 and PR Run #336 both passed: 157 regression tests on Python 3.14.10, live provider smoke 6/6, and official AniDB crosswalk verification.
 - Evidence artifacts: Push AniDB artifact `18030082822`; PR AniDB artifact `18031610200`.
 - Remaining Gate 6 acceptance work: feed these verified bindings into representative live NekoBT/TsukiHime manifests through Gate 5 `EpisodeResolver`, preserving OP/ED as extras and refusing positional mapping of NekoBT `media_episode_ids`; then finish optional-field schema review.
+
+
+## 14. Live manifest → official AniDB → Gate 5 resolver integration (2026-12-28)
+
+- A new CI job consumes the sanitized live provider manifest artifact and the official AniDB crosswalk artifact from the same run.
+- It constructs explicit season bindings from the 38 verified official AniDB episode IDs and calls `resolve_batch_manifest`, which delegates each explicit SxxEyy filename to Gate 5 `EpisodeResolver`.
+- Results:
+  - NekoBT S02: 10/10 episode files resolved; OP3 and ED3 remain 2 non-episode extras.
+  - TsukiHime S01: 28/28 resolved.
+  - TsukiHime S02: 10/10 resolved.
+  - Total: 48/48 episode files resolved over three live manifests.
+- Push #343 and PR #344 passed all four jobs, including regression (157 tests), provider smoke (6/6), official AniDB crosswalk, and live manifest resolver (3/3).
+- Evidence artifacts: Push live resolver artifact `18031515815`; PR artifact `18030288018`.
+- The integration explicitly rejects unresolved/ambiguous filenames, wrong seasons, missing mappings, and unexpected extras. It does not use NekoBT `media_episode_ids` array position.
+- Remaining Gate 6 acceptance work: broader optional-field/type schema review. Gate 7/8 remain out of scope.
