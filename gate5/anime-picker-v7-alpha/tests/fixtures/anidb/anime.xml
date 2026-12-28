@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<anime id="12345" restricted="false">
+  <type>TV Series</type>
+  <episodecount>3</episodecount>
+  <startdate>2021-01-10</startdate>
+  <enddate>2021-01-24</enddate>
+  <titles><title lang="en" type="main">Fixture Anime</title><title lang="ja" type="official">試験アニメ</title></titles>
+  <relatedanime><anime id="12346" type="sequel">Fixture Anime 2</anime></relatedanime>
+  <resources><resource type="2"><externalentity><identifier>777</identifier><url>https://myanimelist.net/anime/777</url></externalentity></resource></resources>
+  <episodes>
+    <episode id="90001" update="2021-01-01"><epno type="1">1</epno><airdate>2021-01-10</airdate><title lang="en">First</title></episode>
+    <episode id="90002"><epno type="1">2</epno><airdate>2021-01-17</airdate><title lang="en">Second</title></episode>
+    <episode id="90003"><epno type="2">1</epno><airdate>2021-01-24</airdate><title lang="en">Special</title></episode>
+  </episodes>
+</anime>

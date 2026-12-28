@@ -1,0 +1,89 @@
+# Anime Picker v7 — Implementation Status
+
+**Build:** Core Alpha + SeaDex Gate 1 + AniList Gate 2 + Identity Gate 3 + AniDB Gate 4  
+**Date:** 2026-12-27  
+**Status:** isolated development branch; v5/v6 archives remain unchanged.
+
+## Implemented
+
+- Typed domain primitives: namespaced external IDs, episode keys, release/file models, provider status, SeaDex state.
+- Conservative title parser and episode-aware ranking from the first alpha.
+- Allowlist-based RSS URL validation (configuration-level guard only).
+- Shared provider HTTP base with injected `httpx.AsyncClient`, bounded timeout, no automatic redirects, and safe error summaries.
+- TsukiHime torrent search adapter: query/limit/offset and optional filters; 429 status and `Retry-After` handling; normalized releases.
+- nekoBT torrent search adapter: public search without credentials; documented `sort_by` parameter; optional server-side `ssid` cookie; 401/403 and 429 classification; preserve `media_episode_ids` and `media_id` as source metadata.
+- SeaDex read-only lookup by verified AniList ID, using the documented PocketBase `entries` collection and expanded `trs` relation.
+- SeaDex torrent metadata is kept separate from Anime Picker `Release` records. Explicit `isBest` values map to BEST/ALT; missing values remain NONE.
+- Redacted/private SeaDex hashes never produce magnet links. Empty torrent relations are not mislabeled UNMUXED.
+- SeaDex fixtures are explicitly synthetic contract fixtures; no live payload capture is claimed.
+- Provider schema mismatch is surfaced as `INVALID_SCHEMA`, not silently treated as an empty result.
+- Search orchestrator executes providers concurrently under a global semaphore; timeout, adapter exceptions, and invalid adapter return values are isolated per provider. Exception messages are intentionally not exposed because they may contain secrets.
+- Magnet construction only occurs for a 40-character hexadecimal BTIH; arbitrary IDs and 64-character hashes are not mislabeled as BTIH.
+- Development dependencies are declared as `.[dev]`; pytest-asyncio strict mode and fixture loop scope are configured.
+
+## Verification
+
+```text
+python -m pytest -q
+27 passed
+```
+
+Tests use `httpx.MockTransport`; they do not depend on live third-party services. The five SeaDex tests cover request parameters, relation expansion parsing, BEST/ALT classification, redacted hash safety, rate-limit handling, schema mismatch, and the rule that an empty relation is not proof of UNMUXED.
+
+## Not implemented / explicit blockers
+
+- Live SeaDex contract verification against the current production host and representative payloads. The fixtures in this branch are synthetic.
+- A verified explicit SeaDex UNMUXED field/contract. Do not infer it from an empty torrent list.
+- Independent `torrents` and `releaseGroups` collection fetching: current adapter uses the documented `entries` lookup with expanded `trs`, and does not guess additional join keys.
+- Full cross-provider episode graph and release-to-episode resolution (AniDB source IDs are now available, but not yet joined to all release providers).
+- Durable cache/persistence, retry scheduler, UI, and complete API routes.
+- DNS/IP-aware outbound URL validation and redirect revalidation. The current RSS validator alone is not a complete SSRF defense.
+
+## Next gate
+
+1. User-run Gate 4 regression on Python 3.14.10 and review the test output.
+2. Verify AniDB client registration and live XML shape only after the offline gate passes; capture a sanitized fixture without account data.
+3. Implement the episode identity graph and connect AniDB episode IDs to release-provider episode metadata.
+4. In a separate SeaDex validation task, confirm the live `entries`/`trs` contract and any explicit UNMUXED representation.
+
+## Gate 2 — AniList identity candidates
+
+- Added a read-only AniList GraphQL search adapter using HTTP POST and variables (query text is never interpolated into GraphQL source).
+- Search returns a candidate list; it does not select or resolve the first result automatically.
+- Candidate records preserve AniList ID, optional MAL ID, four title variants, synonyms, format, status, season year, episode count, country of origin, and typed franchise relations.
+- HTTP 429 preserves `Retry-After`; HTTP/auth/transport failures and GraphQL schema drift are classified explicitly.
+- GraphQL responses with both errors and usable data are marked `PARTIAL`, with valid candidates retained.
+- Added six offline MockTransport tests for POST/variables, multiple candidates, ID namespaces, relations, rate limiting, malformed schema, empty queries, and partial GraphQL data.
+
+Verification for this gate: `python -m pytest -q` → **33 passed** (27 Gate 1 + 6 AniList).
+
+Still not implemented at Gate 2: live AniList response verification, persistence, UI, and full outbound DNS/IP validation. Confidence scoring and AniDB adapter were added in later gates below.
+
+
+## Gate 3 — Identity resolver
+
+- Added namespaced identity query and conservative confidence scoring across AniList title variants, synonyms, year, format, country, and explicit external IDs.
+- Resolution never creates a canonical identity automatically; a separate explicit confirmation operation is required. Ambiguous, unmatched, and out-of-list selections are rejected.
+- External IDs are compared namespace-by-namespace; supplying multiple IDs requires every supplied ID to match the same candidate.
+- Verification for this gate: **45 passed** (user-run on Python 3.14.10 / pytest 9.2.0).
+
+## Gate 4 — AniDB HTTP XML adapter
+
+- Added read-only AniDB `anime` HTTP XML adapter with registered client name/version, strict two-second request pacing, bounded 24-hour in-memory cache, and single-flight deduplication.
+- Parses anime kind, AniDB episode IDs, typed episode numbers, titles, air dates, update dates, and related anime relations. TV/SPECIAL/OVA/ONA/MOVIE are kept distinct at anime level.
+- Maps AniList to AniDB only through an exact MAL external-ID match in AniDB resource type 2; no title-based mapping.
+- Absolute episode numbers and season numbers are not fabricated; absolute number remains unresolved because this HTTP XML record does not provide a verified absolute-number field.
+- Added synthetic XML fixture and offline tests for schema validation, type handling, specials, identity mapping, cache, single-flight, rate limiting, API errors, and response-ID mismatch.
+- Verification in the build environment: `python -m pytest -q` → **60 passed** on Python 3.13.5. User-side Python 3.14.10 verification is still required.
+- `python -m pip check` reports an unrelated pre-existing environment conflict: `moviepy 2.2.1` requires `pillow<12.0`, while the environment has Pillow 12.3.0. No project dependency was changed to mask this global conflict.
+
+### Gate 4 limitations before production
+
+- No live AniDB request was made. The official AniDB wiki endpoint was inaccessible during implementation; the HTTP/XML contract was cross-checked against established client implementations.
+- The AniDB type-2 → MAL mapping convention should be confirmed against a current live XML response before production use.
+- The current HTTP XML episode records do not expose a verified absolute numbering field; absolute numbering remains unresolved.
+
+
+## Gate 5 — Episode Resolver (candidate)
+
+Implemented conservative episode lookup, explicit numbering bindings and ambiguity handling. See `docs/EPISODE_RESOLVER.md`. Local test suite: 76 passed on the build environment; user Python 3.14 validation pending. No live API verification.

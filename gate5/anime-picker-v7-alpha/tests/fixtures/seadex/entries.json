@@ -1,0 +1,37 @@
+{
+  "page": 1,
+  "perPage": 20,
+  "totalItems": -1,
+  "items": [
+    {
+      "id": "entry-fixture-001",
+      "alID": 1,
+      "expand": {
+        "trs": [
+          {
+            "id": "torrent-best-001",
+            "releaseGroup": "Example-Subs",
+            "tracker": "Nyaa",
+            "url": "https://nyaa.si/view/123456",
+            "infoHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "isBest": true,
+            "dualAudio": false,
+            "files": [{"name": "Example S01E01.mkv", "length": 123456}],
+            "size": 123456
+          },
+          {
+            "id": "torrent-alt-001",
+            "releaseGroup": "Example-Alt",
+            "tracker": "Nyaa",
+            "url": "https://nyaa.si/view/123457",
+            "infoHash": "<redacted>",
+            "isBest": false,
+            "dualAudio": true,
+            "files": [{"name": "Example S01E01.mkv", "length": 234567}],
+            "size": 234567
+          }
+        ]
+      }
+    }
+  ]
+}
