@@ -1,7 +1,9 @@
 from __future__ import annotations
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 from ..domain import Release, ProviderResult, ProviderStatus
 from ..classifier import parse_release_title
+from ..deduplication import canonical_btih
 
 
 def rows_from_payload(payload: Any, *, keys=("results", "items", "torrents", "data")) -> list[dict] | None:
@@ -25,9 +27,22 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     try: size = max(0, int(size_raw or 0))
     except (TypeError, ValueError): size = 0
     parsed = parse_release_title(title, batch_hint=bool(row.get("batch") or row.get("is_batch")))
-    info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip().lower()
+    raw_info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip()
+    info_hash = canonical_btih(raw_info_hash) or ""
     magnet = str(row.get("magnet") or "")
-    if not magnet and len(info_hash) == 40 and all(c in "0123456789abcdef" for c in info_hash):
+    magnet_hash = None
+    if magnet:
+        for xt in parse_qs(urlparse(magnet).query).get("xt", []):
+            if xt.lower().startswith("urn:btih:"):
+                magnet_hash = canonical_btih(xt)
+                if magnet_hash:
+                    break
+    if info_hash and magnet_hash and info_hash != magnet_hash:
+        # Do not expose a magnet whose torrent identity conflicts with the explicit BTIH.
+        magnet = ""
+    elif not info_hash and magnet_hash:
+        info_hash = magnet_hash
+    if not magnet and info_hash:
         magnet = f"magnet:?xt=urn:btih:{info_hash}"
     def nonnegative_int(*values):
         for value in values:
