@@ -8,7 +8,12 @@ class AniRenaProvider(HttpProvider):
     name = "anirena"
     BASE = "https://www.anirena.com/api/v1"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._rotated_token = ""
+
     async def search(self, query: str, *, token: str = "", limit: int = 30, **options) -> ProviderResult:
+        token = self._rotated_token or token
         if not token:
             return ProviderResult(self.name, ProviderStatus.AUTH_REQUIRED, error="Bearer token required")
         if not query.strip():
@@ -23,6 +28,9 @@ class AniRenaProvider(HttpProvider):
             if response.status_code in (401, 403):
                 return ProviderResult(self.name, ProviderStatus.AUTH_REQUIRED, error="Token rejected")
             response.raise_for_status()
+            rotated = response.headers.get("X-New-Token")
+            if rotated and rotated.strip():
+                self._rotated_token = rotated.strip()
             payload = response.json()
         except (httpx.HTTPError, ValueError):
             return ProviderResult(self.name, ProviderStatus.UNAVAILABLE, error="Search request failed")
