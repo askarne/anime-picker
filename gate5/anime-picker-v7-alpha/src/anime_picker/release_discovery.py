@@ -160,10 +160,34 @@ def apply_seadex_lookup(
         state = next(iter(states))
         release.seadex_state = state
         if not release.files:
-            torrent = matches[0][0]
-            raw_files = getattr(torrent, "files", ())
-            if isinstance(raw_files, (list, tuple)) and raw_files:
-                release.files = [normalize_file_entry(item) for item in raw_files]
+            # Duplicate SeaDex rows for one BTIH may carry repeated or
+            # inconsistent detail. Never choose an arbitrary manifest.
+            candidates = []
+            for torrent, _ in matches:
+                raw_files = getattr(torrent, "files", ())
+                if isinstance(raw_files, (list, tuple)) and raw_files:
+                    normalized = [normalize_file_entry(item) for item in raw_files]
+                    signature = tuple(
+                        (
+                            item.path, item.size_bytes, item.season_number,
+                            item.episode_type.value, item.episode_number,
+                            item.absolute_number, item.offset_bytes,
+                        )
+                        for item in normalized
+                    )
+                    candidates.append((torrent, normalized, signature))
+            manifest_signatures = {item[2] for item in candidates}
+            sizes = {
+                size for torrent, _ in matches
+                if (size := getattr(torrent, "size_bytes", 0)) > 0
+            }
+            if len(manifest_signatures) > 1 or len(sizes) > 1:
+                warnings.append(
+                    f"SeaDex conflicting file manifests or sizes for BTIH {info_hash}; file metadata not applied"
+                )
+                continue
+            if candidates:
+                release.files = candidates[0][1]
                 release.external_ids["seadex_file_manifest"] = True
     return warnings
 
