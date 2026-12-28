@@ -73,3 +73,24 @@ def test_release_size_and_seeders_reject_boolean_numeric_values():
     assert release is not None
     assert release.size_bytes == 0
     assert release.seeders == 0
+
+
+def test_nekobt_detail_file_length_is_normalized_as_bytes():
+    release = normalize_release("nekobt", {
+        "id": "123",
+        "title": "[Group] Example Season 1 BluRay Batch",
+        "filesize": "5000",
+        "batch": True,
+        "files": [
+            {
+                "path": "Example.S01E01.mkv",
+                "length": 2500,
+                "offset": 0,
+            }
+        ],
+    })
+    assert release is not None
+    assert release.files[0].path == "Example.S01E01.mkv"
+    assert release.files[0].size_bytes == 2500
+    # Provider file lists are descriptive; Gate 5 must still resolve the episode.
+    assert release.files[0].confidence == 0.0
