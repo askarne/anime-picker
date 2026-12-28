@@ -205,3 +205,18 @@ The remaining Gate 6 external dependency is a permitted, read-only live smoke ch
 - An earlier probe attempt received HTTP 500 from NekoBT. A single bounded retry for transient 500/502/503/504 responses was added to the smoke workflow. The subsequent run passed all five operations.
 - Evidence scope: these checks establish the observed public search/detail and SeaDex lookup response shapes at the run time and the tested field presence. They do not establish every possible provider record, all optional field value types, correctness of every file-to-episode mapping, or the availability of all endpoints indefinitely.
 - Gate 6 remains open pending full field-level contract review, mapping/identity validation against representative production records, and remaining acceptance-matrix items. PR #1 remains Draft and unmerged; Gate 7 has not started.
+
+
+### Live manifest field-type and integrity verification — 2026-12-28
+
+- GitHub Actions run #249 tested commit `9067d86fe9d3a08faed2792a71e5a0e57432504b`: **success**. Run: https://github.com/askarne/anime-picker/actions/runs/52236474634
+- Python **3.14.10**; full regression suite: **146 passed in 0.45s**.
+- Live read-only provider smoke: **5/5 operations passed** (NekoBT search/detail, TsukiHime search/detail, SeaDex lookup).
+- The smoke now validates manifest fields rather than only their presence:
+  - NekoBT: all 12 detail file entries have a path/name, positive integer length, non-negative integer offset, and contiguous offsets; sum of file lengths equals both detail and search `filesize`: **6,107,202,578 bytes**.
+  - TsukiHime: all 28 detail file entries have a filename and positive integer size; returned count matches declared `filecount`; sum of file sizes equals both detail and search `totalsize`: **8,423,228,390 bytes**.
+  - SeaDex: observed `isBest` and `dualAudio` values are booleans when present; each observed file has a non-empty name and positive integer length. The lookup returned one matching entry, two expanded torrent records, and ten files per observed torrent.
+- Latest sanitized live evidence artifact: `gate6-live-provider-evidence`, artifact ID `18024474917`. It records validated counts and byte sums, and field names only; no raw provider payload, magnet, hash, or download URL is retained.
+- JUnit artifact: `gate6-regression-junit`, artifact ID `18025379789`.
+- This validates the observed sample manifests' count/size/offset integrity at run time. It does not prove episode/season/type mapping, because provider file names and IDs still require Gate 5 resolver confirmation; nor does it prove all possible provider response variants.
+- Gate 6 remains in progress; PR #1 remains Draft and unmerged.
