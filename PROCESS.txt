@@ -984,3 +984,12 @@ Synthetic resolver contract test added:
   * G7-12 PARTIAL: إعدادات التطبيق موجودة، لكن production reverse-proxy/TLS/forwarded headers/distributed rate limiting/multi-worker/observability/privacy/retention/provider terms لم يتم التحقق منها.
 - PR #2 ما زال Draft/open/unmerged، PR #1 ما زال Draft/open/unmerged، ولا دمج أو إغلاق.
 - Gate 7 ما زالت IN PROGRESS؛ Gate 8 لم تبدأ.
+
+
+15.45 إصلاح تعارض Swagger UI مع CSP — 2026-12-28
+- أثناء مراجعة تكامل CSP اكتشفنا أن FastAPI Swagger UI وReDoc الافتراضيين يعتمدان على bootstrap inline؛ سياسة script-src/style-src 'self' تمنعهما، وبالتالي كان وصف /docs في تعليمات التشغيل غير دقيق.
+- تم تعطيل docs_url وredoc_url في FastAPI بدلاً من إضعاف CSP بإضافة unsafe-inline أو استثناء واسع.
+- بقي OpenAPI JSON متاحاً عبر /openapi.json لأدوات التوثيق الخارجية المتوافقة.
+- أضيف regression test يثبت أن /docs و/redoc غير متاحين وأن /openapi.json يعيد schema صحيحة.
+- حدثت تعليمات التشغيل لتوضح سبب تعطيل Swagger/ReDoc.
+- هذا إصلاح وقائي مستند إلى مراجعة سياسة CSP؛ CI على commit 564db4ae8f9033c1fc380ed31c52e1eddc698472 وما بعده مطلوب قبل اعتماده.
