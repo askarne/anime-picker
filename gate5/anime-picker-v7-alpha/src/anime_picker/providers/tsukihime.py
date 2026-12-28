@@ -48,11 +48,17 @@ class TsukiHimeProvider(HttpProvider):
                 except (httpx.HTTPError, ValueError):
                     warnings.append(f"batch {provider_id}: detail request failed")
                     return
-            detail_rows = rows_from_payload(detail_payload)
-            if not detail_rows:
+            # The documented detail endpoint returns one torrent object (often
+            # wrapped as {"error": false, "data": {...}}), unlike search's
+            # results array. Accept that object shape first; retain the array
+            # fallback for compatible response variants.
+            detail = detail_payload.get("data") if isinstance(detail_payload, dict) else None
+            if not isinstance(detail, dict):
+                detail_rows = rows_from_payload(detail_payload)
+                detail = detail_rows[0] if detail_rows else None
+            if not isinstance(detail, dict):
                 warnings.append(f"batch {provider_id}: invalid or empty detail response")
                 return
-            detail = detail_rows[0]
             if not isinstance(detail.get("files"), list):
                 warnings.append(f"batch {provider_id}: detail response has no file manifest")
                 return
