@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Any
 from urllib.parse import parse_qs, urlparse
-from ..domain import Release, ProviderResult, ProviderStatus
+from ..domain import EpisodeType, FileEntry, Release, ProviderResult, ProviderStatus
 from ..classifier import parse_release_title
 from ..deduplication import canonical_btih
 
@@ -18,6 +18,40 @@ def rows_from_payload(payload: Any, *, keys=("results", "items", "torrents", "da
             value = obj.get(key)
             if isinstance(value, list): return [x for x in value if isinstance(x, dict)]
     return None
+
+
+def _optional_positive_int(value: Any) -> int | None:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def _normalize_file_entry(value: Any) -> FileEntry:
+    if not isinstance(value, dict):
+        return FileEntry(path=str(value or ""), size_bytes=0)
+    path = str(value.get("path") or value.get("name") or value.get("filename") or "")
+    size_raw = value.get("size_bytes", value.get("size", value.get("filesize", 0)))
+    try:
+        size = max(0, int(size_raw or 0))
+    except (TypeError, ValueError):
+        size = 0
+    raw_type = str(value.get("episode_type") or value.get("type") or "UNKNOWN").upper()
+    try:
+        episode_type = EpisodeType(raw_type)
+    except ValueError:
+        episode_type = EpisodeType.UNKNOWN
+    return FileEntry(
+        path=path,
+        size_bytes=size,
+        season_number=_optional_positive_int(value.get("season_number", value.get("season"))),
+        episode_type=episode_type,
+        episode_number=_optional_positive_int(value.get("episode_number", value.get("episode"))),
+        absolute_number=_optional_positive_int(value.get("absolute_number", value.get("absolute_episode"))),
+        confidence=0.0,
+        evidence="provider file metadata; episode mapping not resolver-confirmed",
+    )
 
 
 def normalize_release(provider: str, row: dict) -> Release | None:
@@ -55,10 +89,12 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     page_url = str(row.get("url") or row.get("page_url") or "")
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
+    raw_files = row.get("files")
+    files = [_normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
     return Release(provider=provider, title=title, size_bytes=size, release_kind=parsed.release_kind,
         season_number=parsed.season_number, episode_type=parsed.episode_type, episodes=list(parsed.episodes),
         is_batch=parsed.is_batch, seeders=nonnegative_int(row.get("seeders")), leechers=nonnegative_int(row.get("leechers")),
-        info_hash=info_hash, magnet=magnet, page_url=page_url,
+        info_hash=info_hash, magnet=magnet, page_url=page_url, files=files,
         group=str(group or row.get("group_name") or ""),
         source_providers=[provider], source_urls=[page_url] if page_url else [],
         provider_ids={provider: str(tid)} if tid is not None else {},
