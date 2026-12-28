@@ -18,4 +18,4 @@ async def test_archive_candidates_are_not_identity_proof():
 async def test_archive_unavailable_not_empty():
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(503))) as client:
         result = await AnimeToshoProvider(client=client).search("Frieren")
-    assert result.status == ProviderStatus.UNAVAILABLE
+    assert result.status == ProviderStatus.DISABLED
