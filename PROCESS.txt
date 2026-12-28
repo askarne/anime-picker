@@ -751,3 +751,9 @@ Synthetic resolver contract test added:
 - أثناء مراجعة optional file fields، تم توسيع قبول اسم الملف إلى `name` أو `filename` أو `path`، مع اشتراط قيمة نصية غير فارغة.
 - طول الملف يبقى مطلوباً كعدد صحيح موجب أو نص رقمي موجب؛ الصفوف غير الصالحة لا تُسقط بصمت.
 - Commit: 188fb68d84e8371be324f0f2f80b18de8c952b74.
+
+
+15.22 مواءمة اختبار SeaDex size fallback مع schema strict — 2026-12-28
+- فصلت حالة fallback الصحيح لحجم التورنت (جمع file lengths الصحيحة) عن حالة file row غير الصالح.
+- صف الملف الذي يحتوي boolean length أصبح مغطى باختبار INVALID_SCHEMA، ولا يعود يُتجاهل بصمت عند حساب الإجمالي.
+- Commit: 68698d81438af5414d53a81274cb7606671dbbca.
