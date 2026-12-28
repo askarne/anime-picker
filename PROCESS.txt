@@ -891,3 +891,10 @@ Synthetic resolver contract test added:
 - حدثت deployment notes وGate7 spec وImplementation Status.
 - هذا يغلق فجوة CSP على مستوى التطبيق بعد الاختبار، لكنه لا يغلق مراجعة الإنتاج: يلزم التحقق من reverse-proxy header precedence وtrusted hosts/proxy settings وملفات/تكاملات أي أصول مستقبلية.
 - CI على التغييرات الحالية قيد الانتظار؛ لا تُسجل CSP كـ PASS قبل نجاح Python + Playwright + live jobs على HEAD الجديد.
+
+
+15.36 تضمين CSS/JS في حزم التوزيع — 2026-12-28
+- بعد فصل الواجهة إلى app.css وapp.js، تبين أن package-data كان يشمل static/*.html فقط.
+- تم توسيع pyproject.toml ليشمل static/*.css وstatic/*.js أيضاً، حتى لا تعمل الواجهة في checkout وتتوقف بعد تثبيت wheel.
+- Commit: 66d7106e070c57ccc6266a4d9f9cd78df4c59473.
+- يجب أن يشمل CI التالي اختبار regression + Playwright، مع التأكد أن TestClient static routes تخدم الملفات من package source. فحص wheel install/build المستقل ما زال مطلوباً قبل الإنتاج.
