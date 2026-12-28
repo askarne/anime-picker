@@ -131,3 +131,11 @@
 ## CSP compatibility detail
 
 FastAPI Swagger UI and ReDoc routes are disabled because their default inline bootstrap scripts/styles conflict with the strict same-origin CSP. The machine-readable schema remains available at `/openapi.json`, with regression coverage for the disabled UI routes and working schema endpoint. This avoids weakening the application CSP with `unsafe-inline`.
+
+
+## Live-upstream browser E2E — verification pending
+
+- Added `scripts/live_browser_smoke.py` to start the production-configured FastAPI application (real provider adapters) and drive the full candidate-selection/search flow in Chromium.
+- The browser journey searches AniList for a stable sample title, explicitly selects a candidate, submits a release search, and requires provider status entries for both NekoBT and TsukiHime. It also checks that no magnet URI is rendered and that no browser page errors occur.
+- Added a separate `live-browser-smoke` GitHub Actions job. This is distinct from the deterministic fake-adapter browser regression and the lower-level live provider smoke.
+- CI for this new live browser journey is pending. G7-11 remains PARTIAL until this job passes reliably.
