@@ -8,12 +8,14 @@ from anime_picker.domain import (
     ProviderStatus,
     Release,
     ReleaseKind,
+    SeaDexState,
 )
 from anime_picker.orchestrator import SearchReport
 from anime_picker.release_discovery import (
     bind_batch_file_key,
     bind_episode_key,
     build_discovery_report,
+    apply_seadex_lookup,
 )
 
 
@@ -213,3 +215,51 @@ def test_provider_file_manifest_flows_through_episode_binding_into_batch_ranking
     )
     assert report["smallest_bluray_batch"]["title"] == "[Group] Example Season 1 BluRay Batch"
     assert [item["episode"] for item in report["smallest_bluray_batch"]["files"]] == [1, 2]
+
+
+def test_seadex_lookup_binds_best_state_and_file_metadata_by_exact_hash_only():
+    from anime_picker.providers.seadex import SeaDexLookup, SeaDexTorrent
+
+    matched = Release(
+        provider="provider-a", title="Different title S01E01 WEB-DL", size_bytes=100,
+        release_kind=ReleaseKind.WEB, anime_identity="anilist:1", info_hash="a" * 40,
+    )
+    title_only = Release(
+        provider="provider-a", title="SeaDex title S01E01 WEB-DL", size_bytes=100,
+        release_kind=ReleaseKind.WEB, anime_identity="anilist:1", info_hash="b" * 40,
+    )
+    lookup = SeaDexLookup(
+        ProviderStatus.OK, 1, entries=[],
+    )
+    lookup.entries = [
+        __import__("anime_picker.providers.seadex", fromlist=["SeaDexEntry"]).SeaDexEntry(
+            "entry-1", 1, (SeaDexTorrent(
+                record_id="torrent-1", info_hash="a" * 40, is_best=True,
+                files=({"name": "Example.S01E01.mkv", "length": 4096},),
+            ),),
+        )
+    ]
+    warnings = apply_seadex_lookup([matched, title_only], lookup)
+    assert warnings == []
+    assert matched.seadex_state == SeaDexState.BEST
+    assert matched.files[0].size_bytes == 4096
+    assert matched.files[0].confidence == 0.0
+    assert title_only.seadex_state == SeaDexState.NONE
+
+
+def test_seadex_conflicting_states_are_not_applied():
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:1", info_hash="c" * 40,
+    )
+    lookup = SeaDexLookup(ProviderStatus.OK, 1, entries=[
+        SeaDexEntry("entry-1", 1, (
+            SeaDexTorrent("best", info_hash="c" * 40, is_best=True),
+            SeaDexTorrent("alt", info_hash="c" * 40, is_best=False),
+        )),
+    ])
+    warnings = apply_seadex_lookup([release], lookup)
+    assert len(warnings) == 1
+    assert release.seadex_state == SeaDexState.NONE
