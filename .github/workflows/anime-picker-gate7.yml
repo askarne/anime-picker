@@ -59,7 +59,7 @@ jobs:
               ("animap", "https://animap.id/api/v1/map/anilist/182255"),
               ("kitsu", "https://kitsu.io/api/edge/mappings?filter%5BexternalSite%5D=anilist%2Fanime&filter%5BexternalId%5D=182255&include=item&page%5Blimit%5D=1"),
               ("aniworks", "https://api.aniworks.net/records/api/mapping/anime.json"),
-              ("tenrai_docs", "https://api.tenrai.org/documentation"),
+              ("tenrai_episodes", "https://api.tenrai.org/v1/anime/52991/episodes?page=1"),
               ("jikan_public", "https://api.jikan.moe/v4/anime/52991/episodes?page=1"),
           ]
           evidence = []
