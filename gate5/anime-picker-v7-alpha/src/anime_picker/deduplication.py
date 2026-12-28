@@ -107,7 +107,7 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
                     )
                     output.append(release)
                     continue
-                _merge_provenance(existing, release)
+                _merge_provenance(existing, release, conflicts)
                 duplicates += 1
                 continue
             release.info_hash = digest
@@ -127,7 +127,14 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
     return DeduplicationReport(output, len(releases), duplicates, conflicts)
 
 
-def _merge_provenance(target: Release, source: Release) -> None:
+def _merge_provenance(target: Release, source: Release, conflicts: list[str]) -> None:
+    if target.seadex_state.value == "NONE":
+        target.seadex_state = source.seadex_state
+    elif source.seadex_state.value not in {"NONE", target.seadex_state.value}:
+        conflicts.append(
+            f"Release {target.info_hash or target.title!r}: conflicting SeaDex states "
+            f"{target.seadex_state.value} and {source.seadex_state.value}; retained first verified state"
+        )
     providers = set(target.source_providers or [target.provider])
     providers.update(source.source_providers or [source.provider])
     target.source_providers = sorted(providers)
