@@ -26,7 +26,7 @@ Public search is intended to work without a session. If an authorized account se
 This Gate 7 alpha is a same-origin, single-process prototype. Do not expose it directly to the public internet yet. Before production deployment, add and verify:
 
 - reverse-proxy TLS and trusted-host configuration;
-- per-IP and per-route request rate limits;
+- reverse-proxy rate limits sized for the deployment and tested with multiple workers; the in-process limiter below is only a single-worker safety net;
 - bounded concurrency and cache policy across workers;
 - security headers and a restrictive CSP compatible with the final asset strategy;
 - structured redacted logs and operational metrics;
@@ -34,7 +34,7 @@ This Gate 7 alpha is a same-origin, single-process prototype. Do not expose it d
 
 Do not enable permissive CORS. The bundled UI calls the API on the same origin. If a separate frontend origin is introduced, use an explicit allowlist.
 
-## Data-safety rules
+## API request throttling\n\nThe API applies an in-process, per-socket-peer-IP fixed-window limit to `/api/*` routes. Defaults are 60 requests per 60 seconds. Configure with `ANIME_PICKER_RATE_LIMIT` and `ANIME_PICKER_RATE_WINDOW_SECONDS`. The middleware ignores forwarded-IP headers; if deployed behind a reverse proxy, configure trusted proxy handling deliberately and enforce authoritative per-client limits at the proxy. The in-memory counter is process-local and is not a substitute for distributed rate limiting across workers.\n\nThe current UI contains inline style/script assets, so a restrictive CSP must not be enabled with a guessed `unsafe-inline` policy. Before production CSP, externalize those assets or implement and test nonce/hash-based policy.\n\n## Data-safety rules
 
 - API responses never include magnet URIs or raw provider response payloads.
 - Provider release identity is verified only by an explicit matching AniList ID; generic provider IDs and title-only matches stay unverified.
