@@ -63,3 +63,9 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 
 - TokyoTosho detail-page enrichment is bounded to 20 candidates with four concurrent requests; only official TokyoTosho hostnames are fetched. Size/hash/seeders/magnet are parsed from details pages; title matching never verifies anime identity.
 - AnimeTosho NEW manifests are fetched for at most eight batch releases per query, with three concurrent detail requests. Single releases bind by exact AniDB episode ID only after the registered AniDB metadata crosswalk validates.
+
+## Live Gate 6 evidence (2026-12-28)
+- Official AniDB HTTP XML verified two season crosswalks against exact MAL resource IDs and complete regular-episode sequences: 28 episodes for one season and 10 for the next. Credentials are read from GitHub Actions secrets and are not emitted in logs.
+- Live provider smoke: NekoBT search/detail HTTP 200 (12 files); TsukiHime search/detail HTTP 200 (28 files); TsukiHime second-season detail HTTP 200 (10 files); SeaDex lookup HTTP 200 (one entry).
+- Live manifest resolution passed 3/3: NekoBT S02 (10 resolved, 2 extras), TsukiHime S01 (28 resolved), TsukiHime S02 (10 resolved).
+- These live checks establish the current NekoBT/TsukiHime/SeaDex and AniDB infrastructure only. AnimeTosho NEW, TokyoTosho, TokyoInsider, AniMap, AniRena, Tenrai and MAL are covered by offline adapter tests; their production endpoints still require separate live health verification.
