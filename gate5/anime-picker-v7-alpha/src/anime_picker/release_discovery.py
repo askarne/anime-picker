@@ -78,6 +78,11 @@ def _validate_key(release: Release, key: EpisodeKey) -> None:
         raise ValueError("Unknown episode type cannot be bound as resolved")
     if key.episode_number is None and key.absolute_number is None:
         raise ValueError("Resolved episode key must contain an episode or absolute number")
+    for value in (key.season_number, key.episode_number, key.absolute_number):
+        if value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or value <= 0
+        ):
+            raise ValueError("Resolved episode key numbers must be positive integers")
     if release.season_number is not None and key.season_number is not None:
         if release.season_number != key.season_number:
             raise ValueError("Resolved season conflicts with release season")
