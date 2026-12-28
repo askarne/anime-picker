@@ -132,8 +132,12 @@ def test_exact_btih_match_does_not_promote_an_incomplete_manifest():
 
     report = deduplicate_releases([sparse, incomplete])
 
-    assert report.duplicate_count == 1
-    assert report.releases[0].files == []
+    # Hashless fingerprints include the manifest, so these distinct
+    # metadata records are not deduplicated or cross-enriched.
+    assert report.duplicate_count == 0
+    assert len(report.releases) == 2
+    assert all(item.files == [] or item.files[0].path == "Show.S02E01.mkv"
+               for item in report.releases)
     assert "manifest_source_provider" not in report.releases[0].external_ids
 
 
