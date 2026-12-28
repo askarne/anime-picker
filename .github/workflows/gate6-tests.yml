@@ -1,0 +1,37 @@
+name: Gate 6 regression
+
+on:
+  push:
+    branches:
+      - "gate6/**"
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/gate6-tests.yml"
+  pull_request:
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/gate6-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+          cache: pip
+          cache-dependency-path: gate5/anime-picker-v7-alpha/pyproject.toml
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run full regression suite
+        run: python -m pytest -q
