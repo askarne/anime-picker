@@ -70,3 +70,6 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 - Live provider smoke: NekoBT search/detail HTTP 200 (12 files); TsukiHime search/detail HTTP 200 (28 files); TsukiHime second-season detail HTTP 200 (10 files); SeaDex lookup HTTP 200 (one entry).
 - Live manifest resolution passed 3/3: NekoBT S02 (10 resolved, 2 extras), TsukiHime S01 (28 resolved), TsukiHime S02 (10 resolved).
 - These live checks establish the current NekoBT/TsukiHime/SeaDex and AniDB infrastructure only. AnimeTosho NEW, TokyoTosho, TokyoInsider, AniMap, AniRena, Tenrai and MAL are covered by offline adapter tests; their production endpoints still require separate live health verification.
+
+- Live optional-source health probe (2026-12-28): AnimeTosho NEW search HTTP 200; TokyoTosho search HTTP 200; AniMap, Kitsu, Aniworks and Tenrai HTTP 200; TokyoInsider homepage HTTP 200 but integration remains DISABLED (no supported downloader/API contract); public Jikan DISABLED; AniRena and official MAL AUTH_REQUIRED without credentials.
+- The AnimeTosho NEW exact-series/manifest smoke resolves AniMap's AniList/MAL/AniDB crosswalk first, then calls the provider's AniDB-scoped series endpoint and detail endpoint. A missing exact crosswalk disables this optional live smoke rather than falling back to title-based identity.
