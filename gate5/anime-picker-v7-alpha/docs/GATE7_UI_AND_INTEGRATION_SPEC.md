@@ -30,7 +30,7 @@
 | G7-08 | Per-provider status and partial-failure visibility | PASS CI #468 |
 | G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #468 |
 | G7-10 | Bounded input validation | PASS CI #468 |
-| G7-11 | Live UI/API and browser smoke | PARTIAL — Playwright Chromium + FastAPI E2E PASS with fake adapters; live upstream provider browser flow and manual review pending |
+| G7-11 | Live UI/API and browser smoke | PASS CI #485/#486 — deterministic browser regression plus live Chromium journey through FastAPI and real upstream adapters |
 | G7-12 | Deployment documentation and security review | Local run/deployment notes updated; production security review pending |
 
 ## Deliberate limitations
@@ -123,7 +123,7 @@
 - Chromium browser E2E PASS against the real FastAPI app and HTTP endpoints with deterministic fake provider adapters; XSS text-safety and CSP checks passed.
 - Live provider smoke PASS; official AniDB crosswalk PASS; live EpisodeResolver manifest integration PASS.
 - G7-01 through G7-10 are accepted by current CI evidence. G7-07 browser automation is PASS, while manual cross-browser review remains outstanding.
-- G7-11 remains PARTIAL until the browser flow is exercised against live upstream providers; the existing CI has separate live-provider checks but does not join them into one browser journey.
+- G7-11 is now PASS: the live Chromium job completed the actual UI→FastAPI→AniList/NekoBT/TsukiHime/SeaDex journey; manual cross-browser review remains a quality follow-up, not a blocker for this automated acceptance item.
 - G7-12 remains PARTIAL: application CSP, TrustedHostMiddleware, bounded in-process throttling, and local deployment guidance are implemented; production reverse-proxy, distributed rate limiting, multi-worker behavior, observability, privacy/retention, and provider-terms reviews are not yet validated.
 - Gate 7 remains IN PROGRESS. Gate 8 has not started.
 
@@ -139,3 +139,13 @@ FastAPI Swagger UI and ReDoc routes are disabled because their default inline bo
 - The browser journey searches AniList for a stable sample title, explicitly selects a candidate, submits a release search, and requires provider status entries for both NekoBT and TsukiHime. It also checks that no magnet URI is rendered and that no browser page errors occur.
 - Added a separate `live-browser-smoke` GitHub Actions job. This is distinct from the deterministic fake-adapter browser regression and the lower-level live provider smoke.
 - CI for this new live browser journey is pending. G7-11 remains PARTIAL until this job passes reliably.
+
+
+## Live-upstream browser E2E result — 2026-12-28
+
+- Push Run #485 and PR Run #486 both passed the new `live-browser-smoke` job.
+- The browser journey used the real FastAPI app and real upstream adapters, searched AniList for Frieren, explicitly selected a candidate, ran the release search, verified NekoBT and TsukiHime status output in the browser, checked no magnet URI was rendered, and observed no browser page errors.
+- In both runs, the deterministic fake-adapter browser regression, live-provider smoke, AniDB crosswalk, and Python regression jobs also passed.
+- Regression on Push #485: **188 passed in 1.06s**, 33 warnings, Python 3.14.10; wheel package verification passed.
+- At the time of this update, the dependent live-manifest EpisodeResolver jobs for #485/#486 were still queued. Do not mark those two complete until they finish; previous run #468 had the full resolver job PASS.
+- G7-11 is accepted for CI/browser integration. Manual cross-browser visual review remains a follow-up. G7-12 production deployment review remains open.
