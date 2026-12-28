@@ -179,8 +179,9 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
         (
             item.season_number,
             item.episode_type,
-            item.episode_number,
-            item.absolute_number,
+            ("episode", item.episode_number)
+            if item.episode_number is not None
+            else ("absolute", item.absolute_number),
         )
         for item in episode_files
     ]
