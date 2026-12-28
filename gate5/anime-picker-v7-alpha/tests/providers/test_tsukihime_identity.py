@@ -24,9 +24,9 @@ async def test_resolve_anime_identity_uses_exact_mal_and_confirms_all_external_i
 @pytest.mark.asyncio
 async def test_resolve_anime_identity_rejects_crosswalk_id_conflicts():
     client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(
-        200, json={"id": 284, "anilist": 182255, "mal": 59978, "anidb": 18887}
+        200, json={"id": 284, "anilist": 182255, "mal": 59979, "anidb": 18886}
     )))
     provider = TsukiHimeProvider(client)
-    assert await provider.resolve_anime_identity(182255, 59978) is not None
+    assert await provider.resolve_anime_identity(182255, 59978) is None
     await client.aclose()
 
