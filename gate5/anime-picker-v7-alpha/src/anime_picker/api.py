@@ -96,7 +96,7 @@ def _provider_search_query(query: str, candidate: Any) -> str:
     for title in titles:
         if not isinstance(title, str):
             continue
-        for token in re.findall(r"[^\\W_]+", title, flags=re.UNICODE):
+        for token in re.findall(r"[^\W_]+", title, flags=re.UNICODE):
             normalized = token.casefold()
             if len(normalized) < 3 or normalized in stopwords or normalized.isdigit():
                 continue
