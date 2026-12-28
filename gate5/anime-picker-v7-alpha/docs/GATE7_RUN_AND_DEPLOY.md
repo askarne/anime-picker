@@ -84,4 +84,4 @@ A separate Playwright CI job now drives the bundled UI through the real FastAPI 
 
 ## Live browser CI evidence
 
-Push #485 and PR #486 passed the live browser journey: real FastAPI app, AniList candidate selection, and actual NekoBT/TsukiHime provider search driven from Chromium. The job confirmed provider status output, no magnet URI in the UI, and no browser page errors. The dependent EpisodeResolver job was still running when this note was recorded.
+Push #485 and PR #486 passed the live browser journey: real FastAPI app, AniList candidate selection, and actual NekoBT/TsukiHime provider search driven from Chromium. The job confirmed provider status output, no magnet URI in the UI, and no browser page errors. The dependent EpisodeResolver job also completed SUCCESS: NekoBT S02 10/10 with 2 extras, TsukiHime S01 28/28, and TsukiHime S02 10/10.
