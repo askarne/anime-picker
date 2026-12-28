@@ -60,7 +60,7 @@ class TokyoToshoProvider(HttpProvider):
                             if feed.status_code == 200:
                                 found = self._parse(feed.text, str(feed.url), limit)
                                 if found:
-                                    detail_warnings = await self._enrich_details(found[:20])
+                                    detail_warnings = await self._enrich_details(found[:5])
                                     return ProviderResult(self.name, ProviderStatus.PARTIAL, found,
                                         warnings=["RSS autodiscovery results are title candidates, not identity proof."] + detail_warnings)
                         except httpx.HTTPError:
@@ -88,7 +88,7 @@ class TokyoToshoProvider(HttpProvider):
                     saw_success = True
                     releases = self._parse(response.text, str(response.url), limit)
                     if releases:
-                        detail_warnings = await self._enrich_details(releases[:20])
+                        detail_warnings = await self._enrich_details(releases[:5])
                         return ProviderResult(self.name, ProviderStatus.PARTIAL, releases,
                             warnings=["TokyoTosho title-search results are unverified; no native AniList crosswalk.",
                                       f"Successful route: {route}", f"Fallback attempts: {len(attempts)-1}"] + detail_warnings)
