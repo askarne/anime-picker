@@ -18,6 +18,8 @@ from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
 from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
 from .providers.jikan import JikanProvider
+from .providers.tenrai import TenraiProvider
+from .providers.mal import MalProvider
 from .providers.anirena import AniRenaProvider
 from .providers.animetosho import AnimeToshoProvider
 from .providers.kitsu import KitsuProvider
@@ -143,6 +145,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             "seadex": SeaDexProvider(client=client)}
         if os.getenv("JIKAN_EPISODE_METADATA", "").strip() == "1":
             bundle["jikan"] = JikanProvider(client=client)
+        if os.getenv("TENRAI_EPISODE_METADATA", "").strip() == "1":
+            bundle["tenrai"] = TenraiProvider(client=client)
+        if os.getenv("MAL_CLIENT_ID", "").strip():
+            bundle["mal"] = MalProvider(client=client)
         if os.getenv("ANIME_METADATA_CROSSWALKS", "").strip() == "1":
             bundle["kitsu"] = KitsuProvider(client=client)
             bundle["aniworks"] = AniworksProvider(client=client)
@@ -390,7 +396,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         and str(raw["anime"].get("id", "")) == tsukihime_anime_id)
                 )
             )
-            reported_ids = _anilist_ids(raw)
+            # Title-only sources cannot establish identity from raw payload IDs.
+            reported_ids = _anilist_ids(raw) if release.provider in {"nekobt", "tsukihime"} else set()
             if (not reported_ids or reported_ids == {request.selected_anilist_id}) and (
                 request.selected_anilist_id in reported_ids or native_match
             ):
@@ -505,6 +512,26 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     "retry_after_seconds": episodes.retry_after_seconds}
             except (asyncio.TimeoutError, ValueError):
                 jikan_metadata = {"status": "UNAVAILABLE", "warnings": ["Jikan metadata lookup failed"]}
+        # Additional MAL-derived metadata is supplementary, never identity proof.
+        extra_metadata = {}
+        if len(mal_ids) == 1 and mal_ids[0].isdigit():
+            from dataclasses import asdict
+            async def collect_mal_metadata(name):
+                provider = bundle.get(name)
+                if provider is None:
+                    return
+                try:
+                    if name == "mal":
+                        result = await asyncio.wait_for(provider.anime(int(mal_ids[0]),
+                            client_id=os.getenv("MAL_CLIENT_ID", "")), timeout=15)
+                    else:
+                        result = await asyncio.wait_for(provider.episodes(int(mal_ids[0])), timeout=25)
+                    data = asdict(result)
+                    data["status"] = result.status.value
+                    extra_metadata[name] = data
+                except (asyncio.TimeoutError, ValueError, TypeError):
+                    extra_metadata[name] = {"status": "UNAVAILABLE"}
+            await asyncio.gather(collect_mal_metadata("mal"), collect_mal_metadata("tenrai"))
         # Supplementary crosswalks never override the selected identity or bind files.
         crosswalks = {}
         async def collect_crosswalk(name):
@@ -530,6 +557,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
             "metadata_crosswalks": crosswalks,
+            "supplementary_metadata": extra_metadata,
             "jikan_episode_metadata": jikan_metadata,
             "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
             "provider_status": list(app.state.last_provider_status.values()),
