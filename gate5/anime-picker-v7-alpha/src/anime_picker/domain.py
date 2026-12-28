@@ -95,12 +95,13 @@ class Release:
     source_providers: list[str] = field(default_factory=list)
     source_urls: list[str] = field(default_factory=list)
     provider_ids: dict[str, Any] = field(default_factory=dict)
+    resolved_episode_keys: list[EpisodeKey] = field(default_factory=list)
 
-    def episode_key(self, episode_number: int) -> EpisodeKey | None:
+    def episode_key(self, episode_number: int, *, absolute_number: int | None = None) -> EpisodeKey | None:
         if not self.anime_identity:
             return None
         return EpisodeKey(self.anime_identity, self.season_number,
-                          self.episode_type, episode_number)
+                          self.episode_type, episode_number, absolute_number)
 
 
 @dataclass(slots=True)
