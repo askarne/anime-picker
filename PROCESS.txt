@@ -1011,3 +1011,13 @@ Synthetic resolver contract test added:
 - تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md لقبول G7-11 كـ PASS للـ automated live browser/API integration. manual cross-browser visual review تبقى متابعة جودة.
 - live-manifest EpisodeResolver job في #485/#486 كان queued عند تسجيل هذه النتيجة؛ لا نعلن workflow كاملاً حتى ينتهي. Run #468 السابق كان قد اجتاز resolver.
 - G7-12 لا تزال PARTIAL: مراجعة production reverse proxy/TLS/multi-worker/distributed throttling/observability/privacy/retention/provider terms ما زالت مطلوبة.
+
+
+15.48 اكتمال كل وظائف Push #485 وPR #486 — 2026-12-28
+- تم إعادة فحص التشغيلين بعد انتهاء jobs التابعة؛ جميع الوظائف الست في كليهما SUCCESS، بما فيها live-manifest-episode-resolution.
+- Push #485: live-browser-smoke PASS، browser-smoke PASS، live-provider-smoke PASS، test PASS، AniDB crosswalk PASS، live resolver PASS.
+- PR #486: الوظائف الست نفسها PASS.
+- resolver evidence في التشغيلين: NekoBT detail S02 resolved=10 + extras=2؛ TsukiHime detail S01 resolved=28 + extras=0؛ TsukiHime detail_s02 S02 resolved=10 + extras=0؛ الإجمالي 3/3 manifests.
+- بذلك أصبح G7-11 PASS على CI: browser E2E مع مزودات upstream الحقيقية، إضافة إلى fake-adapter regression وlive provider checks.
+- تم تصحيح ملاحظات spec وImplementation Status وdeployment notes التي كانت تشير إلى أن resolver ما زال queued.
+- G7-12 ما زالت PARTIAL ومحصورة في production deployment/security/operations review؛ Gate 7 لم تُغلق، ولا Gate 8.
