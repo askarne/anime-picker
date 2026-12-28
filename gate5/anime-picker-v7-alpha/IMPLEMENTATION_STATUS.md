@@ -415,3 +415,13 @@ This section supersedes older statements above that say live provider smoke was 
 - API responses now send `Cache-Control: no-store`.
 - Added a concurrency regression test using two simultaneous TestClient requests and a no-store header assertion. CI must pass before this change is accepted.
 - Multi-worker admission control and reverse-proxy rate limiting remain production requirements.
+
+
+## Capacity guardrails — CI PASS
+
+- Push Run #521 and PR Run #522 both completed all six jobs successfully.
+- Python 3.14.10 regression: 189 passed, 35 warnings (0.99s on Push; 1.16s on PR).
+- The concurrency test verifies that the first search request completes and an overlapping request is rejected with HTTP 503, `Retry-After: 2`, CSP, and `Cache-Control: no-store`.
+- Deterministic browser smoke, live-upstream browser smoke, live provider smoke, AniDB crosswalk, and live manifest EpisodeResolver also passed in both runs.
+- Per-process guardrails are CI-verified. Shared multi-worker admission control, reverse-proxy/TLS/forwarded-header behavior, observability, privacy/retention, and provider terms still require production review.
+- Gate 7 remains IN PROGRESS; Gate 8 has not started.
