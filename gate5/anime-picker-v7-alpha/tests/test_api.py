@@ -230,4 +230,6 @@ def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
         rejected = second_client.post("/api/search", json=payload)
         assert rejected.status_code == 503
         assert rejected.headers["retry-after"] == "2"
+        assert rejected.headers["content-security-policy"].startswith("default-src 'self'")
+        assert rejected.headers["cache-control"] == "no-store"
         assert first.result(timeout=5).status_code == 200
