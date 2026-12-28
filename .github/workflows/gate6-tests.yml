@@ -396,7 +396,6 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Verify official AniDB season crosswalks (read-only)
-        if: ${{ secrets.ANIDB_HTTP_CLIENT_NAME != '' && secrets.ANIDB_HTTP_CLIENT_VERSION != '' }}
         env:
           ANIDB_HTTP_CLIENT_NAME: ${{ secrets.ANIDB_HTTP_CLIENT_NAME }}
           ANIDB_HTTP_CLIENT_VERSION: ${{ secrets.ANIDB_HTTP_CLIENT_VERSION }}
@@ -411,8 +410,11 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          client = os.environ["ANIDB_HTTP_CLIENT_NAME"].strip()
-          version = os.environ["ANIDB_HTTP_CLIENT_VERSION"].strip()
+          client = os.environ.get("ANIDB_HTTP_CLIENT_NAME", "").strip()
+          version = os.environ.get("ANIDB_HTTP_CLIENT_VERSION", "").strip()
+          if not client and not version:
+              print("SKIP: configure ANIDB_HTTP_CLIENT_NAME and ANIDB_HTTP_CLIENT_VERSION repository secrets.")
+              raise SystemExit(0)
           if not client or not version.isdigit() or int(version) < 1:
               raise SystemExit("AniDB client secret configuration is invalid")
 
@@ -498,9 +500,6 @@ jobs:
           )
           print("PASS official AniDB crosswalk verification: S01 and S02")
           PY
-      - name: Record AniDB probe skipped when credentials are not configured
-        if: ${{ secrets.ANIDB_HTTP_CLIENT_NAME == '' || secrets.ANIDB_HTTP_CLIENT_VERSION == '' }}
-        run: echo "SKIPPED: configure ANIDB_HTTP_CLIENT_NAME and ANIDB_HTTP_CLIENT_VERSION repository secrets to enable official AniDB crosswalk verification."
       - name: Upload sanitized AniDB crosswalk and episode bindings
         if: always()
         uses: actions/upload-artifact@v4
