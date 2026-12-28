@@ -362,3 +362,32 @@ def test_batch_manifest_rejects_nonzero_first_offset():
     report = build_ranked_report([batch], anime_identity="anilist:1")
     assert report["smallest_bluray_batch"] is None
     assert report["diagnostics"]["batch_rejections"]["noncontiguous_manifest_offsets"] == 1
+
+
+
+def test_public_report_never_exposes_raw_provider_payload_or_private_magnets():
+    item = r("safe report", 1, 1, 100)
+    item.external_ids = {
+        "raw": {
+            "id": "123",
+            "magnet": "magnet:?xt=urn:btih:" + "a" * 40,
+            "private_magnet": "magnet:?xt=urn:btih:" + "b" * 40 + "&tr=private",
+            "api_key": "do-not-expose",
+        },
+        "raw_episode_ids": [1001],
+        "raw_media_id": "s462",
+        "detail_enriched": True,
+    }
+    item.provider_ids = {"nekobt": "123"}
+    report = build_ranked_report([item], anime_identity="anilist:1")
+    public_ids = report["best_overall"][0]["provider_ids"]
+    assert public_ids == {
+        "raw_episode_ids": [1001],
+        "raw_media_id": "s462",
+        "detail_enriched": True,
+        "nekobt": "123",
+    }
+    serialized = repr(report)
+    assert "private_magnet" not in serialized
+    assert "do-not-expose" not in serialized
+    assert "magnet:?" not in serialized
