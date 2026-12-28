@@ -96,6 +96,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     # socket peer is trusted; forwarded headers are deliberately ignored.
     limit = max(1, int(os.getenv("ANIME_PICKER_RATE_LIMIT", "60")))
     window = max(1, int(os.getenv("ANIME_PICKER_RATE_WINDOW_SECONDS", "60")))
+    max_clients = max(1, int(os.getenv("ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS", "4096")))
     buckets: dict[str, deque[float]] = {}
     bucket_lock = Lock()
 
@@ -106,7 +107,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         peer = request.client.host if request.client else "unknown"
         now = time.monotonic()
         with bucket_lock:
-            bucket = buckets.setdefault(peer, deque())
+            bucket = buckets.get(peer)
+            if bucket is None:
+                if len(buckets) >= max_clients:
+                    stale = [key for key, entries in buckets.items()
+                        if not entries or now - entries[-1] >= window]
+                    for key in stale:
+                        buckets.pop(key, None)
+                if len(buckets) >= max_clients:
+                    return JSONResponse(status_code=429,
+                        content={"detail": "API rate limiter capacity reached."},
+                        headers={"Retry-After": str(window), "X-RateLimit-Limit": str(limit),
+                            "X-RateLimit-Remaining": "0"})
+                bucket = buckets[peer] = deque()
             while bucket and now - bucket[0] >= window:
                 bucket.popleft()
             if len(bucket) >= limit:
