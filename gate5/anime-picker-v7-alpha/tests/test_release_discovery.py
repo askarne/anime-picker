@@ -596,6 +596,54 @@ def test_manifest_episode_parser_supports_common_episode_filename_styles(filenam
     assert _parse_manifest_episode(filename, expected_season=season) == (episode, None)
 
 
+def test_multi_video_manifest_without_batch_title_is_classified_as_batch():
+    from anime_picker.providers.normalization import normalize_release
+
+    release = normalize_release("nekobt", {
+        "title": "[kikuri] Sousou no Frieren 2nd Season (BD 1080p HEVC Opus)",
+        "size": 200,
+        "filecount": 0,
+        "files": [
+            {"path": "Sousou no Frieren 2nd Season - 01 (BD 1080p HEVC Opus).mkv", "length": 100},
+            {"path": "Sousou no Frieren 2nd Season - 02 (BD 1080p HEVC Opus).mkv", "length": 100},
+        ],
+    })
+
+    assert release is not None
+    assert release.is_batch is True
+    assert release.external_ids["batch_classification_evidence"] == "multi_video_file_manifest"
+    assert release.external_ids["manifest_declared_file_count"] is None
+
+
+def test_extras_directory_is_never_treated_as_episode_content():
+    from anime_picker.ranking import _is_non_episode_extra
+
+    assert _is_non_episode_extra(
+        "Sousou no Frieren 2nd Season/Extras/[DB] Marumaru no Mahou - 13.mkv"
+    )
+    assert _is_non_episode_extra(
+        r"Sousou no Frieren 2nd Season\\Extras\\NCED.mkv"
+    )
+
+
+def test_episode_resolution_outcomes_are_exposed_in_public_report():
+    release = Release(
+        provider="provider-a", title="Example Season 1", size_bytes=100,
+        release_kind=ReleaseKind.WEB, anime_identity="anilist:10",
+        season_number=1, episode_type=EpisodeType.TV, episodes=[1],
+    )
+    release.external_ids["episode_resolution_outcomes"] = [
+        {"file_index": 0, "status": "RESOLVED", "season": 1, "episode": 1}
+    ]
+    report = build_discovery_report(
+        [ProviderResult("provider-a", ProviderStatus.OK, items=[release])],
+        anime_identity="anilist:10", season_number=1,
+    )
+    assert report["best_overall"][0]["provider_ids"]["episode_resolution_outcomes"] == [
+        {"file_index": 0, "status": "RESOLVED", "season": 1, "episode": 1}
+    ]
+
+
 def test_manifest_episode_parser_rejects_conflicting_explicit_season():
     from anime_picker.release_discovery import _parse_manifest_episode
 
