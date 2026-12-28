@@ -126,7 +126,7 @@ jobs:
                       "note": "AniMap did not return the expected exact AniList/MAL crosswalk."})
           except Exception as exc:
               evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
-                  "error_type": type(exc).__name__})
+                  "error_type": type(exc).__name__, "error": str(exc)[:160]})
 
           evidence.extend([
               {"source": "anirena", "state": "AUTH_REQUIRED",
