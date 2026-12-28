@@ -351,7 +351,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             try:
                 expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
                 animap_result = await asyncio.wait_for(animap.anisearch(
-                    request.selected_anilist_id, expected_mal_id=expected_mal), timeout=15)
+                    request.selected_anilist_id, expected_mal_id=expected_mal), timeout=6)
                 safe_crosswalk_only = (
                     animap_result.status == ProviderStatus.PARTIAL
                     and bool(animap_result.warnings)
