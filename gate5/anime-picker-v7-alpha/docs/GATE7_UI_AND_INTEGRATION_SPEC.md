@@ -30,7 +30,7 @@
 | G7-08 | Per-provider status and partial-failure visibility | PASS CI #384 |
 | G7-09 | No magnets, raw payloads, or credentials in public responses | PASS CI #384 |
 | G7-10 | Bounded input validation | PASS CI #384 |
-| G7-11 | Live UI/API and browser smoke | API test coverage added; browser automation/manual verification pending |
+| G7-11 | Live UI/API and browser smoke | Playwright browser interaction smoke added with mocked API; CI and live backend/browser pass pending |
 | G7-12 | Deployment documentation and security review | Local run/deployment notes updated; production security review pending |
 
 ## Deliberate limitations
@@ -80,3 +80,12 @@
 - Added a deterministic API test that verifies allowed requests, quota headers, 429, and health endpoint exclusion.
 - CSP remains deliberately pending because the current static UI has inline style/script assets; deploy notes specify externalization or nonce/hash policy before production.
 - Code and docs have been pushed; CI for the resulting branch head is required before marking this acceptance item PASS.
+
+
+## Browser automation checkpoint
+
+- Added `scripts/browser_smoke.py` using Playwright Chromium.
+- Exercises candidate lookup UI, explicit candidate selection, search submission, result rendering, and safe text rendering against mocked API responses.
+- Includes an XSS regression probe: an HTML-looking candidate title must remain text and must not create an image element or execute an event handler.
+- Added a dedicated `browser-smoke` GitHub Actions job that installs Chromium and runs the script against the served static UI.
+- This is a real browser interaction test but uses mocked API responses; it does not replace a live FastAPI + provider end-to-end test or manual cross-browser review. CI is pending.
