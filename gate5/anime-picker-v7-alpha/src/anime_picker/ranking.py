@@ -171,6 +171,26 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
         return False, "unresolved_batch_file_episode"
     if any(item.confidence <= 0.0 for item in episode_files):
         return False, "unconfirmed_batch_file_episode_mapping"
+
+    # A manifest must not map two distinct files to the same resolved episode.
+    # Compare the complete key (season/type/episode/absolute) so specials and
+    # alternate numbering systems cannot silently collide with TV episodes.
+    episode_keys = [
+        (
+            item.season_number,
+            item.episode_type,
+            item.episode_number,
+            item.absolute_number,
+        )
+        for item in episode_files
+    ]
+    if len(episode_keys) != len(set(episode_keys)):
+        return False, "duplicate_batch_file_episode_mapping"
+
+    episode_types = {item.episode_type for item in episode_files}
+    if len(episode_types) != 1:
+        return False, "mixed_batch_episode_types"
+
     return True, "single_season_batch"
 
 
