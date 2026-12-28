@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import math
 from .domain import EpisodeKey, EpisodeType, ProviderResult, Release
 from .ranking import build_ranked_report
 
@@ -30,9 +31,10 @@ def bind_episode_key(
         release.season_number = key.season_number
     if release.episode_type == EpisodeType.UNKNOWN:
         release.episode_type = key.episode_type
+    confidence_value = _bounded_confidence(confidence)
     release.external_ids.setdefault("episode_resolution", {})
     release.external_ids["episode_resolution"][str(key.episode_number or key.absolute_number)] = {
-        "confidence": max(0.0, min(1.0, float(confidence))),
+        "confidence": confidence_value,
         "evidence": evidence,
         "season": key.season_number,
         "episode_type": key.episode_type.value,
@@ -68,8 +70,18 @@ def bind_batch_file_key(
     item.episode_type = key.episode_type
     item.episode_number = key.episode_number
     item.absolute_number = key.absolute_number
-    item.confidence = max(0.0, min(1.0, float(confidence)))
+    item.confidence = _bounded_confidence(confidence)
     item.evidence = evidence
+
+
+def _bounded_confidence(value: float) -> float:
+    try:
+        confidence = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("confidence must be a finite number between 0 and 1") from exc
+    if not math.isfinite(confidence):
+        raise ValueError("confidence must be a finite number between 0 and 1")
+    return max(0.0, min(1.0, confidence))
 
 
 def _validate_key(release: Release, key: EpisodeKey) -> None:
