@@ -491,3 +491,91 @@ def test_batch_manifest_bridge_rejects_filename_season_conflict_before_resolutio
     )
     assert outcomes == [{"file_index": 0, "status": "FILENAME_SEASON_MISMATCH"}]
     assert release.files[0].episode_number is None
+
+def test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_gate5():
+    """Contract integration fixture; its AniDB episode IDs are synthetic, not live claims."""
+    from anime_picker.providers.anilist import AniListCandidate
+    from anime_picker.providers.anidb import map_from_anidb_xml
+
+    xml = (Path(__file__).parent / "fixtures/anidb/frieren_s02_contract.xml").read_bytes()
+    candidate = AniListCandidate(
+        anilist_id=182255,
+        external_ids=(ExternalId("anilist", "182255"), ExternalId("mal", "59978")),
+        title=AniListTitle(
+            romaji="Sousou no Frieren 2nd Season",
+            english="Frieren: Beyond Journey's End Season 2",
+            native="葬送のフリーレン 第2期",
+        ),
+        format="TV",
+        season_year=2026,
+        episodes=10,
+        country_of_origin="JP",
+    )
+    mapping = map_from_anidb_xml(candidate, xml)
+    assert mapping is not None
+    assert (mapping.anilist_id, mapping.anidb_id) == (182255, 18886)
+    assert mapping.matched_namespace == "mal"
+    assert mapping.matched_value == "59978"
+
+    identity = AnimeIdentity(
+        "anilist:182255",
+        (
+            ExternalId("anilist", "182255"),
+            ExternalId("mal", "59978"),
+            ExternalId("anidb", "18886"),
+        ),
+        candidate.title,
+        (),
+        "TV",
+        2026,
+        10,
+        "JP",
+        (),
+    )
+    anime = parse_anime_xml(xml)
+    release = Release(
+        provider="nekobt",
+        title="Frieren S02 Blu-ray batch (synthetic contract fixture)",
+        size_bytes=12,
+        release_kind=ReleaseKind.BLURAY,
+        anime_identity="anilist:182255",
+        season_number=2,
+        episode_type=EpisodeType.TV,
+        is_batch=True,
+        files=[
+            FileEntry("OP3.mkv", 1),
+            FileEntry("ED3.mkv", 1),
+            *[
+                FileEntry(f"Frieren.S02E{episode:02d}.mkv", 1)
+                for episode in range(1, 11)
+            ],
+        ],
+    )
+    bindings = tuple(
+        EpisodeBinding(880000 + episode, 2, evidence="synthetic verified S02 fixture binding")
+        for episode in range(1, 11)
+    )
+    outcomes = resolve_batch_manifest(
+        release, identity, mapping, anime, EpisodeResolver(), bindings=bindings
+    )
+
+    assert [item["status"] for item in outcomes] == [
+        "NON_EPISODE_EXTRA",
+        "NON_EPISODE_EXTRA",
+        *("RESOLVED" for _ in range(10)),
+    ]
+    assert [
+        (item["season_number"], item["episode_number"])
+        for item in release.files[2:]
+    ] == [(2, episode) for episode in range(1, 11)]
+    assert all(item["confidence"] == 1.0 for item in release.files[2:])
+    assert all(item["episode_number"] is None for item in release.files[:2])
+    assert all(item["confidence"] == 0.0 for item in release.files[:2])
+
+    # The same XML must not map to a candidate carrying another MAL identity.
+    wrong_candidate = AniListCandidate(
+        anilist_id=182255,
+        external_ids=(ExternalId("anilist", "182255"), ExternalId("mal", "56885")),
+        title=candidate.title,
+    )
+    assert map_from_anidb_xml(wrong_candidate, xml) is None
