@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 import math
 from .domain import EpisodeKey, EpisodeType, ProviderResult, ProviderStatus, Release
-from .ranking import build_ranked_report
+from .ranking import build_ranked_report, _is_non_episode_extra
 from .deduplication import canonical_btih
 from .providers.normalization import normalize_file_entry
 
@@ -107,10 +107,10 @@ def resolve_batch_manifest(
         raise TypeError("bindings must be a tuple of EpisodeBinding values")
 
     outcomes: list[dict[str, object]] = []
-    pattern = re.compile(r"(?i)(?:^|[ ._\\[\\]()\\-])S(\\d{1,2})E(\\d{1,3})(?=$|[ ._\\[\\]()\\-])")
+    pattern = re.compile(r"(?i)(?<![A-Z0-9])S(\\d{1,2})E(\\d{1,3})(?!\\d)")
 
     for index, item in enumerate(release.files):
-        basename = item.path.replace("\\\\", "/").rsplit("/", 1)[-1]
+        basename = item.path.replace("\\", "/").rsplit("/", 1)[-1]
         if _is_non_episode_extra(item.path):
             outcomes.append({"file_index": index, "status": "NON_EPISODE_EXTRA"})
             continue
