@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 import os
 import time
 from collections import deque
@@ -207,12 +208,62 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         exact = IdentityQuery(external_ids=(ExternalId("anilist", str(request.selected_anilist_id)),))
         identity = IdentityResolver.confirm(IdentityResolver().resolve(exact, [selected]),
                                              request.selected_anilist_id).identity
-        orchestrator = SearchOrchestrator([bundle["nekobt"], bundle["tsukihime"]],
-            timeout_seconds=14.0, max_concurrency=2)
+        # Resolve provider-native IDs from the user's confirmed AniList ID
+        # before searching. Never fall back to a title-only, unscoped search:
+        # that could mix seasons or unrelated works with similar names.
+        async def resolve_provider(provider_name: str, method_name: str):
+            provider = bundle.get(provider_name)
+            resolver = getattr(provider, method_name, None)
+            if not callable(resolver):
+                return None
+            try:
+                return await asyncio.wait_for(
+                    resolver(request.selected_anilist_id), timeout=5.0
+                )
+            except Exception:
+                # Provider-specific errors are represented as unavailable below;
+                # exception text may contain request details and is not exposed.
+                return None
+
+        nekobt_media_id, tsukihime_anime_id = await asyncio.gather(
+            resolve_provider("nekobt", "resolve_media_id"),
+            resolve_provider("tsukihime", "resolve_anime_id"),
+        )
+
+        searchable_providers = []
         opts = {}
-        ssid = os.getenv("NEKOBT_SSID", "").strip()
-        if ssid: opts["nekobt"] = {"ssid": ssid}
-        report = await orchestrator.search(request.query.strip(), provider_options=opts, limit=request.limit)
+        provider_resolution_failures = {}
+        if nekobt_media_id:
+            searchable_providers.append(bundle["nekobt"])
+            nekobt_options = {"media_id": nekobt_media_id}
+            ssid = os.getenv("NEKOBT_SSID", "").strip()
+            if ssid:
+                nekobt_options["ssid"] = ssid
+            opts["nekobt"] = nekobt_options
+        else:
+            provider_resolution_failures["nekobt"] = ProviderResult(
+                "nekobt", ProviderStatus.UNAVAILABLE,
+                error="AniList-to-provider media mapping unavailable; unscoped search suppressed",
+                warnings=["No title-only fallback was attempted."],
+            )
+
+        if tsukihime_anime_id:
+            searchable_providers.append(bundle["tsukihime"])
+            opts["tsukihime"] = {"anime_id": tsukihime_anime_id}
+        else:
+            provider_resolution_failures["tsukihime"] = ProviderResult(
+                "tsukihime", ProviderStatus.UNAVAILABLE,
+                error="AniList-to-provider anime mapping unavailable; unscoped search suppressed",
+                warnings=["No title-only fallback was attempted."],
+            )
+
+        orchestrator = SearchOrchestrator(
+            searchable_providers, timeout_seconds=14.0, max_concurrency=2
+        )
+        report = await orchestrator.search(
+            request.query.strip(), provider_options=opts, limit=request.limit
+        )
+        report.providers.update(provider_resolution_failures)
         verified, unverified = [], []
         for release in report.releases:
             if request.selected_anilist_id in _anilist_ids(release.external_ids.get("raw", {})):
