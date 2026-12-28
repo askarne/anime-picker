@@ -10,7 +10,7 @@ async def test_archive_candidates_are_not_identity_proof():
         return httpx.Response(200, json=[{"title": "Frieren", "total_size": 1234, "seeders": 4}])
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await AnimeToshoProvider(client=client).search("Frieren")
-    assert result.status == ProviderStatus.OK
+    assert result.status == ProviderStatus.PARTIAL
     assert result.items[0].size_bytes == 1234
     assert result.items[0].anime_identity is None
 
