@@ -3,7 +3,7 @@ import os
 import time
 from collections import deque
 from pathlib import Path
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -97,6 +97,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     limit = max(1, int(os.getenv("ANIME_PICKER_RATE_LIMIT", "60")))
     window = max(1, int(os.getenv("ANIME_PICKER_RATE_WINDOW_SECONDS", "60")))
     max_clients = max(1, int(os.getenv("ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS", "4096")))
+    max_search_concurrency = max(1, int(os.getenv("ANIME_PICKER_SEARCH_MAX_CONCURRENCY", "4")))
+    search_slots = BoundedSemaphore(max_search_concurrency)
     buckets: dict[str, deque[float]] = {}
     bucket_lock = Lock()
 
@@ -136,6 +138,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         return response
 
     @app.middleware("http")
+    async def search_concurrency_limit(request: Request, call_next):
+        if request.url.path != "/api/search":
+            return await call_next(request)
+        if not search_slots.acquire(blocking=False):
+            return JSONResponse(status_code=503,
+                content={"detail": "Search capacity is busy; retry shortly."},
+                headers={"Retry-After": "2"})
+        try:
+            return await call_next(request)
+        finally:
+            search_slots.release()
+
+    @app.middleware("http")
     async def security_headers(request, call_next):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -143,6 +158,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.on_event("shutdown")
