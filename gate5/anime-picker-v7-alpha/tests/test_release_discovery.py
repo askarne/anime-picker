@@ -97,3 +97,50 @@ def test_discovery_report_accepts_search_orchestrator_report():
     )
     report = build_discovery_report(search_report, anime_identity="anilist:10")
     assert report["diagnostics"]["eligible_candidates"] == 1
+
+
+def test_provider_to_identity_episode_dedup_and_ranking_pipeline():
+    from anime_picker.providers.normalization import normalize_release
+
+    first = normalize_release("provider-a", {
+        "title": "[Group] Example S01E01 WEB-DL",
+        "size": 1500,
+        "btih": "a" * 40,
+        "url": "https://provider-a.example/item/1",
+    })
+    second = normalize_release("provider-b", {
+        "title": "[Group] Example S01E01 WEB-DL",
+        "size": 1500,
+        "btih": "a" * 40,
+        "url": "https://provider-b.example/item/9",
+    })
+    assert first is not None and second is not None
+
+    # Identity is assigned only after the upstream identity resolver confirms it.
+    for release in (first, second):
+        release.anime_identity = "anilist:10"
+        bind_episode_key(
+            release,
+            EpisodeKey("anilist:10", 1, EpisodeType.TV, 1, 1),
+            confidence=0.99,
+            evidence="integration fixture",
+        )
+
+    report = build_discovery_report(
+        [
+            ProviderResult("provider-a", ProviderStatus.OK, items=[first]),
+            ProviderResult("provider-b", ProviderStatus.OK, items=[second]),
+        ],
+        anime_identity="anilist:10",
+    )
+
+    assert report["diagnostics"]["input_candidates"] == 2
+    assert report["diagnostics"]["deduplicated_candidates"] == 1
+    assert report["diagnostics"]["eligible_candidates"] == 1
+    assert report["smallest_web_per_episode"]["1:TV:1:abs1"]["smallest"]["size_bytes"] == 1500
+    winner = report["best_overall"][0]
+    assert winner["source_providers"] == ["provider-a", "provider-b"]
+    assert winner["source_urls"] == [
+        "https://provider-a.example/item/1",
+        "https://provider-b.example/item/9",
+    ]
