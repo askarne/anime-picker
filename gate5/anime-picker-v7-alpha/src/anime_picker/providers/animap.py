@@ -39,13 +39,13 @@ class AniMapProvider(HttpProvider):
         for url in mapping["sources"]:
             if not isinstance(url, str):
                 return AniSearchMapping(ProviderStatus.INVALID_SCHEMA, anilist_id)
-            match = re.search(r"/(anisearch|myanimelist|anidb)\\.?(?:com|net)?/(?:anime/)?(\\d+)", url, re.I)
+            match = re.search(r"/(anisearch|myanimelist|anidb)\.?(?:com|net)?/(?:anime/)?(\d+)", url, re.I)
             if match:
                 ids.setdefault(match.group(1).casefold(), set()).add(int(match.group(2)))
         # The mapping source URL forms are canonical; parse explicitly as well.
-        for service, pattern in (("anisearch", r"anisearch\\.com/anime/(\\d+)"),
-                                 ("myanimelist", r"myanimelist\\.net/anime/(\\d+)"),
-                                 ("anidb", r"anidb\\.net/anime/(\\d+)")):
+        for service, pattern in (("anisearch", r"anisearch\.com/anime/(\d+)"),
+                                 ("myanimelist", r"myanimelist\.net/anime/(\d+)"),
+                                 ("anidb", r"anidb\.net/anime/(\d+)")):
             for url in mapping["sources"]:
                 if isinstance(url, str):
                     found = re.search(pattern, url, re.I)
