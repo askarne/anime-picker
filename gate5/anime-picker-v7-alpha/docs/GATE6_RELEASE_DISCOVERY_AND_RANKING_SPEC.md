@@ -244,3 +244,13 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - CI run #208: https://github.com/askarne/anime-picker/actions/runs/52232869639
 - The tested cases explicitly reject a declared file count mismatch even when file sizes sum to the release total, and reject invalid declared count values.
 - The suite uses synthetic/mock HTTP payloads; it does not establish live API availability or claim the full user-provided partial TsukiHime response was captured as a fixture.
+
+
+### TsukiHime partial-manifest end-to-end regression (2026-12-28)
+
+- Added `test_tsukihime_partial_detail_manifest_is_rejected_by_full_ranking_pipeline` in `tests/providers/test_adapters.py`.
+- The mocked TsukiHime search/detail flow declares two files but returns one; that single file's byte length deliberately equals the release aggregate size.
+- The adapter preserves the declared count, and Gate 6 Ranking rejects the Blu-ray batch with `incomplete_manifest_file_count`; it does not select the batch as the winner.
+- Provider status remains `OK` because search/detail transport and schema handling succeeded; manifest eligibility is a separate ranking decision.
+- Python 3.14.10 full regression suite: **143 passed in 0.29s**.
+- CI run #216: https://github.com/askarne/anime-picker/actions/runs/52233106805
