@@ -1038,3 +1038,15 @@ Synthetic resolver contract test added:
 - تم نقل تعريف concurrency middleware قبل rate-limit middleware حتى يكون ترتيب التنفيذ الفعلي: security headers → API rate limiter → search concurrency gate → route.
 - أضيفت assertions تثبت أن 503 الناتجة عن امتلاء السعة تحتوي CSP وCache-Control: no-store، بالإضافة إلى Retry-After.
 - التغيير ينتظر CI جديداً مع اختبار التزامن؛ لا نعتمد الحماية حتى نجاح الاختبار.
+
+
+15.51 نجاح اختبارات حدود السعة وترتيب middleware — 2026-12-28
+- اكتملت مراجعة Push Run #521 وPR Run #522 بعد أن كانا queued؛ جميع الوظائف الست في كلا التشغيلين انتهت SUCCESS.
+- Test job في Push #521: **189 passed, 35 warnings in 0.99s** على Python 3.14.10.
+- Test job في PR #522: **189 passed, 35 warnings in 1.16s** على Python 3.14.10.
+- بذلك اجتاز اختبار التزامن الجديد، بما فيه رفض الطلب الثاني بـ503 عند امتلاء semaphore، مع Retry-After وCSP وCache-Control: no-store assertions.
+- live-browser-smoke وbrowser-smoke وlive-provider-smoke وlive-anidb-crosswalk وlive-manifest-episode-resolution جميعها SUCCESS في Push #521 وPR #522.
+- مخرجات EpisodeResolver في هذه التشغيلات محفوظة ضمن job الناجح؛ لم يظهر فشل في أي من الوظائف الست.
+- روابط CI: Push https://github.com/askarne/anime-picker/actions/runs/52258071268 وPR https://github.com/askarne/anime-picker/actions/runs/52258078020.
+- أصبحت per-process capacity guardrails وmiddleware ordering مقبولة باختبارات CI. لا يعني ذلك اكتمال G7-12: لا تزال مراجعة reverse proxy/TLS/forwarded headers، shared/distributed throttling عند تعدد workers، observability، privacy/retention، provider terms، والتحقق التشغيلي على بيئة الإنتاج مطلوبة.
+- PR #2 بقي Draft/open/unmerged وmergeable؛ PR #1 لم يتغير. لم يتم دمج أو إغلاق أي PR. Gate 7 تبقى IN PROGRESS، وGate 8 لم تبدأ.
