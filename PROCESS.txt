@@ -707,3 +707,17 @@ Synthetic resolver contract test added:
 - فك الضغط عند إعلان Content-Encoding gzip يبقى فعالاً بصرف النظر عن هذا fallback.
 - Commit: 013a35adfa7afef99efe55d4f86969a069b9bb00.
 - لا تغيير في شروط قبول crosswalk؛ يجب اعتماد CI على آخر HEAD فقط.
+
+
+15.17 نجاح التحقق الرسمي من AniDB — 2026-12-28
+- تم تحديد سبب ParseError: جسم استجابة AniDB HTTP كان gzip-compressed؛ استجابة HTTP 200 وContent-Type text/xml لم تكن XML قابلة للتحليل قبل فك الضغط.
+- بعد إضافة gzip decompression، نجح الفحص الرسمي للموسمين:
+  * S01: AID 17617 / MAL 52991 / AniList 154587 / 28 حلقة منتظمة.
+  * S02: AID 18886 / MAL 59978 / AniList 182255 / 10 حلقات منتظمة.
+- تحققت الوظيفة من AID exact وTV Series وMAL resource type 2 exact والتسلسل الكامل للحلقات وعدم تكرار AniDB episode IDs.
+- Push Run #334: SUCCESS؛ 157 passed على Python 3.14.10؛ live provider smoke 6/6؛ AniDB crosswalk PASS. https://github.com/askarne/anime-picker/actions/runs/52248104910
+- PR Run #336: SUCCESS على PR head d4f10a8434683e1c79f806987f1f851fcbf95c19؛ الوظائف الثلاث كلها PASS. https://github.com/askarne/anime-picker/actions/runs/52248118960
+- تم تنزيل Push artifact وفحص JSON داخله: 28 S01 + 10 S02 = 38 actual EpisodeBinding records. Push artifact ID 18030082822؛ PR artifact ID 18031610200.
+- أضيف snapshot للـ 38 binding إلى `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json` كبيانات رسمية موثقة، منفصل عن synthetic XML fixture.
+- تم تحديث IMPLEMENTATION_STATUS وGate6 spec لتصحيح حالة crosswalk القديمة وإبقاء live manifest resolver integration كعمل متبقٍ.
+- PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
