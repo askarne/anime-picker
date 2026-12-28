@@ -149,7 +149,7 @@ def _complete_batch_manifest(release: Release) -> bool:
 
 def _promote_btih_manifest(target: Release, source: Release) -> None:
     """Copy a complete manifest only across an exact, non-conflicting BTIH match."""
-    if target.files or not _complete_batch_manifest(source):
+    if not target.is_batch or target.files or not _complete_batch_manifest(source):
         return
     target.files = [replace(item) for item in source.files]
     declared = (source.external_ids or {}).get("manifest_declared_file_count")
