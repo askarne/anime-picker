@@ -20,12 +20,19 @@ def rows_from_payload(payload: Any, *, keys=("results", "items", "torrents", "da
     return None
 
 
-def _optional_positive_int(value: Any) -> int | None:
-    try:
-        number = int(value)
-    except (TypeError, ValueError):
+def _coerce_integer(value: Any) -> int | None:
+    if isinstance(value, bool):
         return None
-    return number if number > 0 else None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _optional_positive_int(value: Any) -> int | None:
+    number = _coerce_integer(value)
+    return number if number is not None and number > 0 else None
 
 
 def _normalize_file_entry(value: Any) -> FileEntry:
@@ -33,10 +40,8 @@ def _normalize_file_entry(value: Any) -> FileEntry:
         return FileEntry(path=str(value or ""), size_bytes=0)
     path = str(value.get("path") or value.get("name") or value.get("filename") or "")
     size_raw = value.get("size_bytes", value.get("size", value.get("filesize", 0)))
-    try:
-        size = max(0, int(size_raw or 0))
-    except (TypeError, ValueError):
-        size = 0
+    parsed_size = _coerce_integer(size_raw)
+    size = max(0, parsed_size) if parsed_size is not None else 0
     raw_type = str(value.get("episode_type") or value.get("type") or "UNKNOWN").upper()
     try:
         episode_type = EpisodeType(raw_type)
