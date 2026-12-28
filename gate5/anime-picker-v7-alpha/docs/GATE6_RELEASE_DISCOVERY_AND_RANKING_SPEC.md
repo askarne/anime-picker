@@ -120,6 +120,14 @@ These statements describe code behavior, not live provider verification. CI for 
 
 - SearchOrchestrator accepts per-provider options through a provider-name mapping. Provider-specific credentials and filters must not be broadcast to unrelated adapters; unknown provider names and non-mapping values are rejected before requests.
 
+### Latest verification record
+
+- Gate 6 code head `64de56469654f124d1d98ffecc2ed3ba2b91426b`: **127 passed in 0.24s** on Python 3.14.10.
+- Push CI: https://github.com/askarne/anime-picker/actions/runs/52219471019
+- Pull Request CI: https://github.com/askarne/anime-picker/actions/runs/52219475004
+- Later commits are documentation-only and have their own CI runs.
+- Live endpoint smoke tests remain unverified; provider detail contracts are based on the published NekoBT and TsukiHime API documentation. Do not interpret offline fixtures as proof of live availability.
+
 ## 8. Implementation sequence
 
 1. Extend the domain model only where required for provenance, batch season coverage, and ranking explanations.
