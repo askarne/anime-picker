@@ -267,7 +267,7 @@ This section supersedes older statements above that say live provider smoke was 
 - PR run #314: SUCCESS; Python 3.14.10; **157 passed in 0.53s**; live provider smoke **6/6**.
 - Both runs test code commit `8ee98b8da0862051abb8a7764e167f3f1bcc79ac`.
 - The synthetic SeaDex test does not claim that live Frieren entry metadata contains theoreticalBest or incomplete.
-- Remaining Gate 6 blockers: run representative live provider manifests through Gate 5 EpisodeResolver using the newly verified official bindings; broader optional-field schema review. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
+- Remaining Gate 6 work: broader optional-field/type schema review across additional representative production records. Official AniDB crosswalk and representative live-manifest EpisodeResolver integration are now PASS. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
 
 
 ### Optional official AniDB live crosswalk probe — 2026-12-28
@@ -292,3 +292,20 @@ This section supersedes older statements above that say live provider smoke was 
 - AniDB evidence artifacts were uploaded in both runs: Push artifact ID `18030082822`; PR artifact ID `18031610200`. The Push artifact was downloaded and its 38 binding rows inspected.
 - The live AniDB job now has a verified crosswalk and real episode-ID evidence. This does not yet prove live provider filenames have been resolved end-to-end through Gate 5 using these IDs.
 - Gate 6 remains IN PROGRESS pending representative live-manifest resolver integration and the remaining schema review. PR #1 remains Draft/open/unmerged. Gate 7/8 have not started.
+
+
+### Live provider manifests resolved through Gate 5 — 2026-12-28
+
+- Added CI job `live-manifest-episode-resolution`, dependent on both live provider smoke and official AniDB crosswalk verification.
+- The provider evidence artifact now retains exact file paths, byte sizes, and available offsets (no magnets, hashes, or download URLs).
+- The integration script consumes provider manifests and the official AniDB binding artifact from the same workflow run, constructs explicit `EpisodeBinding` values, and calls Gate 5 `EpisodeResolver` through Gate 6 `resolve_batch_manifest`.
+- Live results:
+  - NekoBT S02: **10/10 episodes RESOLVED** using actual AniDB episode IDs; OP3 and ED3 remain **2 NON_EPISODE_EXTRA**.
+  - TsukiHime S01: **28/28 episodes RESOLVED**.
+  - TsukiHime S02: **10/10 episodes RESOLVED**.
+  - Total: **48/48 episode files resolved across 3 manifests**, with 2 NekoBT extras correctly left unbound.
+- No mapping uses NekoBT `media_episode_ids` array position. Episode mapping uses explicit filename SxxEyy plus verified AniDB episode IDs.
+- Push Run #343: all four jobs SUCCESS; Python 3.14.10 regression **157 passed in 0.55s**; live provider smoke **6/6**; official AniDB crosswalk PASS; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52248522531
+- PR Run #344: all four jobs SUCCESS; regression **157 passed in 0.35s**; provider smoke **6/6**; AniDB crosswalk PASS; live manifest resolver **3/3**. https://github.com/askarne/anime-picker/actions/runs/52248532547
+- Live resolver evidence artifacts: Push ID `18031515815`; PR ID `18030288018`. The Push artifact was downloaded and inspected; it contains the 10 NekoBT S02, 28 TsukiHime S01, and 10 TsukiHime S02 resolved AniDB episode IDs.
+- Gate 6 remaining work is the broader optional-field/type schema review; UI/API integration and release hardening remain Gate 7/8. PR #1 remains Draft/open/unmerged.
