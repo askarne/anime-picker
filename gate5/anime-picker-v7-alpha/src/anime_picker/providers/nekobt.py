@@ -48,7 +48,11 @@ class NekoBTProvider(HttpProvider):
         params: dict[str, Any] = {"query": query[:200], "limit": min(max(int(limit), 1), 100), "sort_by": sort_by}
         for key, value in (("batch", batch), ("hardsub", hardsub), ("otl", otl), ("mtl", mtl)):
             if value is not None: params[key] = str(value).lower()
-        if media_id: params["media_id"] = media_id
+        if media_id:
+            params["media_id"] = media_id
+            params.pop("query", None)  # native scope, not title hints
+        params["group_secondary"] = "true"
+        params["group_parents"] = "true"
         headers = {"Cookie": f"ssid={ssid}"} if ssid else {}
         try:
             response = await self.client.get(f"{self.BASE}/torrents/search", params=params, headers=headers)
@@ -65,8 +69,46 @@ class NekoBTProvider(HttpProvider):
             return ProviderResult(self.name, ProviderStatus.ERROR, error=str(payload.get("message") or "Provider error"))
         rows = rows_from_payload(payload)
         if rows is None: return invalid_result(self.name, "Expected a list or data/results/items/torrents array")
+        # Fetch subsequent pages before enrichment. limit is page size, not
+        # a silent total-result cutoff. Bound work and report incomplete coverage.
+        page_warnings: list[str] = []
+        page_size = params["limit"]
+        offset = int(params.get("offset", 0))
+        seen_ids = {str(row.get("id")) for row in rows if row.get("id") is not None}
+        for _ in range(19):
+            data = payload.get("data", payload) if isinstance(payload, dict) else {}
+            more = data.get("more") if isinstance(data, dict) else None
+            total = data.get("total") if isinstance(data, dict) else None
+            if not rows or more is False:
+                break
+            if isinstance(total, int) and offset + page_size >= total:
+                break
+            if more is None and total is None and len(rows) < page_size:
+                break
+            offset += page_size
+            try:
+                next_response = await self.client.get(f"{self.BASE}/torrents/search", params={**params, "offset": offset}, headers=headers)
+                next_response.raise_for_status()
+                next_payload = next_response.json()
+                next_rows = rows_from_payload(next_payload)
+                if next_rows is None or (isinstance(next_payload, dict) and next_payload.get("error") is True):
+                    raise ValueError("invalid page")
+            except (httpx.HTTPError, ValueError):
+                page_warnings.append(f"Pagination stopped at offset {offset}; results may be incomplete.")
+                break
+            if not next_rows:
+                break
+            fresh = [row for row in next_rows if row.get("id") is None or str(row["id"]) not in seen_ids]
+            if not fresh:
+                page_warnings.append("Pagination repeated a page; results may be incomplete.")
+                break
+            rows.extend(fresh)
+            seen_ids.update(str(row["id"]) for row in fresh if row.get("id") is not None)
+            payload = next_payload
+        else:
+            page_warnings.append("Pagination safety limit reached; results may be incomplete.")
         items = [item for row in rows if (item := normalize_release(self.name, row)) is not None]
-        warnings: list[str] = []
+        warnings: list[str] = list(page_warnings)
         semaphore = asyncio.Semaphore(4)
 
         async def enrich_batch(release):
