@@ -400,3 +400,14 @@ Before editing any source-of-truth document, fetch its latest branch version and
 - TsukiHime S02 file manifest تحقق من الأسماء S02E01..S02E10 ومن مجموع 3,206,426,111 bytes.
 - Regression job في Run #277/#278 كان لا يزال IN_PROGRESS وقت هذا التحديث؛ لا تضع نتيجة full suite بعد.
 - آخر تحديث لهذا السجل: commit 98e85455c1ed82ec89785ea6f492a316dfcdc02c.
+
+
+11.2 اكتمال CI لتوسعة TsukiHime S02 — 2026-12-28
+- Push Run #277: SUCCESS — https://github.com/askarne/anime-picker/actions/runs/52238257494
+- Pull Request Run #278: SUCCESS — https://github.com/askarne/anime-picker/actions/runs/52238263494
+- Full regression suite: 152 passed in 0.30s على Python 3.14.10.
+- live-provider-smoke: 6/6 operations passed.
+- فحص S02 ID 26062 نجح: 10 ملفات، S02E01..S02E10، مجموع 3,206,426,111 bytes.
+- هذا يؤكد صحة smoke الإضافي في ذلك commit، ولا يعني اكتمال Gate 6؛ ما زال يلزم تكامل resolver/crosswalk فعلي واختبارات موصولة بالبيانات المرجعية.
+- ملاحظة: بعد commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، تغير PROCESS.txt فقط في commits 98e85455c1ed82ec89785ea6f492a316dfcdc02c و3c082dc1455fe870eb6becf5f870f362d0df1feb. هذه التغييرات توثيقية فقط ولا تغير كود أو workflow؛ CI كان على نفس كود المصدر والـ workflow.
+- راجع HEAD الحقيقي للفرع قبل أي تعديل تالٍ.
