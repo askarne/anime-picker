@@ -57,7 +57,7 @@ class SearchOrchestrator:
         so an option intended for one adapter is never passed to unrelated ones.
         """
         safe_query = (query or "")[:200]
-        configured = provider_options or {}
+        configured = {} if provider_options is None else provider_options
         if not isinstance(configured, dict):
             raise TypeError("provider_options must map provider names to option mappings")
         known_names = {str(getattr(provider, "name", type(provider).__name__.lower())) for provider in self.providers}
