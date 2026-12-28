@@ -78,12 +78,15 @@ async def test_nekobt_fetches_detail_file_manifest_for_batch():
         calls.append(request.url.path)
         if request.url.path.endswith("/torrents/search"):
             return httpx.Response(200, json={"data": {"results": [{"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True}]}})
-        return httpx.Response(200, json={"error": False, "data": {"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True, "files": [{"path": "Example.S01E01.mkv", "length": 4000, "offset": 0}]}})
+        return httpx.Response(200, json={"error": False, "data": {"id": "77", "title": "Example Batch 01-02 WEB-DL", "filesize": "9000", "batch": True, "anilist_id": 182255, "anilist_ids": [182255], "media_id": "s462", "media_episode_ids": ["12020"], "files": [{"path": "Example.S01E01.mkv", "length": 4000, "offset": 0}]}})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     result = await NekoBTProvider(client).search("Example")
     assert result.status == ProviderStatus.OK
     assert calls == ["/api/v1/torrents/search", "/api/v1/torrents/77"]
     assert result.items[0].external_ids["detail_enriched"] is True
+    assert result.items[0].external_ids["raw"]["anilist_id"] == 182255
+    assert result.items[0].external_ids["raw"]["anilist_ids"] == [182255]
+    assert result.items[0].external_ids["raw_media_id"] == "s462"
     assert result.items[0].files[0].size_bytes == 4000
     assert result.items[0].files[0].offset_bytes == 0
     assert result.items[0].files[0].confidence == 0.0
