@@ -141,3 +141,39 @@ These statements describe code behavior, not live provider verification. CI for 
 ## 9. Non-goals
 
 Gate 6 does not implement the UI, persistence, API routes, or production deployment. Those belong to Gate 7/8 unless a narrowly scoped interface change is required to expose the Gate 6 report.
+
+
+## 10. Gate 6 acceptance matrix (reviewed 2026-12-28)
+
+The matrix distinguishes automated offline evidence from live-provider evidence. A passing unit/integration test does not establish that a remote service is currently reachable or still matches its published contract.
+
+| Acceptance requirement | Evidence in branch | Status |
+|---|---|---|
+| Exact target anime identity; unknown/mismatched identity excluded | `test_ranking.py` identity filtering; `test_release_discovery.py` identity mismatch and end-to-end pipeline | PASS |
+| Season and episode number isolation | `test_ranking.py` season-scoped episode pools | PASS |
+| Anime identity isolation | `test_ranking.py` identity filtering; release-discovery identity-binding tests | PASS |
+| Episode-type isolation and UNKNOWN exclusion | `test_ranking.py::test_episode_types_remain_isolated_for_the_same_season_and_number`; `test_unknown_episode_type_does_not_create_episode_winner` | PARTIAL — TV/SPECIAL and UNKNOWN are explicit; OVA/ONA/MOVIE do not yet have dedicated pairwise collision tests |
+| WEB-only recommendation; no Blu-ray/OTHER fallback | `test_ranking.py` WEB eligibility and per-episode winner tests | PASS |
+| Blu-ray batch requires known single season, valid manifest, file sizes and resolver confirmation | `test_ranking.py` batch rejection tests; `test_release_discovery.py::test_provider_file_manifest_flows_through_episode_binding_into_batch_ranking` | PASS |
+| Multi-season/unresolved batch excluded from single-season winner | `test_ranking.py` batch diagnostics and rejection cases | PASS |
+| SeaDex BEST/ALT/UNMUXED/NONE remain distinct; conflicts not applied | `test_ranking.py` SeaDex ordering/state tests; `test_release_discovery.py::test_seadex_conflicting_states_are_not_applied` | PASS |
+| Same BTIH deduplicated with provenance; conflicting hashes kept separate | `test_release_discovery.py` pipeline; `test_ranking.py` provenance and dedup tests | PASS |
+| Similar titles with different hashes not merged by title alone | `test_release_discovery.py` and deduplication tests | PASS |
+| Invalid/zero sizes and malformed numeric metadata rejected safely | `test_release_normalization.py` malformed numeric cases; `test_ranking.py` invalid size cases | PASS |
+| Provider partial/error states visible | `test_release_discovery.py::test_discovery_report_keeps_provider_failures_visible` | PASS |
+| Deterministic best-overall explanation and trade-off policy | `test_ranking.py::test_best_overall_uses_documented_lexicographic_priority`; `test_best_overall_uses_seeders_before_size_within_same_quality_and_kind` | PASS |
+| Duplicate provider names / provider-specific option isolation | `test_orchestrator.py` duplicate names and provider option validation tests | PASS |
+| Gate 1–5 regression retained | User-reported pre-Gate-6 baseline 77/77; current complete suite includes all branch tests | PASS in current suite; baseline retained as historical reference |
+| Live NekoBT/TsukiHime/SeaDex contract and availability smoke tests | No successful live smoke response recorded | BLOCKED / NOT VERIFIED |
+
+### Ranking policy verified by adversarial tests
+
+Best Overall is lexicographic, not a weighted score: SeaDex curation state, release kind, seeder count, then size (with deterministic tie-breaking). The tests now explicitly prove that a BEST WEB release outranks a BEST OTHER release regardless of seeder/size advantages, and that seeders outrank size when curation state and release kind are equal. The smallest-WEB-per-episode and Blu-ray-batch recommendations remain separate policies with their own eligibility filters.
+
+### Remaining acceptance work
+
+1. Add dedicated pairwise collision tests for OVA, ONA, and MOVIE against TV and SPECIAL. The domain enum and grouping key support distinct types, but do not mark those exact pairwise cases as tested until they exist.
+2. Execute live, read-only provider smoke checks when endpoints are reachable and credentials/terms permit; record sanitized status/schema evidence only.
+3. Review representative provider payload fixtures (including contradictory SeaDex state and incomplete manifests) against the adapters; keep fixtures synthetic or sanitized.
+4. Re-run the complete Python 3.14.10 suite after any further changes.
+
