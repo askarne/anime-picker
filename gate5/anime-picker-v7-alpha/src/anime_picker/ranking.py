@@ -100,13 +100,11 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
 
 def _is_non_episode_extra(path: str) -> bool:
     """Recognize conventional OP/ED assets without treating them as episodes."""
-    name = path.rsplit("/", 1)[-1].rsplit("\\\\", 1)[-1].casefold()
+    name = path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].casefold()
     return bool(re.search(
-        r"(?:^|[ ._\\-\\[\\]()])(?:ncop|nced|op|ed)\\d*(?:$|[ ._\\-\\[\\]()])",
+        r"(?:^|[ ._\-\[\]()])(?:ncop|nced|op|ed)\d*(?:$|[ ._\-\[\]()])",
         name,
-    ) or re.search(r"(?:^|[ ._\\-])(?:opening|ending|creditless)(?:$|[ ._\\-])", name))
-
-
+    ) or re.search(r"(?:^|[ ._\-])(?:opening|ending|creditless)(?:$|[ ._\-])", name))
 def _manifest_integrity_status(release: Release) -> str | None:
     files = release.files
     if sum(item.size_bytes for item in files) != release.size_bytes:
