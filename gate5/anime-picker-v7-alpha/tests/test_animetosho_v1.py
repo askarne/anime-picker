@@ -1,0 +1,62 @@
+import asyncio
+import httpx
+from anime_picker.domain import ProviderStatus
+from anime_picker.providers.animetosho import AnimeToshoProvider
+
+
+def test_animetosho_v1_uses_exact_anidb_series_id_and_fetches_batch_manifest():
+    async def run():
+        requests = []
+        def handler(request):
+            requests.append(request)
+            if request.url.path == "/json/v1/series/anidb/303":
+                return httpx.Response(200, json={"ok": True, "data": {"releases": [
+                    {"id": 77, "title": "[Group] Example Season 1 Batch",
+                     "info_hash": "AABBCCDDEEFF00112233445566778899AABBCCDD",
+                     "magnet": "magnet:?xt=urn:btih:aabbccddeeff00112233445566778899aabbccdd",
+                     "torrent_url": "https://storage.animetosho.net/torrent/77.torrent",
+                     "size_bytes": 5000, "seeders": 12, "leechers": 2,
+                     "file_count": 2, "is_batch": True,
+                     "series": {"anidb_aid": 303, "anidb_eid": None, "episode_number": None}}
+                ]}})
+            if request.url.path == "/json" and request.url.params.get("show") == "torrent":
+                return httpx.Response(200, json={"id": 77, "files": [
+                    {"filename": "Example S01E01.mkv", "size_bytes": 2500},
+                    {"filename": "Example S01E02.mkv", "size_bytes": 2500}
+                ]})
+            raise AssertionError(request.url)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await AnimeToshoProvider(client=client).search("Example", anidb_aid=303)
+            assert result.status == ProviderStatus.OK
+            assert len(result.items) == 1
+            release = result.items[0]
+            assert release.external_ids["raw_anidb_aid"] == 303
+            assert release.info_hash == "aabbccddeeff00112233445566778899aabbccdd"
+            assert [f.path for f in release.files] == ["Example S01E01.mkv", "Example S01E02.mkv"]
+            assert [f.size_bytes for f in release.files] == [2500, 2500]
+            assert requests[0].url.path == "/json/v1/series/anidb/303"
+    asyncio.run(run())
+
+
+def test_animetosho_v1_title_fallback_remains_unverified():
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request:
+            httpx.Response(200, json={"ok": True, "data": [
+                {"id": 9, "title": "Example S01E01", "series": {"anidb_aid": 303,
+                 "anidb_eid": 404, "episode_number": 1}, "size_bytes": 1000}
+            ]})
+        )) as client:
+            result = await AnimeToshoProvider(client=client).search("Example")
+            assert result.status == ProviderStatus.PARTIAL
+            assert "unverified" in " ".join(result.warnings).lower()
+    asyncio.run(run())
+
+
+def test_animetosho_v1_missing_series_endpoint_is_disabled():
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda request: httpx.Response(410)
+        )) as client:
+            result = await AnimeToshoProvider(client=client).search("Example", anidb_aid=303)
+            assert result.status == ProviderStatus.DISABLED
+    asyncio.run(run())
