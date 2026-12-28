@@ -1,4 +1,5 @@
 import pytest
+from pathlib import Path
 
 from anime_picker.domain import (
     EpisodeKey,
@@ -11,11 +12,17 @@ from anime_picker.domain import (
     SeaDexState,
 )
 from anime_picker.orchestrator import SearchReport
+from anime_picker.identity import AnimeIdentity
+from anime_picker.domain import ExternalId
+from anime_picker.providers.anilist import AniListTitle
+from anime_picker.providers.anidb import parse_anime_xml, AniDBIdentityMapping
+from anime_picker.episode_resolver import EpisodeResolver, EpisodeBinding
 from anime_picker.release_discovery import (
     bind_batch_file_key,
     bind_episode_key,
     build_discovery_report,
     apply_seadex_lookup,
+    resolve_batch_manifest,
 )
 
 
@@ -438,3 +445,49 @@ def test_nekobt_s02_manifest_rejects_season_one_identity_binding():
 
     assert release.files[0].episode_number is None
     assert release.files[0].confidence == 0.0
+
+
+def _gate5_fixture_identity_and_anime():
+    xml = (Path(__file__).parent / "fixtures/anidb/anime.xml").read_bytes()
+    anime = parse_anime_xml(xml)
+    identity = AnimeIdentity(
+        "anilist:21", (ExternalId("anilist", "21"), ExternalId("mal", "777")),
+        AniListTitle(romaji="Fixture"), (), "TV", 2021, 3, "JP", (),
+    )
+    mapping = AniDBIdentityMapping(21, 12345, "mal", "777", "exact resource")
+    return identity, mapping, anime
+
+
+def test_batch_manifest_bridge_uses_gate5_episode_resolver_and_keeps_op_unbound():
+    identity, mapping, anime = _gate5_fixture_identity_and_anime()
+    release = Release(
+        provider="nekobt", title="Fixture S02 Blu-ray batch", size_bytes=300,
+        release_kind=ReleaseKind.BLURAY, anime_identity="anilist:21",
+        season_number=2, episode_type=EpisodeType.TV, is_batch=True,
+        files=[FileEntry("OP3.mkv", 100), FileEntry("Fixture.S02E01.mkv", 100), FileEntry("Fixture.S02E02.mkv", 100)],
+    )
+    outcomes = resolve_batch_manifest(
+        release, identity, mapping, anime, EpisodeResolver(),
+        bindings=(EpisodeBinding(90001, 2, 1, "verified season/episode crosswalk"),),
+    )
+    assert [item["status"] for item in outcomes] == ["NON_EPISODE_EXTRA", "RESOLVED", "NO_MATCH"]
+    assert release.files[0].episode_number is None and release.files[0].confidence == 0.0
+    assert release.files[1].season_number == 2 and release.files[1].episode_number == 1
+    assert release.files[1].confidence == 1.0
+    assert release.files[2].episode_number is None
+
+
+def test_batch_manifest_bridge_rejects_filename_season_conflict_before_resolution():
+    identity, mapping, anime = _gate5_fixture_identity_and_anime()
+    release = Release(
+        provider="nekobt", title="Fixture S02 batch", size_bytes=100,
+        anime_identity="anilist:21", season_number=2,
+        episode_type=EpisodeType.TV, is_batch=True,
+        files=[FileEntry("Fixture.S01E01.mkv", 100)],
+    )
+    outcomes = resolve_batch_manifest(
+        release, identity, mapping, anime, EpisodeResolver(),
+        bindings=(EpisodeBinding(90001, 2, 1, "verified crosswalk"),),
+    )
+    assert outcomes == [{"file_index": 0, "status": "FILENAME_SEASON_MISMATCH"}]
+    assert release.files[0].episode_number is None
