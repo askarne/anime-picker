@@ -112,6 +112,39 @@ async def test_tsukihime_fetches_detail_file_manifest_for_batch():
 
 
 @pytest.mark.asyncio
+async def test_tsukihime_accepts_root_detail_object_with_files():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith("/search/torrents"):
+            return httpx.Response(200, json={"results": [{
+                "id": 26487,
+                "title": "[Group] Example S01 Batch Blu-ray",
+                "totalsize": 9000,
+            }]})
+        # Current live detail variant: the torrent object is the JSON root.
+        return httpx.Response(200, json={
+            "id": 26487,
+            "title": "[Group] Example S01 Batch Blu-ray",
+            "totalsize": 9000,
+            "filecount": 1,
+            "files": [{"filename": "Example.S01E01.mkv", "size": 9000}],
+        })
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await TsukiHimeProvider(client).search("Example")
+
+    assert result.status == ProviderStatus.OK
+    assert calls == ["/v1/search/torrents", "/v1/torrents/26487"]
+    assert result.items[0].external_ids["detail_enriched"] is True
+    assert result.items[0].external_ids["manifest_declared_file_count"] == 1
+    assert result.items[0].files[0].path == "Example.S01E01.mkv"
+    assert result.items[0].files[0].size_bytes == 9000
+    await client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_tsukihime_partial_detail_manifest_is_rejected_by_full_ranking_pipeline():
     calls = []
 
