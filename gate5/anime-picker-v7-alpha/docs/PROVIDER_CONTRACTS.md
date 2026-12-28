@@ -54,3 +54,15 @@ SeaDex fixtures in `tests/fixtures/seadex/` are synthetic contract fixtures, not
 - AniList↔AniDB mapping is accepted only when the AniList candidate has exactly one MAL external ID and the AniDB XML contains an exact matching identifier under resource type 2 (the MyAnimeList mapping convention used by established AniDB HTTP API client implementations). Title similarity is not mapping evidence. This mapping convention must be rechecked against a current live payload before production reliance.
 - AniDB related anime IDs and relation labels are preserved; they do not merge separate works or seasons into one identity.
 - Tests use synthetic XML and `httpx.MockTransport`; no live AniDB calls were made. The official AniDB wiki was not accessible during this implementation; the HTTP API contract was cross-checked against established client implementations and API references. Treat live compatibility as pending.
+
+
+## Optional-field and row-shape validation — Gate 6 review (2026-12-28)
+
+- Search result arrays must contain objects only. Mixed arrays are INVALID_SCHEMA; malformed rows are not silently filtered out.
+- Provider batch flags are accepted as booleans only. A string such as "false" is not truthy batch metadata.
+- NekoBT media_episode_ids is retained as provenance and validated as an array of positive integer IDs when present. It is never zipped to filenames by array position.
+- NekoBT optional media_id, filesize, seeders, leechers, completed, video_codec, video_type, btih, audio, and subtitles are type-checked by the live smoke contract when present.
+- TsukiHime optional totalsize, filecount, seeders, leechers, btih/infohash, and group are type-checked when present. File names may use filename, name, or path; sizes must be positive integer byte values or digit strings.
+- SeaDex entry IDs and AniList IDs are validated without accepting booleans/floats. The expanded trs relation must be present. Optional entry fields theoreticalBest and notes are strings; incomplete is boolean. Torrent optional fields releaseGroup, tracker, url, and infoHash are strings; isBest and dualAudio are booleans; size is a non-negative integer. If a file list is present, every row must have a non-empty name/filename/path and a positive byte length.
+- Malformed optional values return INVALID_SCHEMA; they are not coerced to defaults or silently dropped. Missing optional fields retain their documented neutral defaults.
+- The live smoke checks all rows in the observed search arrays, all SeaDex entries/torrents/files in the observed response, and the full detail manifests used by the resolver integration. Its coverage remains a representative live sample, not an exhaustive guarantee over every provider record.
