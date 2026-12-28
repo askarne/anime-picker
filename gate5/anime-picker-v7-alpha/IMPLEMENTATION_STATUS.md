@@ -165,3 +165,16 @@ Implemented conservative episode lookup, explicit numbering bindings and ambigui
 - Added `test_all_known_episode_types_have_independent_episode_pools` for TV, SPECIAL, OVA, ONA, and MOVIE, using identical season/episode coordinates to prove no cross-type collision.
 - Push CI run #154 for commit `f08eeeb58280390df7f7f948c7e3b185a167d2bf` passed on Python 3.14.10: **131 passed in 0.41s**. Run: https://github.com/askarne/anime-picker/actions/runs/52220985493
 - Gate 6 acceptance matrix now records episode-type isolation as PASS. Live provider smoke tests remain outstanding; no API availability claim is made.
+
+
+### Gate 6 fixture audit — 2026-12-28
+
+A source-level review of the committed provider test data was completed. This audit distinguishes synthetic contract mocks from captured provider responses:
+
+- **SeaDex:** `tests/fixtures/seadex/entries.json` is explicitly synthetic. It contains placeholder entry/torrent IDs, a fabricated 40-character hash, an Example-Subs release, and a redacted hash. The `releaseGroups.json` and `torrents.json` samples are also explicitly synthetic and intentionally omit relationship fields. These files are useful for deterministic parser tests, not evidence of a current production payload.
+- **NekoBT:** adapter tests use inline `httpx.MockTransport` responses rather than committed response fixtures. They exercise the search envelope (`data.results`), `media_episode_ids`, the detail envelope (`data.files`), and file `path/length/offset` fields. They are mock contract examples, not captured responses.
+- **TsukiHime:** adapter tests likewise use inline mocked responses. They exercise the search `results` envelope and detail `results[0].files` with `path/length`. They are not captured production responses.
+- **Covered edge cases:** SeaDex BEST/ALT, redacted hashes, rate limits, invalid response shapes, empty torrent lists, and file-length size fallback have direct tests. Conflicting SeaDex states are covered in release-discovery tests. Incomplete, unresolved, and multi-season batch eligibility is covered by ranking tests.
+- **Evidence boundary:** no sanitized live response capture from NekoBT, TsukiHime, or SeaDex is currently committed. Therefore fixture review is complete, but representative real-payload validation remains **NOT VERIFIED** and must not be reported as passed.
+
+The remaining Gate 6 external dependency is a permitted, read-only live smoke check and/or sanitized real response samples. No credentials, private hashes, or personal data should be committed.
