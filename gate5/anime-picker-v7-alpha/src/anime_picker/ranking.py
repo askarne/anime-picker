@@ -6,6 +6,7 @@ import re
 from typing import Iterable
 
 from .deduplication import deduplicate_releases
+from .episode_choices import episode_choices
 from .domain import EpisodeKey, ProviderResult, Release, ReleaseKind, SeaDexState
 
 
@@ -369,6 +370,7 @@ def build_ranked_report(
 
     return {
         "anime_identity": anime_identity,
+        "episode_choices": episode_choices(eligible, anime_identity, season_number),
         "smallest_web_per_episode": smallest_web,
         "smallest_bluray_batch": _public(smallest_bd) if smallest_bd else None,
         "smallest_bluray_batch_by_season": smallest_bd_by_season,
