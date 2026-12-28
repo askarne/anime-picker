@@ -1,0 +1,49 @@
+name: Expand Gate 5 source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/expand-gate5.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  expand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract the existing Gate 5 archive
+        run: |
+          test -f ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip
+          mkdir -p gate5
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import PurePosixPath
+          archive = "ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip"
+          with ZipFile(archive) as z:
+              for item in z.infolist():
+                  p = PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+              z.extractall("gate5")
+          print("Extracted archive entries:", len(z.infolist()))
+          PY
+      - name: Commit expanded files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gate5/
+          if ! git diff --cached --quiet; then
+            git commit -m "Expand Gate 5 source archive into repository"
+            git push
+          fi
+      - name: Publish extracted source as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime-picker-gate5-expanded
+          path: gate5/
+          if-no-files-found: error
