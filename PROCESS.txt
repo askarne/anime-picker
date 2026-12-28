@@ -411,3 +411,22 @@ Before editing any source-of-truth document, fetch its latest branch version and
 - هذا يؤكد صحة smoke الإضافي في ذلك commit، ولا يعني اكتمال Gate 6؛ ما زال يلزم تكامل resolver/crosswalk فعلي واختبارات موصولة بالبيانات المرجعية.
 - ملاحظة: بعد commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، تغير PROCESS.txt فقط في commits 98e85455c1ed82ec89785ea6f492a316dfcdc02c و3c082dc1455fe870eb6becf5f870f362d0df1feb. هذه التغييرات توثيقية فقط ولا تغير كود أو workflow؛ CI كان على نفس كود المصدر والـ workflow.
 - راجع HEAD الحقيقي للفرع قبل أي تعديل تالٍ.
+
+
+----------------------------------------------------------------------
+12. تحذير crosswalk خارجي — لا تنفذ الربط قبل الحسم
+----------------------------------------------------------------------
+
+- البحث العام الحي أكد صفحة AniList الرسمية لـ AniList ID 182255 بعنوان Sousou no Frieren 2nd Season، TV، 10 episodes، Winter 2026:
+  https://anilist.co/anime/182255/Sousou-no-Frieren-2nd-Season
+- وأكد صفحة AniList الرسمية لـ AniList ID 154587 للموسم الأول، TV، 28 episodes:
+  https://anilist.co/anime/154587/Sousou-no-Frieren
+- ظهر مصدر طرف ثالث (Aniraws) يربط AniDB 18886 مع MAL 56885 وAniList 170068، وليس MAL 59978/AniList 182255:
+  https://aniraws.org/anime/4364
+- هذا المصدر ليس مرجعاً رسمياً، ولا يثبت أن بيانات المستخدم خاطئة؛ لكنه يكشف تعارضاً لا يجوز تجاهله.
+- لا تستخدم AniDB 18886 في production crosswalk مع AniList 182255/MAL 59978 حتى يتم التحقق من AniDB الرسمي أو mapping file موثوق مستقل.
+- AniList 182255 ↔ موسم 2/10 حلقات مثبت من AniList.
+- AniList 154587 ↔ موسم 1/28 حلقة مثبت من AniList.
+- MAL 59978 كمعرف للموسم الثاني مدعوم بمراجع عامة غير مباشرة (صفحات حلقات/مراجع API غير رسمية) لكنه يحتاج تحققاً من MAL/Jikan الرسمي قبل اعتماده في canonical mapping.
+- يجب فصل "هوية AniList/الموسم" عن "AniDB mapping"؛ يمكن اختبار filename season parsing وmanifest integrity دون ادعاء أن AniDB crosswalk جاهز.
+- الحالة: AniList season identity VERIFIED by official AniList pages; AniDB crosswalk NOT VERIFIED due conflicting third-party evidence.
