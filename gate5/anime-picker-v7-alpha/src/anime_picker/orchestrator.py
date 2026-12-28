@@ -20,6 +20,11 @@ class SearchOrchestrator:
         if timeout_seconds <= 0 or max_concurrency < 1:
             raise ValueError("timeout_seconds and max_concurrency must be positive")
         self.providers = tuple(providers)
+        names = [str(getattr(provider, "name", type(provider).__name__.lower())) for provider in self.providers]
+        if any(not name.strip() for name in names):
+            raise ValueError("provider names must be non-empty")
+        if len(names) != len(set(names)):
+            raise ValueError("provider names must be unique; duplicate names would overwrite results")
         self.timeout_seconds = timeout_seconds
         self._semaphore = asyncio.Semaphore(max_concurrency)
 
@@ -30,6 +35,8 @@ class SearchOrchestrator:
                 result = await asyncio.wait_for(provider.search(query, **options), timeout=self.timeout_seconds)
                 if not isinstance(result, ProviderResult):
                     return ProviderResult(name, ProviderStatus.INVALID_SCHEMA, error="Adapter returned an invalid result object")
+                if result.provider != name:
+                    return ProviderResult(name, ProviderStatus.INVALID_SCHEMA, error="Adapter result provider name does not match its registered name")
                 return result
             except asyncio.TimeoutError:
                 return ProviderResult(name, ProviderStatus.UNAVAILABLE, error="Provider request timed out")
