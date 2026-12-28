@@ -20,6 +20,10 @@ def _public_provider_ids(release: Release) -> dict:
         "seadex_file_manifest",
         "manifest_declared_file_count",
         "manifest_source_provider",
+        # Resolver outcomes are generated locally from verified IDs and file
+        # paths; expose them so every non-resolution is diagnosable via API.
+        "episode_resolution_outcomes",
+        "batch_classification_evidence",
     }
     safe_external = {
         key: value for key, value in release.external_ids.items()
