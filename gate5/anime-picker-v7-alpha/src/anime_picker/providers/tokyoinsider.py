@@ -13,9 +13,15 @@ class TokyoInsiderProvider(HttpProvider):
                 return ProviderResult(self.name, ProviderStatus.DISABLED,
                     error=f"TokyoInsider access unavailable (HTTP {response.status_code})",
                     warnings=["Provider disabled for this search; no challenge bypass attempted."])
-            if response.status_code in (401, 429, 503):
-                return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
-                    error=f"TokyoInsider unavailable (HTTP {response.status_code})")
+            if response.status_code == 401:
+                return ProviderResult(self.name, ProviderStatus.AUTH_REQUIRED,
+                    error="TokyoInsider requires an authenticated session")
+            if response.status_code == 429:
+                return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
+                    retry_after_seconds=self._retry_after(response))
+            if response.status_code == 503:
+                return ProviderResult(self.name, ProviderStatus.DISABLED,
+                    error="TokyoInsider disabled: service returned HTTP 503")
             response.raise_for_status()
             content_type = response.headers.get("content-type", "").casefold()
             if "html" not in content_type or not response.text.strip():
@@ -26,6 +32,6 @@ class TokyoInsiderProvider(HttpProvider):
             return ProviderResult(self.name, ProviderStatus.DISABLED,
                 warnings=["Site reachable, but no supported search/API contract is verified; adapter remains disabled."])
         except httpx.HTTPError:
-            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
-                error="TokyoInsider server unavailable",
+            return ProviderResult(self.name, ProviderStatus.DISABLED,
+                error="TokyoInsider disabled: server did not respond",
                 warnings=["Provider disabled for this search; other sources continue."])
