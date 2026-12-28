@@ -95,13 +95,23 @@ class AnimeToshoProvider(HttpProvider):
         async def enrich(release):
             async with semaphore:
                 try:
-                    detail_response, data = await self._json(detail_api,
-                        params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                    detail_params = ({"show": "torrent", "btih": release.info_hash}
+                        if release.info_hash else {"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                    detail_response, data = await self._json(detail_api, params=detail_params)
                     if detail_response.status_code == 429:
                         detail_warnings.append(f"Manifest rate-limited for release {release.provider_ids['torrent_id']}")
                         return
-                    if detail_response.status_code in (404, 410):
-                        detail_warnings.append(f"Manifest endpoint disabled for release {release.provider_ids['torrent_id']}")
+                    if (detail_response.status_code in (404, 410) or
+                            not isinstance(data, dict) or not isinstance(data.get("files"), list)):
+                        # Older mirrors may only resolve the provider-native numeric ID.
+                        if release.provider_ids.get("torrent_id") is not None and "btih" in detail_params:
+                            detail_response, data = await self._json(detail_api,
+                                params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
+                        if detail_response.status_code in (404, 410):
+                            detail_warnings.append(f"Manifest endpoint disabled for release {release.provider_ids['torrent_id']}")
+                            return
+                    if detail_response.status_code == 429:
+                        detail_warnings.append(f"Manifest rate-limited for release {release.provider_ids['torrent_id']}")
                         return
                 except (httpx.HTTPError, ValueError):
                     detail_warnings.append(f"Manifest unavailable for release {release.provider_ids['torrent_id']}")
