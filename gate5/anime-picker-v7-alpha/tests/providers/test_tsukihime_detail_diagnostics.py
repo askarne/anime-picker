@@ -58,3 +58,60 @@ async def test_tsukihime_keeps_detail_metadata_when_manifest_is_normalized():
     assert result.items[0].external_ids["raw"]["anime"]["anilist_id"] == 182255
     assert result.items[0].external_ids["detail_enriched"] is True
     assert result.items[0].files[0].path == "Example.S02E01.mkv"
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_fetches_manifest_for_season_pack_without_batch_hint():
+    detail_requests = []
+
+    def handler(request):
+        if request.url.path.endswith("/search/torrents"):
+            return httpx.Response(200, json={"results": [{
+                "id": 368,
+                "name": "[DB] Sousou no Frieren 2nd Season [Dual Audio BD1080p]",
+                "totalsize": 9000,
+            }]})
+        detail_requests.append(request.url.path)
+        return httpx.Response(200, json={"error": False, "data": {
+            "id": 368,
+            "name": "[DB] Sousou no Frieren 2nd Season [Dual Audio BD1080p]",
+            "files": [
+                {"filename": "[DB]Sousou no Frieren 2nd Season_-_01_(Dual Audio).mkv", "length": 4000},
+                {"filename": "[DB]Sousou no Frieren 2nd Season_-_02_(Dual Audio).mkv", "length": 5000},
+            ],
+        }})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await TsukiHimeProvider(client).search("Sousou no Frieren", anime_id="284")
+    await client.aclose()
+
+    release = result.items[0]
+    assert detail_requests == ["/v1/torrents/368"]
+    assert release.season_number == 2
+    assert release.is_batch is True
+    assert len(release.files) == 2
+    assert release.external_ids["detail_enriched"] is True
+    assert release.external_ids["batch_classification_evidence"] == "multi_video_file_manifest"
+
+
+@pytest.mark.asyncio
+async def test_tsukihime_does_not_fetch_manifest_for_episode_release():
+    detail_requests = []
+
+    def handler(request):
+        if request.url.path.endswith("/search/torrents"):
+            return httpx.Response(200, json={"results": [{
+                "id": 369,
+                "name": "[Subs] Sousou no Frieren S02E03 WEB-DL",
+                "totalsize": 9000,
+            }]})
+        detail_requests.append(request.url.path)
+        return httpx.Response(200, json={"error": False, "data": {"id": 369, "files": []}})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await TsukiHimeProvider(client).search("Sousou no Frieren", anime_id="284")
+    await client.aclose()
+
+    assert detail_requests == []
+    assert result.items[0].is_batch is False
+    assert result.items[0].episodes == [3]
