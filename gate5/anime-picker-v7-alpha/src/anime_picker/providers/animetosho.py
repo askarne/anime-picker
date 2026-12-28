@@ -35,6 +35,7 @@ class AnimeToshoProvider(HttpProvider):
             return ProviderResult(self.name, ProviderStatus.DISABLED,
                 error="AnimeTosho disabled: HTTPS API endpoint required")
         rows, warnings = [], []
+        detail_api = api.split("/json/v1", 1)[0] + "/json"
         try:
             if anidb_aid is not None:
                 # Identity-first path: provider-native AniDB anime ID, never title-scoped.
@@ -93,7 +94,7 @@ class AnimeToshoProvider(HttpProvider):
         async def enrich(release):
             async with semaphore:
                 try:
-                    _, data = await self._json(self.BASE + "/json",
+                    _, data = await self._json(detail_api,
                         params={"show": "torrent", "id": release.provider_ids["torrent_id"]})
                 except (httpx.HTTPError, ValueError):
                     detail_warnings.append(f"Manifest unavailable for release {release.provider_ids['torrent_id']}")
