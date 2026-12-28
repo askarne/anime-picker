@@ -558,3 +558,8 @@ The following user-provided artifacts informed this page:
 4. `ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md` — diagnostic review of v5/v6, security findings, source status, and architecture recommendations.
 
 This wiki page is a consolidated project reference, not a replacement for the original source archives. If a future implementation decision depends on exact legacy code or a specific provider document statement, inspect the corresponding original artifact or official source rather than relying only on this summary.
+
+
+### SeaDex identity-scope hardening (2026-12-28)
+
+The SeaDex enrichment boundary now validates the lookup's AniList ID against the canonical confirmed identity key (`anilist:<id>`) before examining BTIH matches. If the IDs do not match, the function returns a diagnostic and applies no BEST/ALT state and no file manifest. A regression test covers a deliberately mismatched lookup with an otherwise identical BTIH. This supplements—not replaces—the exact-BTIH and release-identity checks.
