@@ -688,3 +688,14 @@ Synthetic resolver contract test added:
 - لا تغيير في منطق AniDB أو معايير التحقق؛ تعديل وقائي في تنقية سجل التشخيص فقط.
 - Commit: 6f72c59a374d9028bdb305a1aae53b718a68e09f.
 - تشغيل CI السابق على commit de6eabe0 لا يمثل آخر HEAD؛ يجب اعتماد نتيجة التشغيل الجديد.
+
+
+15.15 فك ضغط استجابة AniDB HTTP قبل تحليل XML — 2026-12-28
+- كشف سجل التشغيل التشخيصي أن AniDB أعاد HTTP 200 وContent-Type text/xml، لكن الجسم كان ثنائياً بطول 42,589 بايت، ما تسبب في ParseError عند أول بايت.
+- مراجعة تطبيق عميل AniDB HTTP مرجعي أظهرت معالجة صريحة لـ Content-Encoding: gzip وفك الضغط قبل قراءة XML.
+- أضيف دعم فك gzip عندما يعلن الخادم Content-Encoding gzip/x-gzip أو تظهر بصمة gzip في بداية الجسم، مع تسجيل wire bytes وdecoded bytes عند فشل التحليل.
+- لا يتم افتراض أن كل استجابة مضغوطة؛ إذا أعلن الخادم ترميزاً آخر غير مدعوم، يفشل الاختبار برسالة صريحة بدلاً من تمرير بايتات مشفرة إلى XML parser.
+- تبقى جميع شروط المطابقة الرسمية كما هي، ولا تُنشأ EpisodeBinding إلا بعد نجاح XML والتحقق من AID وMAL ونوع السلسلة وتسلسل الحلقات.
+- التغيير في workflow diagnostic/verification فقط؛ لا تعديل في runtime resolver.
+- Workflow commit: b29ccba68b910d06754c543582b726ed1b89ee55.
+- يجب فحص Push وPR CI على HEAD الجديد، ثم قراءة نتيجة AniDB job والتحقق من artifact.
