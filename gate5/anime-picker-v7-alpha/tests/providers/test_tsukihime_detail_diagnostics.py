@@ -36,7 +36,7 @@ async def test_tsukihime_preserves_detail_identity_metadata_with_empty_manifest(
 @pytest.mark.asyncio
 async def test_tsukihime_keeps_detail_metadata_when_manifest_is_normalized():
     def handler(request):
-        if request.url.path.endswith("/search/torrents"):
+        if request.url.path.endswith("/search/torrents") or request.url.path == "/v1/torrents":
             return httpx.Response(200, json={"results": [{
                 "id": 367,
                 "name": "[Group] Example S02 Batch WEB-DL",
@@ -65,7 +65,7 @@ async def test_tsukihime_fetches_manifest_for_season_pack_without_batch_hint():
     detail_requests = []
 
     def handler(request):
-        if request.url.path.endswith("/search/torrents"):
+        if request.url.path.endswith("/search/torrents") or request.url.path == "/v1/torrents":
             return httpx.Response(200, json={"results": [{
                 "id": 368,
                 "name": "[DB] Sousou no Frieren 2nd Season | Frieren: Beyond Journey's End Season 2 [Dual Audio BD1080p]",
@@ -99,7 +99,7 @@ async def test_tsukihime_does_not_fetch_manifest_for_episode_release():
     detail_requests = []
 
     def handler(request):
-        if request.url.path.endswith("/search/torrents"):
+        if request.url.path.endswith("/search/torrents") or request.url.path == "/v1/torrents":
             return httpx.Response(200, json={"results": [{
                 "id": 369,
                 "name": "[Subs] Sousou no Frieren S02E03 WEB-DL",
