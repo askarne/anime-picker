@@ -92,7 +92,7 @@ jobs:
           chain_client = httpx.Client(timeout=8.0, follow_redirects=True,
               headers={"User-Agent": "AnimePicker-OptionalHealth/7.0"})
           try:
-              mapped = chain_chain_client.get("https://animap.id/api/v1/map/anilist/154587")
+              mapped = chain_client.get("https://animap.id/api/v1/map/anilist/154587")
               sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
               import re
               aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
