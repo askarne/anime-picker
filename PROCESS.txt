@@ -461,3 +461,22 @@ Before editing any source-of-truth document, fetch its latest branch version and
   * بعد Gate 4: 60 passed (Python 3.13.5 وقتها).
   * Gate 5 candidate: 76 passed محلياً، ثم baseline المستخدم 77/77 على Python 3.14.10.
 - Gate 4 historical live AniDB XML verification لم يكن مكتملاً؛ لا تخلط نجاح offline tests مع إثبات endpoint حي.
+
+
+----------------------------------------------------------------------
+14. تحديث وثائق الحالة والمواصفة
+----------------------------------------------------------------------
+
+- تمت مراجعة IMPLEMENTATION_STATUS.md ومواصفة Gate 6 مباشرة.
+- أضيفت فقرة current verification إلى IMPLEMENTATION_STATUS.md:
+  * 152 passed / Python 3.14.10.
+  * live smoke 6/6.
+  * NekoBT 12-file manifest.
+  * TsukiHime S01 28 files وS02 ID 26062 بعشرة ملفات.
+  * جسر Gate5→Gate6 وحدود التحقق.
+  * crosswalk AniDB 18886 يبقى NOT VERIFIED.
+- أضيفت فقرة current bridge/live evidence إلى GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md.
+- Commits:
+  * IMPLEMENTATION_STATUS.md: da5c3ba352ad0411330c16dfc8e975464867d740
+  * Gate 6 spec: e2326ebe5db292b2c1f81cf8df590e6af45278f7
+- هذه التغييرات تحت gate5/** ولذلك يجب التحقق من CI على آخر commit بعد إتمام الكتابة.
