@@ -54,7 +54,7 @@ class AniMapProvider(HttpProvider):
     def _ids_from_sources(sources):
         ids = {}
         hosts = {"anisearch.com": "anisearch", "myanimelist.net": "myanimelist",
-                 "anidb.net": "anidb"}
+                 "anidb.net": "anidb", "anilist.co": "anilist"}
         for url in sources:
             if not isinstance(url, str):
                 return None
@@ -75,19 +75,47 @@ class AniMapProvider(HttpProvider):
             raise ValueError("positive AniList ID required")
         api_ids = None
         api_error = False
-        try:
-            response = await self.client.get(f"{self.BASE}/api/v1/map/anilist/{anilist_id}")
+        async def fetch_map(url):
+            response = await self.client.get(url)
             if response.status_code == 429:
+                return "RATE_LIMITED", None
+            if response.status_code == 404:
+                return "NOT_FOUND", None
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get("sources"), list):
+                return "INVALID_SCHEMA", None
+            return "OK", self._ids_from_sources(payload["sources"])
+        try:
+            state, api_ids = await fetch_map(f"{self.BASE}/api/v1/map/anilist/{anilist_id}")
+            if state == "RATE_LIMITED":
                 return AniSearchMapping(ProviderStatus.RATE_LIMITED, anilist_id)
-            if response.status_code == 200:
-                mapping = response.json()
-                if not isinstance(mapping, dict) or not isinstance(mapping.get("sources"), list):
-                    return AniSearchMapping(ProviderStatus.INVALID_SCHEMA, anilist_id)
-                api_ids = self._ids_from_sources(mapping["sources"])
-            elif response.status_code == 404:
-                api_ids = None
-            else:
-                response.raise_for_status()
+            if state == "INVALID_SCHEMA":
+                return AniSearchMapping(ProviderStatus.INVALID_SCHEMA, anilist_id)
+            if state == "OK" and api_ids and api_ids.get("anilist") != anilist_id:
+                return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
+                    warnings=["AniMap returned a different AniList ID"])
+            # Second documented route: lookup by the selected MAL ID.
+            if expected_mal_id is not None and (state == "NOT_FOUND" or not api_ids or not api_ids.get("anisearch")):
+                mal_state, mal_ids = await fetch_map(f"{self.BASE}/api/v1/map/mal/{expected_mal_id}")
+                if mal_state == "RATE_LIMITED":
+                    return AniSearchMapping(ProviderStatus.RATE_LIMITED, anilist_id)
+                if mal_state == "OK" and mal_ids:
+                    if mal_ids.get("anilist") != anilist_id or mal_ids.get("myanimelist") != expected_mal_id:
+                        return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
+                            warnings=["AniMap MAL lookup did not map back to the selected AniList/MAL identity"])
+                    if api_ids:
+                        for key, value in mal_ids.items():
+                            if key in api_ids and api_ids[key] != value:
+                                return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
+                                    warnings=[f"AniMap routes disagree on {key} ID"])
+                        api_ids.update(mal_ids)
+                    else:
+                        api_ids = mal_ids
+                elif mal_state == "NOT_FOUND":
+                    api_error = True
+            elif state == "NOT_FOUND":
+                api_error = True
         except (httpx.HTTPError, ValueError):
             api_error = True
         fallback = await self._fribb_mapping(anilist_id) if api_ids is None or api_error or not api_ids.get("anisearch") else None
@@ -98,6 +126,9 @@ class AniMapProvider(HttpProvider):
             return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
                 warnings=["Fribb mapping contains multiple AniList matches"])
         ids = dict(api_ids or {})
+        if ids.get("anilist") is not None and ids["anilist"] != anilist_id:
+            return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
+                warnings=["Crosswalk did not return the selected AniList ID"])
         if fallback:
             for key, value in fallback.items():
                 if value is not None and key in ids and ids[key] != value:
