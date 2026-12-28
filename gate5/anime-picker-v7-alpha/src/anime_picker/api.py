@@ -24,6 +24,9 @@ from .providers.anirena import AniRenaProvider
 from .providers.animetosho import AnimeToshoProvider
 from .providers.kitsu import KitsuProvider
 from .providers.aniworks import AniworksProvider
+from .providers.animap import AniMapProvider
+from .providers.tokyotosho import TokyoToshoProvider
+from .providers.tokyoinsider import TokyoInsiderProvider
 from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
 
 class CandidateRequest(BaseModel):
@@ -154,8 +157,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             bundle["aniworks"] = AniworksProvider(client=client)
         if os.getenv("ANIRENA_BEARER_TOKEN", "").strip():
             bundle["anirena"] = AniRenaProvider(client=client)
-        if os.getenv("ANIMETOSHO_ARCHIVE", "").strip() == "1":
-            bundle["animetosho"] = AnimeToshoProvider(client=client)
+        bundle["animetosho"] = AnimeToshoProvider(client=client)
+        bundle["tokyotosho"] = TokyoToshoProvider(client=client)
+        bundle["tokyoinsider"] = TokyoInsiderProvider(client=client)
+        bundle["animap"] = AniMapProvider(client=client)
         # AniDB HTTP API access requires a registered client name. Keep the
         # provider disabled, rather than inventing credentials, when absent.
         anidb_client_name = os.getenv("ANIDB_CLIENT_NAME", "").strip()
@@ -369,6 +374,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
         if bundle.get("animetosho") is not None:
             searchable_providers.append(bundle["animetosho"])
+        if bundle.get("tokyotosho") is not None:
+            searchable_providers.append(bundle["tokyotosho"])
+        if bundle.get("tokyoinsider") is not None:
+            searchable_providers.append(bundle["tokyoinsider"])
         orchestrator = SearchOrchestrator(
             searchable_providers, timeout_seconds=90.0, max_concurrency=4
         )
@@ -550,6 +559,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             except (asyncio.TimeoutError, ValueError, TypeError):
                 crosswalks[name] = {"status": "UNAVAILABLE"}
         await asyncio.gather(collect_crosswalk("kitsu"), collect_crosswalk("aniworks"))
+        animap = bundle.get("animap")
+        if animap is not None:
+            try:
+                expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
+                expected_anidb = tsukihime_identity.anidb_id if tsukihime_identity is not None else None
+                result = await asyncio.wait_for(animap.anisearch(request.selected_anilist_id,
+                    expected_mal_id=expected_mal, expected_anidb_id=expected_anidb), timeout=15)
+                from dataclasses import asdict
+                data = asdict(result)
+                data["status"] = result.status.value
+                crosswalks["anisearch"] = data
+            except (asyncio.TimeoutError, ValueError, TypeError):
+                crosswalks["anisearch"] = {"status": "UNAVAILABLE", "warnings": ["AniMap/aniSearch lookup failed"]}
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
