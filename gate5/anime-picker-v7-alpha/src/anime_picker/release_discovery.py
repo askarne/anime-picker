@@ -89,12 +89,11 @@ def resolve_batch_manifest(
 ) -> list[dict[str, object]]:
     """Resolve episode-bearing batch filenames through the Gate 5 resolver.
 
-    This bridge deliberately uses only an explicit SxxEyy token plus the
-    independently confirmed AnimeIdentity/AniDB mapping. It never associates
-    provider episode-ID arrays with files by position. OP/ED assets are left
-    unbound and remain in manifest integrity accounting.
+    This bridge parses conservative, common episode filename styles using
+    the explicitly selected season plus the independently confirmed
+    AnimeIdentity/AniDB mapping. It never associates provider episode-ID
+    arrays with files by position. OP/ED assets remain unbound.
     """
-    import re
     from .episode_resolver import (
         EpisodeBinding, EpisodeQuery, EpisodeResolutionStatus,
     )
@@ -234,6 +233,71 @@ def _parse_manifest_episode(
     if len(candidates) == 1:
         return candidates[0], None
     return None, None
+
+def _parse_manifest_episode(
+    basename: str, *, expected_season: int | None
+) -> tuple[int | None, str | None]:
+    """Parse common episode filename styles without inferring a season."""
+    import re
+
+    if expected_season is None:
+        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
+    stem = basename.rsplit(".", 1)[0]
+
+    explicit = list(re.finditer(
+        r"(?i)(?<![A-Z0-9])S(?P<season>\d{1,2})[ ._-]*E(?P<episode>\d{1,3})(?!\d)",
+        stem,
+    ))
+    if len(explicit) > 1:
+        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
+    if explicit:
+        match = explicit[0]
+        if int(match.group("season")) != expected_season:
+            return None, "FILENAME_SEASON_MISMATCH"
+        return int(match.group("episode")), None
+
+    season_tokens = list(re.finditer(
+        r"(?i)(?<![A-Z0-9])S(?P<season>\d{1,2})(?![A-Z0-9])", stem
+    ))
+    if len(season_tokens) > 1:
+        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
+    if season_tokens and int(season_tokens[0].group("season")) != expected_season:
+        return None, "FILENAME_SEASON_MISMATCH"
+
+    words = list(re.finditer(
+        r"(?i)\b(?:episode|ep)\s*0*(?P<episode>\d{1,3})(?!\d)", stem
+    ))
+    if len(words) > 1:
+        return None, "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"
+    if words:
+        return int(words[0].group("episode")), None
+
+    # Handles "S2 - 01v2" without treating the season number as an episode.
+    if season_tokens:
+        after_season = stem[season_tokens[0].end():]
+        scoped = re.match(
+            r"(?i)^[ ._-]+(?:EP[ ._-]*)?0*(?P<episode>\d{1,3})(?:v\d+)?(?!\d)",
+            after_season,
+        )
+        if scoped:
+            return int(scoped.group("episode")), None
+
+    # Accept a lone plausible number; reject metadata and ambiguous numbering.
+    candidates = []
+    for match in re.finditer(
+        r"(?i)(?<![A-Z0-9])0*(?P<number>\d{1,3})(?:v\d+)?(?!\d)",
+        stem,
+    ):
+        number = int(match.group("number"))
+        tail = stem[match.end():]
+        if 0 < number <= 500 and not re.match(
+            r"(?i)\s*(?:p|bit|fps|hz|ch)\b", tail
+        ):
+            candidates.append(number)
+    if len(candidates) == 1:
+        return candidates[0], None
+    return None, None
+
 
 def _bounded_confidence(value: float) -> float:
     try:
