@@ -1,8 +1,8 @@
 # Gate 6 — Release Discovery & Ranking
 
-**Status:** Implementation in progress on the dedicated Gate 6 branch; latest integration changes await a fresh CI run.
+**Status:** Implementation in progress; latest metadata-hardening and orchestrator regression changes await fresh CI.
 **Branch:** `gate6/release-discovery-ranking`
-**Base:** `main` at `28a9387ffe0a337ad216e11e83801131760af8ce`
+**Base:** `main` at `eca03851a40407e3e6d308d81fd1523791c201c5`
 
 ## 1. Purpose
 
@@ -39,8 +39,10 @@ Gate 6 consumes identity-resolved anime metadata and episode-resolved release ca
 - Require exact target anime identity.
 - Exclude zero/negative sizes and structurally invalid candidates.
 - Ranking is a transparent lexicographic policy, not a hidden weighted score.
-- SeaDex `BEST` may receive preference for quality; `ALT` is a distinct alternative; `UNMUXED` must be explicitly labelled as requiring processing and must not be represented as a ready-to-play release.
-- Do not treat file size as a proxy for quality. Size may be a tie-breaker only after eligibility and quality dimensions.
+- Current implemented order is: SeaDex state (BEST → ALT → NONE → UNMUXED), release kind (BLURAY → WEB → OTHER), descending nonnegative seeder count, ascending raw byte size, then stable title/provider/hash tie-breakers.
+- SeaDex `BEST` is a verified designation; `ALT` is a distinct alternative; `UNMUXED` is explicitly labelled as requiring processing and is not described as ready-to-play.
+- Do not treat file size as a proxy for quality. It is a late tie-breaker after the current quality/source dimensions.
+- Language, codec, resolution, subtitle quality, and user preferences are not yet ranking inputs unless represented by a future explicit, verified metadata contract.
 - Preserve a machine-readable explanation of each ranking decision.
 
 ## 4. Deduplication
@@ -61,7 +63,9 @@ The report must expose:
 - rejection reasons (identity mismatch, unknown identity, invalid size, season mismatch, type mismatch, incomplete batch mapping);
 - unresolved episode/file counts;
 - SeaDex metadata coverage and state;
-- whether any source failed or returned a partial result.
+- whether any source failed or returned a partial result;
+- malformed numeric metadata rejection without crashing;
+- duplicate/mislabelled provider identity handling without silently overwriting provider results.
 
 No provider failure may silently become a successful empty catalogue.
 
@@ -83,14 +87,25 @@ Gate 6 is not complete until tests prove:
 12. Provider partial/error states remain visible in the report.
 13. Every best-overall item includes a deterministic ranking explanation.
 14. All Gate 1–5 regression tests remain green on Python 3.14.10.
+15. Malformed sizes, batch file sizes, and seeder counts cannot crash ranking or win recommendations.
+16. Unknown episode types do not create episode-specific winners.
+17. Duplicate provider names are rejected and provider result-name mismatches are surfaced as invalid schema.
+18. Hashless deduplication requires an exact fingerprint match and preserves provenance.
 
-## 7. Current code observations to resolve during implementation
+## 7. Current implementation review
 
-- `ranking.py` currently admits `anime_identity is None` into the general valid pool; this violates the strict identity contract.
-- The current smallest-WEB grouping already avoids WEB-to-Blu-ray fallback and uses season/type/episode keys, but must be verified against absolute numbering and batch file coverage.
-- The current Blu-ray batch selector requires identity and known season, but does not yet validate that batch files belong to one season.
-- `best_overall` currently sorts all valid candidates without an explicit identity-only filter and emits no per-item explanation.
-- The current report does not expose deduplication provenance or provider-level diagnostics.
+The initial observations in earlier revisions of this specification are superseded by the current Gate 6 branch implementation:
+
+- Exact identity filtering is applied before recommendations; missing identity is rejected.
+- Episode pools use season/type/episode keys and preserve explicit absolute numbering.
+- Smallest WEB is WEB-only and does not fall back to Blu-ray or OTHER.
+- Blu-ray batch winners require a known season and a complete, same-season file manifest with positive file sizes and resolved episode/type metadata.
+- Best-overall output carries deterministic explanations and separate SeaDex states.
+- Provider outcomes, rejection counts, deduplication conflicts, and source provenance are exposed.
+- Ranking now rejects malformed numeric sizes, rejects invalid season/episode numbers, treats malformed seeder counts as zero for tie-breaking, and avoids creating episode winners from UNKNOWN episode types.
+- The orchestrator rejects duplicate provider names and marks a provider result with a mismatched name as INVALID_SCHEMA rather than allowing a dictionary overwrite.
+
+These statements describe code behavior, not live provider verification. CI for the latest hardening commits remains the acceptance gate.
 
 ## 8. Implementation sequence
 
