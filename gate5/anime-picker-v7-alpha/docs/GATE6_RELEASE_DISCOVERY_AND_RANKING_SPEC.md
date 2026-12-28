@@ -109,6 +109,15 @@ The initial observations in earlier revisions of this specification are supersed
 
 These statements describe code behavior, not live provider verification. CI for the latest hardening commits remains the acceptance gate.
 
+### Provider detail and SeaDex integration
+
+- NekoBT documents `GET /api/v1/torrents/{torrent_id}` as the JSON metadata endpoint; its detail payload includes `files` entries with `path` and byte-valued `length`. The provider adapter fetches this endpoint only for batch candidates that lack an inline manifest.
+- TsukiHime documents `GET /v1/torrents/{torrent_id}` as the single-release detail endpoint; detail responses include the file list. The adapter uses it only for batch candidates missing file metadata.
+- Detail requests are bounded to four concurrent requests per provider. A failed detail lookup does not discard search results; it marks the provider result PARTIAL and adds a diagnostic warning.
+- SeaDex curation is attached to an existing Release only by exact canonical BTIH. No title/group/URL matching is allowed. Private/redacted hashes cannot be joined. Conflicting states for one hash are not applied.
+- SeaDex file lists may enrich a matching release's descriptive manifest, but file episode confidence remains zero until Gate 5 resolves each file. SeaDex aggregate size is derived from validated file lengths only when no usable aggregate size is supplied.
+- An empty SeaDex torrent list is not interpreted as UNMUXED. UNMUXED requires an explicit, separately verified theoretical-best signal; it must never be fabricated from missing torrents.
+
 ## 8. Implementation sequence
 
 1. Extend the domain model only where required for provenance, batch season coverage, and ranking explanations.
