@@ -84,6 +84,7 @@ async def test_nekobt_fetches_detail_file_manifest_for_batch():
     assert calls == ["/api/v1/torrents/search", "/api/v1/torrents/77"]
     assert result.items[0].external_ids["detail_enriched"] is True
     assert result.items[0].files[0].size_bytes == 4000
+    assert result.items[0].files[0].offset_bytes == 0
     assert result.items[0].files[0].confidence == 0.0
     await client.aclose()
 
