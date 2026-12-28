@@ -224,3 +224,13 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 - Exact valid BTIH matching remains mandatory after the identity check.
 - Regression coverage: a SeaDex lookup for AniList ID 2 must not enrich a release whose confirmed identity is `anilist:1`, even when the BTIH strings match.
 - This guard prevents cross-anime enrichment caused by passing a valid but incorrectly scoped lookup object.
+
+
+### Manifest declared-count integrity (2026-12-28)
+
+- Provider `filecount` / `file_count` is preserved as `manifest_declared_file_count` when a detail manifest is normalized.
+- The field is transferred from enriched NekoBT and TsukiHime detail payloads to the release's safe public diagnostics allowlist.
+- A batch is rejected with `incomplete_manifest_file_count` when the declared count differs from the number of returned file entries, even if the returned file sizes happen to sum to the release aggregate size.
+- Invalid declared counts are retained for validation and rejected as `invalid_manifest_declared_file_count`; they are not silently treated as absent.
+- Regression coverage includes an intentionally partial TsukiHime detail manifest and invalid boolean count input.
+- This count check supplements aggregate-size and offset-contiguity checks; it does not establish episode mapping confidence.
