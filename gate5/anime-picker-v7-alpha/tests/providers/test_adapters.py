@@ -64,6 +64,7 @@ async def test_sha256_hash_is_not_misrepresented_as_btih():
         return httpx.Response(200, json={"results": [{"title": "Show WEB-DL", "infohash": "b"*64}]})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     result = await TsukiHimeProvider(client).search("Show")
-    assert result.items[0].info_hash == "b"*64
+    # SHA-256 is not a BitTorrent v1 BTIH and must not enter the BTIH field.
+    assert result.items[0].info_hash == ""
     assert result.items[0].magnet == ""
     await client.aclose()
