@@ -132,7 +132,7 @@ class TokyoToshoProvider(HttpProvider):
                 factors = {"B": 1, "KB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4,
                            "KIB": 1024, "MIB": 1024**2, "GIB": 1024**3, "TIB": 1024**4}
                 release.size_bytes = int(amount * factors[unit])
-            hash_match = re.search(r"BT Info Hash:\s*([0-9a-f]{40})", body, re.I)
+            hash_match = re.search(r"BT Info Hash(?:\s*\(SHA\))?:\s*([0-9a-f]{40})", body, re.I)
             if hash_match:
                 release.info_hash = hash_match.group(1).lower()
             seed_match = re.search(r"Seeders:\s*(\d+)", body, re.I)
