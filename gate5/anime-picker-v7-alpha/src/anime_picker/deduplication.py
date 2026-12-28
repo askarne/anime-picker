@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -21,7 +22,7 @@ def canonical_btih(value: str) -> str | None:
     if _BASE32_32.fullmatch(raw):
         try:
             decoded = base64.b32decode(raw.upper())
-        except (ValueError, base64.binascii.Error):
+        except (ValueError, binascii.Error):
             return None
         if len(decoded) == 20:
             return decoded.hex()
