@@ -35,13 +35,17 @@ def normalize_release(provider: str, row: dict) -> Release | None:
             except (TypeError, ValueError): pass
         return 0
     tid = row.get("id")
+    page_url = str(row.get("url") or row.get("page_url") or "")
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
     return Release(provider=provider, title=title, size_bytes=size, release_kind=parsed.release_kind,
         season_number=parsed.season_number, episode_type=parsed.episode_type, episodes=list(parsed.episodes),
         is_batch=parsed.is_batch, seeders=nonnegative_int(row.get("seeders")), leechers=nonnegative_int(row.get("leechers")),
-        info_hash=info_hash, magnet=magnet, page_url=str(row.get("url") or row.get("page_url") or ""),
-        group=str(group or row.get("group_name") or ""), external_ids={provider: str(tid) if tid is not None else None,
+        info_hash=info_hash, magnet=magnet, page_url=page_url,
+        group=str(group or row.get("group_name") or ""),
+        source_providers=[provider], source_urls=[page_url] if page_url else [],
+        provider_ids={provider: str(tid)} if tid is not None else {},
+        external_ids={provider: str(tid) if tid is not None else None,
         "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "raw": row})
 
 
