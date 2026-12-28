@@ -438,3 +438,12 @@ This section supersedes older statements above that say live provider smoke was 
 - The updated source is on gate7/ui-integration; the existing Draft PR #2 remains open and unmerged.
 - CI status checks have not yet appeared for the connector-authored commits. The local Python 3.14.10 regression suite and live browser/provider journey must be run after pulling the branch before this change is accepted.
 - Important: provider ID resolution failures intentionally do not trigger broad title-only searches. No ranking or identity-verification threshold was relaxed.
+
+
+### Provider query token script correction — 2026-12-28
+
+- Live diagnostics confirmed both upstream provider endpoints return Frieren S02 releases when queried with the resolved native IDs and the Latin query token Frieren.
+- The prior token extractor used a Unicode character class, allowing the Japanese native title to contribute a long token that could outrank the Latin/Romaji search term. This caused a mismatch with provider search behavior despite correct provider-native ID scoping.
+- Updated provider query token extraction to ASCII alphanumeric tokens. Provider-native ID filters remain mandatory, and exact AniList identity verification remains unchanged.
+- Extended the Frieren API regression fixture with the Japanese native title so the expected provider query remains Frieren.
+- Local regression and live API verification are pending after pulling this commit. No PR was merged and no identity/ranking safeguards were relaxed.
