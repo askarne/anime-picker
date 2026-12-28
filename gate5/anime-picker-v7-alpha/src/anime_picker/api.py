@@ -96,7 +96,10 @@ def _provider_search_query(query: str, candidate: Any) -> str:
     for title in titles:
         if not isinstance(title, str):
             continue
-        for token in re.findall(r"[^\W_]+", title, flags=re.UNICODE):
+        # Provider search endpoints are Latin/romaji-oriented. Unicode word
+        # matching also includes CJK scripts, whose long tokens can outrank
+        # the useful Romaji title (for example, Frieren's Japanese native title).
+        for token in re.findall(r"[A-Za-z0-9]+", title):
             normalized = token.casefold()
             if len(normalized) < 3 or normalized in stopwords or normalized.isdigit():
                 continue
