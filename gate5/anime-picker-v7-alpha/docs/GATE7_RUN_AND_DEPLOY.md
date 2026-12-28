@@ -90,3 +90,10 @@ Push #485 and PR #486 passed the live browser journey: real FastAPI app, AniList
 ## Search concurrency and API caching
 
 The application limits simultaneous `/api/search` requests per process with a non-blocking semaphore. The default is 4; configure it with `ANIME_PICKER_SEARCH_MAX_CONCURRENCY`. When capacity is exhausted, the request is rejected with HTTP 503 and `Retry-After: 2` rather than building an unbounded queue. API responses use `Cache-Control: no-store`. This is a per-process guardrail; deployments with multiple workers still require shared reverse-proxy limits and capacity planning.
+
+
+## Capacity guardrail CI verification — 2026-12-28
+
+Push #521 and PR #522 both completed all six jobs successfully. The Python 3.14.10 regression passed with 189 tests and 35 warnings (0.99s and 1.16s respectively). Coverage includes concurrent search saturation and confirms that early HTTP 503 responses preserve `Retry-After: 2`, the application CSP, and `Cache-Control: no-store`. Both runs also passed deterministic Chromium smoke, live-upstream Chromium browser journey, live provider smoke, official AniDB crosswalk, and live EpisodeResolver integration.
+
+This verifies the application-level per-process guardrails only. It does not certify a production deployment. Shared multi-worker limits, reverse-proxy TLS/host/forwarded-header configuration, observability, privacy/retention, and provider terms remain open G7-12 review items.
