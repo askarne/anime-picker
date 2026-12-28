@@ -135,7 +135,7 @@ class AnimeToshoProvider(HttpProvider):
         for value in (aid, eid, episode):
             if value is not None and (type(value) is not int or value <= 0):
                 return None
-        size = row.get("size_bytes", 0)
+        size = row.get("size_bytes", row.get("total_size", 0))
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             size = 0
         def count(key):
