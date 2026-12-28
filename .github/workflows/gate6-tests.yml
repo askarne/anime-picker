@@ -1,4 +1,5 @@
 name: Gate 6 regression
+# Re-run regression after BTIH and magnet consistency fixes.
 
 on:
   push:
