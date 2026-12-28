@@ -104,6 +104,15 @@ jobs:
                       and (m := re.search(r"anidb.net/anime/(\d+)", u))), None)
                   mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
                       and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
+              if aid is None or mal != 52991:
+                  fribb_response = client.get("https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json")
+                  fribb_rows = fribb_response.json() if fribb_response.status_code == 200 else []
+                  match = next((row for row in fribb_rows if isinstance(row, dict)
+                      and row.get("anilist_id") == 154587 and row.get("mal_id") == 52991), None)
+                  if match and isinstance(match.get("anidb_id"), int):
+                      aid, mal = match["anidb_id"], match["mal_id"]
+                      evidence.append({"source": "fribb_crosswalk", "state": "AVAILABLE",
+                          "anilist_id": 154587, "mal_id": mal, "anidb_id": aid})
               if aid and mal == 52991:
                   series = client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
                       params={"limit": 1, "offset": 0})
