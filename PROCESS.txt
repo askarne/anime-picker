@@ -1031,3 +1031,10 @@ Synthetic resolver contract test added:
 - أضيف اختبار تزامن فعلي باستخدام طلبين متوازيين: الأول يشغل مزوداً بطيئاً، والثاني يجب أن يحصل على 503، ثم يكتمل الأول بـ200. كما أضيف assertion لسياسة no-store.
 - حدثت spec وImplementation Status وdeployment notes. CI على هذا التغيير ما زال مطلوباً.
 - الحماية per-process فقط؛ لا تزال حدود reverse proxy المشتركة مطلوبة عند تعدد workers.
+
+
+15.50 تصحيح ترتيب middleware لردود overload — 2026-12-28
+- أثناء مراجعة مسار overload وجدنا أن search_concurrency_limit كان يسبق security_headers وapi_rate_limit في ترتيب التنفيذ، ما قد يجعل استجابة 503 المبكرة تتجاوز بعض headers والحصة.
+- تم نقل تعريف concurrency middleware قبل rate-limit middleware حتى يكون ترتيب التنفيذ الفعلي: security headers → API rate limiter → search concurrency gate → route.
+- أضيفت assertions تثبت أن 503 الناتجة عن امتلاء السعة تحتوي CSP وCache-Control: no-store، بالإضافة إلى Retry-After.
+- التغيير ينتظر CI جديداً مع اختبار التزامن؛ لا نعتمد الحماية حتى نجاح الاختبار.
