@@ -168,7 +168,7 @@ The matrix distinguishes automated offline evidence from live-provider evidence.
 | Deterministic best-overall explanation and trade-off policy | `test_ranking.py::test_best_overall_uses_documented_lexicographic_priority`; `test_best_overall_uses_seeders_before_size_within_same_quality_and_kind` | PASS |
 | Duplicate provider names / provider-specific option isolation | `test_orchestrator.py` duplicate names and provider option validation tests | PASS |
 | Gate 1–5 regression retained | User-reported pre-Gate-6 baseline 77/77; current complete suite includes all branch tests | PASS in current suite; baseline retained as historical reference |
-| Live NekoBT/TsukiHime/SeaDex contract and availability smoke tests | No successful live smoke response recorded | BLOCKED / NOT VERIFIED |
+| Live NekoBT/TsukiHime/SeaDex contract and availability smoke tests | Push #313 and PR #314: 6/6 read-only operations passed on the same code commit; NekoBT search/detail, TsukiHime search/S01 detail/S02 detail, SeaDex lookup | PASS — representative live smoke only; not exhaustive schema or episode-mapping proof |
 
 ### Ranking policy verified by adversarial tests
 
@@ -176,9 +176,11 @@ Best Overall is lexicographic, not a weighted score: SeaDex curation state, rele
 
 ### Remaining acceptance work
 
-1. Execute live, read-only provider smoke checks when endpoints are reachable and credentials/terms permit; record sanitized status/schema evidence only.
-2. Review representative provider payload fixtures (including contradictory SeaDex state and incomplete manifests) against the adapters; keep fixtures synthetic or sanitized.
-3. Re-run the complete Python 3.14.10 suite after any further changes.
+1. Verify the Frieren AniDB crosswalk from an authoritative AniDB XML response and obtain real, explicit EpisodeBinding records for S01/S02; synthetic fixture IDs must not enter production mappings.
+2. Run representative live NekoBT/TsukiHime file manifests through the Gate 5 EpisodeResolver using those authoritative bindings; never infer media_episode_ids-to-file order.
+3. Expand optional-field/type validation against additional representative production records. The live smoke currently proves only the observed six operations and the asserted manifest invariants.
+4. Keep SeaDex entry-level theoreticalBest/incomplete metadata separate from torrent-level BEST/ALT; current new tests validate the adapter contract with synthetic payloads, not the presence of those fields in the live Frieren entry.
+5. Re-run the complete Python 3.14.10 suite after any further implementation changes.
 
 
 
@@ -341,3 +343,14 @@ continues to establish curation provenance only, not per-file episode identity.
 - Regression coverage: `test_seadex_preserves_entry_level_theoretical_best_and_incomplete_metadata` and `test_seadex_rejects_invalid_entry_level_metadata_types`.
 - The tests use synthetic payloads. This change preserves the official UI's entry-level semantics but does not claim that the current live Frieren entry contains a theoretical-best or incomplete value.
 - Official source references: https://github.com/seadex-moe/seadex/blob/main/sk/src/routes/%5Bid%5D/%2Bpage.svelte and https://github.com/seadex-moe/seadex/tree/main/pb/pb_migrations.
+
+
+### Latest SeaDex entry metadata and Gate 6 verification — 2026-12-28
+
+- `SeaDexEntry` now preserves entry-level `theoreticalBest`, `incomplete`, and `notes`; these are not converted into torrent records. The official SeaDex page renders `theoreticalBest` separately as an Unmuxed/Best card and groups torrent records by `isBest`.
+- Invalid types for these optional entry fields return `INVALID_SCHEMA`; absent fields receive neutral defaults.
+- Synthetic regression tests cover valid metadata preservation and invalid field types.
+- Push run #313 and PR run #314 both passed on code commit `8ee98b8da0862051abb8a7764e167f3f1bcc79ac`, Python 3.14.10: **157 passed** (0.56s push; 0.53s PR); live smoke **6/6** in both runs.
+- Push: https://github.com/askarne/anime-picker/actions/runs/52241156346
+- PR: https://github.com/askarne/anime-picker/actions/runs/52241161880
+- The live smoke validates public provider reachability and sample manifest invariants. It does not validate the Frieren AniDB crosswalk or live file-to-episode resolver binding.

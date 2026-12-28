@@ -257,3 +257,14 @@ This section supersedes older statements above that say live provider smoke was 
   - https://github.com/askarne/anime-picker/actions/runs/52239858775
   - https://github.com/askarne/anime-picker/actions/runs/52239864841
 - This is a synthetic adapter/resolver contract test, not proof of the current live AniDB record or actual AniDB episode IDs. Production crosswalk remains provisional until the official AniDB XML response is verified.
+
+
+### Latest Gate 6 regression and SeaDex entry metadata — 2026-12-28
+
+- SeaDex adapter now preserves entry-level `theoreticalBest`, `incomplete`, and `notes` independently from torrent-level BEST/ALT state. Invalid optional field types are rejected as `INVALID_SCHEMA`.
+- Tests cover the official UI distinction between an entry-level Unmuxed/Best card and actual torrent records, without fabricating a downloadable release.
+- Push run #313: SUCCESS; Python 3.14.10; **157 passed in 0.56s**; live provider smoke **6/6**.
+- PR run #314: SUCCESS; Python 3.14.10; **157 passed in 0.53s**; live provider smoke **6/6**.
+- Both runs test code commit `8ee98b8da0862051abb8a7764e167f3f1bcc79ac`.
+- The synthetic SeaDex test does not claim that live Frieren entry metadata contains theoreticalBest or incomplete.
+- Remaining Gate 6 blockers: authoritative official AniDB crosswalk verification; real episode bindings for representative live manifests; broader optional-field schema review. PR #1 remains Draft/open/unmerged; Gate 7/8 have not started.
