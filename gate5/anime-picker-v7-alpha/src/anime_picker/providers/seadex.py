@@ -96,9 +96,20 @@ class SeaDexProvider(HttpProvider):
             files = tuple(dict(item) for item in raw_files if isinstance(item, dict))
         raw_size = row.get("size", 0)
         try:
-            size = max(0, int(raw_size or 0))
+            size = max(0, int(raw_size or 0)) if not isinstance(raw_size, bool) else 0
         except (TypeError, ValueError):
             size = 0
+        # SeaDex records expose per-file byte lengths; some API payloads omit
+        # the aggregate size, so derive it only from validated file lengths.
+        if size <= 0:
+            lengths = []
+            for item in files:
+                raw_length = item.get("length")
+                if isinstance(raw_length, int) and not isinstance(raw_length, bool) and raw_length > 0:
+                    lengths.append(raw_length)
+                elif isinstance(raw_length, str) and raw_length.strip().isdigit() and int(raw_length) > 0:
+                    lengths.append(int(raw_length))
+            size = sum(lengths)
         info_hash = row.get("infoHash", "")
         return SeaDexTorrent(
             record_id=str(record_id),
