@@ -404,5 +404,5 @@ This section supersedes older statements above that say live provider smoke was 
 - Push Run #485 and PR Run #486 both passed `live-browser-smoke`: Chromium drove the real FastAPI app through AniList candidate selection and real NekoBT/TsukiHime search; provider statuses appeared in the browser, no magnet URI was rendered, and no page errors occurred.
 - The same runs passed deterministic browser smoke, live provider smoke, and official AniDB crosswalk. Push #485 regression: **188 passed in 1.06s**, 33 warnings; wheel packaging PASS.
 - G7-11 is now PASS for automated live browser/API integration. Manual cross-browser visual review remains a follow-up.
-- The dependent live-manifest EpisodeResolver jobs for #485/#486 were queued at the time of this note; previous PR Run #468 had resolver PASS. Recheck the queued jobs before claiming the latest workflow fully green.
+- The dependent live-manifest EpisodeResolver jobs also completed SUCCESS in both runs: NekoBT S02 10/10 with 2 extras; TsukiHime S01 28/28; TsukiHime S02 10/10.
 - G7-12 remains PARTIAL: production proxy/TLS, multi-worker distributed throttling, observability, privacy/retention, and provider-terms validation remain outstanding.
