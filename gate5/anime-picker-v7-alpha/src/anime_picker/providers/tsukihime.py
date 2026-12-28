@@ -69,9 +69,19 @@ class TsukiHimeProvider(HttpProvider):
                 return
             merged = dict(release.external_ids.get("raw") or {})
             merged.update(detail)
+            # Preserve detail metadata for exact identity checks and later
+            # provenance use, even when this provider has no usable file list.
+            # The raw payload is never serialized by the public API.
+            release.external_ids["raw"] = merged
+            if not detail["files"]:
+                warnings.append(f"batch {provider_id}: detail endpoint returned an empty file manifest")
+                return
             enriched = normalize_release(self.name, merged)
-            if enriched is None or not enriched.files:
-                warnings.append(f"batch {provider_id}: file manifest could not be normalized")
+            if enriched is None:
+                warnings.append(f"batch {provider_id}: detail metadata could not be normalized (missing release title)")
+                return
+            if not enriched.files:
+                warnings.append(f"batch {provider_id}: detail file entries could not be normalized")
                 return
             release.files = enriched.files
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
