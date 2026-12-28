@@ -8,7 +8,7 @@ from anime_picker.providers import TsukiHimeProvider
 @pytest.mark.asyncio
 async def test_tsukihime_preserves_detail_identity_metadata_with_empty_manifest():
     def handler(request):
-        if request.url.path.endswith("/search/torrents"):
+        if request.url.path.endswith("/search/torrents") or request.url.path == "/v1/torrents":
             return httpx.Response(200, json={"results": [{
                 "id": 366,
                 "name": "[Group] Example S02 Batch WEB-DL",
