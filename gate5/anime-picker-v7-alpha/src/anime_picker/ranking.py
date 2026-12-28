@@ -113,6 +113,8 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
         return False, "unresolved_batch_file_episode"
     if any(not _positive_int(item.size_bytes) for item in release.files):
         return False, "invalid_batch_file_size"
+    if any(item.confidence <= 0.0 for item in release.files):
+        return False, "unconfirmed_batch_file_episode_mapping"
     return True, "single_season_batch"
 
 
