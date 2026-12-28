@@ -20,6 +20,7 @@ def test_animetosho_v1_uses_exact_anidb_series_id_and_fetches_batch_manifest():
                      "series": {"anidb_aid": 303, "anidb_eid": None, "episode_number": None}}
                 ]}})
             if request.url.path == "/json" and request.url.params.get("show") == "torrent":
+                assert request.url.params.get("btih") == "aabbccddeeff00112233445566778899aabbccdd"
                 return httpx.Response(200, json={"id": 77, "files": [
                     {"filename": "Example S01E01.mkv", "size_bytes": 2500},
                     {"filename": "Example S01E02.mkv", "size_bytes": 2500}
