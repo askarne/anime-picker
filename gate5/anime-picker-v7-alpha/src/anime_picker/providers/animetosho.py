@@ -9,7 +9,7 @@ class AnimeToshoProvider(HttpProvider):
     name = "animetosho_new"
     BASE = "https://feed.animetosho.net"
     MAX_PAGES = 5
-    MAX_DETAIL_REQUESTS = 8
+    MAX_DETAIL_REQUESTS = 3
 
     async def _json(self, url, *, params=None):
         response = await self.client.get(url, params=params,
@@ -97,7 +97,7 @@ class AnimeToshoProvider(HttpProvider):
                 try:
                     detail_params = ({"show": "torrent", "btih": release.info_hash}
                         if release.info_hash else {"show": "torrent", "id": release.provider_ids["torrent_id"]})
-                    detail_response, data = await self._json(detail_api, params=detail_params)
+                    detail_response, data = await asyncio.wait_for(self._json(detail_api, params=detail_params), timeout=5.0)
                     if detail_response.status_code == 429:
                         detail_warnings.append(f"Manifest rate-limited for release {release.provider_ids['torrent_id']}")
                         return
