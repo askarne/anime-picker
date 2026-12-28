@@ -287,3 +287,29 @@ def test_seadex_conflicting_states_are_not_applied():
     warnings = apply_seadex_lookup([release], lookup, anime_identity="anilist:1")
     assert len(warnings) == 1
     assert release.seadex_state == SeaDexState.NONE
+
+
+
+def test_seadex_lookup_for_different_anilist_identity_is_not_applied():
+    from anime_picker.providers.seadex import SeaDexEntry, SeaDexLookup, SeaDexTorrent
+
+    release = Release(
+        provider="provider-a", title="Example", size_bytes=100,
+        anime_identity="anilist:1", info_hash="e" * 40,
+    )
+    lookup = SeaDexLookup(
+        ProviderStatus.OK, 2,
+        entries=[SeaDexEntry("entry-2", 2, (
+            SeaDexTorrent("best", info_hash="e" * 40, is_best=True),
+        ))],
+    )
+
+    warnings = apply_seadex_lookup(
+        [release], lookup, anime_identity="anilist:1",
+    )
+
+    assert warnings == [
+        "SeaDex lookup AniList ID does not match the confirmed anime identity; no curation metadata applied"
+    ]
+    assert release.seadex_state == SeaDexState.NONE
+    assert release.files == []
