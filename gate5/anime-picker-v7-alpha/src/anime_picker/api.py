@@ -18,6 +18,8 @@ from .identity import IdentityQuery, IdentityResolver
 from .orchestrator import SearchOrchestrator
 from .providers import AniDBProvider, AniListProvider, NekoBTProvider, SeaDexProvider, TsukiHimeProvider
 from .providers.jikan import JikanProvider
+from .providers.kitsu import KitsuProvider
+from .providers.aniworks import AniworksProvider
 from .release_discovery import apply_seadex_lookup, build_discovery_report, resolve_batch_manifest
 
 class CandidateRequest(BaseModel):
@@ -139,6 +141,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             "seadex": SeaDexProvider(client=client)}
         if os.getenv("JIKAN_EPISODE_METADATA", "").strip() == "1":
             bundle["jikan"] = JikanProvider(client=client)
+        if os.getenv("ANIME_METADATA_CROSSWALKS", "").strip() == "1":
+            bundle["kitsu"] = KitsuProvider(client=client)
+            bundle["aniworks"] = AniworksProvider(client=client)
         # AniDB HTTP API access requires a registered client name. Keep the
         # provider disabled, rather than inventing credentials, when absent.
         anidb_client_name = os.getenv("ANIDB_CLIENT_NAME", "").strip()
@@ -487,12 +492,31 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     "retry_after_seconds": episodes.retry_after_seconds}
             except (asyncio.TimeoutError, ValueError):
                 jikan_metadata = {"status": "UNAVAILABLE", "warnings": ["Jikan metadata lookup failed"]}
+        # Supplementary crosswalks never override the selected identity or bind files.
+        crosswalks = {}
+        async def collect_crosswalk(name):
+            provider = bundle.get(name)
+            if provider is None:
+                return
+            try:
+                kwargs = {"expected_mal_id": int(mal_ids[0])} if name == "aniworks" and len(mal_ids) == 1 and mal_ids[0].isdigit() else {}
+                result = await asyncio.wait_for(provider.resolve(request.selected_anilist_id, **kwargs), timeout=12)
+                from dataclasses import asdict
+                data = asdict(result)
+                data["status"] = result.status.value
+                if name == "kitsu" and result.mal_id and mal_ids and result.mal_id not in mal_ids:
+                    data = {"status": "PARTIAL", "warnings": ["MAL crosswalk conflicts with selected identity"]}
+                crosswalks[name] = data
+            except (asyncio.TimeoutError, ValueError, TypeError):
+                crosswalks[name] = {"status": "UNAVAILABLE"}
+        await asyncio.gather(collect_crosswalk("kitsu"), collect_crosswalk("aniworks"))
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
         return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
+            "metadata_crosswalks": crosswalks,
             "jikan_episode_metadata": jikan_metadata,
             "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
             "provider_status": list(app.state.last_provider_status.values()),
