@@ -62,8 +62,9 @@ class AniMapProvider(HttpProvider):
             host = (parsed.hostname or "").casefold().removeprefix("www.")
             service = hosts.get(host)
             segments = [part for part in parsed.path.split("/") if part]
-            if service and len(segments) >= 2 and segments[0] == "anime" and segments[1].isdigit():
-                ids.setdefault(service, set()).add(int(segments[1]))
+            raw_id = segments[1].split(",", 1)[0] if len(segments) >= 2 else ""
+            if service and len(segments) >= 2 and segments[0] == "anime" and raw_id.isdigit():
+                ids.setdefault(service, set()).add(int(raw_id))
         if any(len(values) != 1 for values in ids.values()):
             return {"conflict": True}
         return {service: next(iter(values)) for service, values in ids.items()}
@@ -89,7 +90,7 @@ class AniMapProvider(HttpProvider):
                 response.raise_for_status()
         except (httpx.HTTPError, ValueError):
             api_error = True
-        fallback = await self._fribb_mapping(anilist_id) if api_ids is None or api_error else None
+        fallback = await self._fribb_mapping(anilist_id) if api_ids is None or api_error or not api_ids.get("anisearch") else None
         if api_ids and api_ids.get("conflict"):
             return AniSearchMapping(ProviderStatus.PARTIAL, anilist_id,
                 warnings=["AniMap contains conflicting service IDs"])
