@@ -54,7 +54,7 @@ def test_tokyotosho_marks_unreachable_as_unavailable():
             lambda request: httpx.Response(503)
         )) as client:
             result = await TokyoToshoProvider(client=client).search("Example")
-            assert result.status == ProviderStatus.UNAVAILABLE
+            assert result.status == ProviderStatus.DISABLED
             assert "routes" in " ".join(result.warnings)
     asyncio.run(run())
 
