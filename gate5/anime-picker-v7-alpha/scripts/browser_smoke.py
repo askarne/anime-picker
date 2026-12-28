@@ -50,7 +50,7 @@ def main() -> None:
                 route.fulfill(status=404, body="not found")
 
         page.route("**/api/**", mock_api)
-        page.goto("http://127.0.0.1:8765/", wait_until="domcontentloaded")
+        page.goto("http://127.0.0.1:8765/static/", wait_until="domcontentloaded")
         page.locator("#query").fill("Example Anime")
         page.get_by_role("button", name="Find candidates").click()
         page.get_by_role("button", name="Select").wait_for()
