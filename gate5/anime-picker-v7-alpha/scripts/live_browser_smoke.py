@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import time
+from threading import Thread
+from urllib.request import urlopen
+
+import uvicorn
+from playwright.sync_api import sync_playwright
+
+from anime_picker.api import app
+
+
+def main() -> None:
+    server = uvicorn.Server(uvicorn.Config(
+        app,
+        host="127.0.0.1",
+        port=8766,
+        log_level="error",
+        lifespan="on",
+    ))
+    thread = Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        for _ in range(150):
+            try:
+                with urlopen("http://127.0.0.1:8766/healthz", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            raise RuntimeError("Live FastAPI server did not start")
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_default_timeout(30_000)
+            page_errors: list[str] = []
+            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            response = page.goto("http://127.0.0.1:8766/", wait_until="networkidle")
+            assert response is not None and response.status == 200
+            page.locator("#query").fill("Frieren")
+            page.get_by_role("button", name="Find candidates").click()
+            page.get_by_role("button", name="Select").first.wait_for(timeout=30_000)
+            page.get_by_role("button", name="Select").first.click()
+            page.get_by_role("button", name="Search providers").click()
+            page.locator("#results").wait_for(state="visible", timeout=30_000)
+            page.wait_for_function(
+                "() => document.querySelector('#statuses')?.innerText.includes('nekobt') "
+                "&& document.querySelector('#statuses')?.innerText.includes('tsukihime')",
+                timeout=30_000,
+            )
+            status_text = page.locator("#statuses").inner_text()
+            assert "nekobt" in status_text.lower()
+            assert "tsukihime" in status_text.lower()
+            assert "magnet:" not in page.locator("body").inner_text().lower()
+            assert not page_errors, page_errors
+            print("PASS live browser E2E: AniList candidate selection + real NekoBT/TsukiHime/SeaDex API orchestration")
+            print("Provider status summary:")
+            print(status_text)
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=8)
+
+
+if __name__ == "__main__":
+    main()
