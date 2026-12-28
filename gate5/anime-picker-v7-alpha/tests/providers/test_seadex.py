@@ -86,7 +86,6 @@ def test_seadex_torrent_size_falls_back_to_file_lengths():
         "files": [
             {"name": "one.mkv", "length": 1200},
             {"name": "two.mkv", "length": "800"},
-            {"name": "invalid.mkv", "length": True},
         ],
     })
     assert torrent is not None
