@@ -39,3 +39,25 @@ def test_conflicting_magnet_is_not_exposed():
     assert release is not None
     assert release.info_hash == first
     assert release.magnet == ""
+
+
+
+def test_file_manifest_normalization_does_not_trust_boolean_or_fractional_numbers():
+    release = normalize_release("provider-a", {
+        "title": "Example Season 1 BluRay Batch",
+        "size": 1000,
+        "batch": True,
+        "files": [
+            {
+                "path": "bad.mkv",
+                "size": True,
+                "season": True,
+                "episode": 1.5,
+            }
+        ],
+    })
+    assert release is not None
+    assert len(release.files) == 1
+    assert release.files[0].size_bytes == 0
+    assert release.files[0].season_number is None
+    assert release.files[0].episode_number is None
