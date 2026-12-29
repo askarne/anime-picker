@@ -220,7 +220,10 @@ def normalize_release(provider: str, row: dict) -> Release | None:
             upstream_id = next((row.get(key) for key in (
                 "source_id", "upstream_id", "source_torrent_id", "external_id"
             ) if row.get(key) is not None), None)
-            source_kind = row.get("main_source")
+            try:
+                source_kind = int(row.get("main_source"))
+            except (TypeError, ValueError):
+                source_kind = None
             if isinstance(upstream_id, (int, str)) and not isinstance(upstream_id, bool):
                 upstream_id = str(upstream_id).strip()
                 if upstream_id.isdigit() and int(upstream_id) > 0:
