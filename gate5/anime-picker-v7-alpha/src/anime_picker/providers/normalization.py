@@ -202,6 +202,34 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         value = row.get(key)
         if value:
             source_candidates.append(value)
+    # Some provider search APIs expose only a native torrent ID and omit
+    # the browser URL. Build a source page only for documented, provider-owned
+    # routes; never reuse a download endpoint or guess from an opaque ID.
+    native_id = row.get("id")
+    if isinstance(native_id, (int, str)) and not isinstance(native_id, bool):
+        native_id = str(native_id).strip()
+    else:
+        native_id = ""
+    if native_id.isdigit() and int(native_id) > 0:
+        if provider == "nekobt":
+            # nekoBT's documented torrent links use /torrents/{torrent_id}.
+            source_candidates.append(f"https://nekobt.to/torrents/{native_id}")
+        elif provider == "tsukihime":
+            # TsukiHime's documented source shortcuts require an upstream ID,
+            # not its own internal torrent ID. Use only explicit upstream IDs.
+            upstream_id = next((row.get(key) for key in (
+                "source_id", "upstream_id", "source_torrent_id", "external_id"
+            ) if row.get(key) is not None), None)
+            source_kind = row.get("main_source")
+            if isinstance(upstream_id, (int, str)) and not isinstance(upstream_id, bool):
+                upstream_id = str(upstream_id).strip()
+                if upstream_id.isdigit() and int(upstream_id) > 0:
+                    if source_kind == 1:
+                        source_candidates.append(f"https://nyaa.si/view/{upstream_id}")
+                    elif source_kind == 2:
+                        source_candidates.append(f"https://sukebei.nyaa.si/view/{upstream_id}")
+                    elif source_kind == 3:
+                        source_candidates.append(f"https://nekobt.to/torrents/{upstream_id}")
     source_urls = []
     for candidate in source_candidates:
         safe_url = _http_page_url(candidate, torrent_file_url)
