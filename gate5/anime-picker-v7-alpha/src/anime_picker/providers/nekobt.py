@@ -51,8 +51,11 @@ class NekoBTProvider(HttpProvider):
         for key, value in (("batch", batch), ("hardsub", hardsub), ("otl", otl), ("mtl", mtl)):
             if value is not None: params[key] = str(value).lower()
         if media_id:
+            # Keep the selected title query together with the exact native
+            # media scope. NekoBT documents both filters; dropping query here
+            # returns every release attached to a broad/franchise media record
+            # (for example, a related season instead of a selected mini-ONA).
             params["media_id"] = media_id
-            params.pop("query", None)  # native scope, not title hints
         params["group_secondary"] = "true"
         params["group_parents"] = "true"
         headers = {"Cookie": f"ssid={ssid}"} if ssid else {}
