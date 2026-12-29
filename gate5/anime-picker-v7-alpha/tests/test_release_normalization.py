@@ -156,3 +156,51 @@ def test_release_page_url_is_kept_when_distinct_from_torrent_download():
     assert release is not None
     assert release.page_url == "https://tracker.example/torrent/123"
     assert release.source_urls == ["https://tracker.example/torrent/123"]
+
+
+
+def test_release_page_url_uses_provider_source_url_aliases():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "source_url": "https://tracker.example/torrent/123",
+    })
+    assert release is not None
+    assert release.page_url == "https://tracker.example/torrent/123"
+    assert release.source_urls == ["https://tracker.example/torrent/123"]
+
+
+def test_release_page_url_preserves_multiple_explicit_source_urls():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "source_urls": [
+            "https://tracker.example/torrent/123",
+            "https://mirror.example/details/123",
+            "https://tracker.example/download/123.torrent",
+        ],
+    })
+    assert release is not None
+    assert release.page_url == "https://tracker.example/torrent/123"
+    assert release.source_urls == [
+        "https://tracker.example/torrent/123",
+        "https://mirror.example/details/123",
+    ]
+
+
+def test_release_page_url_accepts_torrent_url_only_when_it_is_a_page():
+    release = normalize_release("animetosho_new", {
+        "title": "Example S01E01 WEB-DL",
+        "torrent_url": "https://feed.example/torrent/123",
+    })
+    assert release is not None
+    assert release.page_url == "https://feed.example/torrent/123"
+
+
+def test_release_page_url_rejects_download_aliases():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "download_url": "https://tracker.example/download/123",
+        "torrent_file_url": "https://tracker.example/download/123",
+    })
+    assert release is not None
+    assert release.page_url == ""
+    assert release.source_urls == []
