@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from threading import Thread
 from urllib.request import urlopen
@@ -89,10 +90,51 @@ def main() -> None:
             assert page.locator("#search-panel").is_visible()
             assert page.locator("#season").input_value() == "2"
             assert "Season 2 detected" in page.locator("#note").inner_text()
+            page.route("**/api/search", lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "provider_status": [{"provider": "nekobt", "status": "OK", "received": 1}],
+                    "report": {
+                        "diagnostics": {"input_candidates": 1, "eligible_candidates": 1},
+                        "episode_choices": [{
+                            "season": 1, "episode_type": "TV", "episode": 1,
+                            "release_kind": "WEB",
+                            "smallest": {
+                                "title": "[Group] Example S01E01 1080p",
+                                "provider": "nekobt",
+                                "page_url": "https://source.example/releases/123",
+                                "source_urls": ["https://source.example/releases/123"],
+                                "torrent_file_url": "https://source.example/download/123.torrent",
+                                "magnet": "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                "size_bytes": 123456,
+                                "file_path": "Example S01E01.mkv",
+                                "is_batch": True,
+                                "resolution": 1080,
+                            },
+                            "alternatives": [],
+                        }],
+                        "bluray_batches": [],
+                        "best_overall": [],
+                        "warnings": [],
+                    },
+                    "unverified_releases": [],
+                    "unverified_count": 0,
+                    "warnings": [],
+                }),
+            ))
             page.get_by_role("button", name="Search providers").click()
             page.locator("#results").wait_for(state="visible", timeout=5000)
             assert page.locator("#results").is_visible()
-            assert "Best overall (0)" in page.locator("#ranked").inner_text()
+            file_link = page.locator("a.file-source-link")
+            assert file_link.count() == 1
+            assert file_link.inner_text() == "Example S01E01.mkv"
+            assert file_link.get_attribute("href") == "https://source.example/releases/123"
+            assert file_link.get_attribute("target") == "_blank"
+            torrent_link = page.get_by_role("link", name="Download torrent")
+            assert torrent_link.count() == 1
+            assert torrent_link.get_attribute("href") == "https://source.example/download/123.torrent"
+            assert page.get_by_role("button", name="Copy magnet").count() == 1
             assert not page_errors, page_errors
             browser.close()
     finally:
