@@ -21,23 +21,74 @@ const tabs=el('div',null,'release-tabs');const panels=el('div',null,'release-pan
 const allChoices=r.episode_choices||[];
 const categories=[{kind:'WEB',label:'WEB',description:'Web releases, sorted by episode.'},{kind:'BLURAY',label:'BLU-RAY',description:'Blu-ray releases, sorted by episode.'}];
 const categoryPanels={};
-const describe=(x)=>{const n=el('div',null,'release version');n.append(el('strong',x.title),el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'resolution unknown')+' · '+(Number(x.size_bytes)/1073741824).toFixed(3)+' GiB · '+x.release_kind,'meta'));if(x.file_path)n.append(el('div','Batch file: '+x.file_path,'meta'));if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}return n};
+const formatSize=(raw)=>{
+ const bytes=Number(raw);
+ if(!Number.isFinite(bytes)||bytes<=0)return 'Size unavailable';
+ const units=['B','KiB','MiB','GiB','TiB'];let value=bytes,index=0;
+ while(value>=1024&&index<units.length-1){value/=1024;index++}
+ const digits=index===0?0:(value<10?2:1);
+ return value.toFixed(digits)+' '+units[index];
+};
+const describe=(x)=>{
+ const n=el('div',null,'release version');
+ n.append(el('strong',x.title||'Untitled release'));
+ const kind=x.is_batch?'Batch file':'Single episode';
+ n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
+ if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
+ if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
+ return n;
+};
+const allVersions=ep=>[ep.smallest,...(ep.alternatives||[])].filter(Boolean);
+const sizeOrder=(a,b)=>(Number(a.size_bytes)||Number.MAX_SAFE_INTEGER)-(Number(b.size_bytes)||Number.MAX_SAFE_INTEGER);
 for(const category of categories){
  const rows=allChoices.filter(ep=>ep.release_kind===category.kind);
- const panel=el('div',null,'release-category');panel.append(el('p',category.description,'meta'));
- if(!rows.length)panel.append(el('p','No verified '+category.label+' episode releases were found.','empty-state'));
- for(const ep of rows){
-  const card=el('article',null,'episode-card');
-  const number=ep.episode??ep.absolute_number??'?';
-  card.append(el('h4','Season '+(ep.season??'?')+' · '+ep.episode_type+' '+number));
-  card.append(el('div','Smallest file','small-label'));
-  card.append(describe(ep.smallest));
-  const details=el('details',null,'version-list');
-  details.append(el('summary','Other versions ('+ep.alternatives.length+')'));
-  if(ep.alternatives.length){for(const x of ep.alternatives)details.append(describe(x))}
-  else details.append(el('p','No other versions for this episode.','meta'));
-  card.append(details);panel.append(card);
+ const panel=el('div',null,'release-category');
+ panel.append(el('p',category.description,'meta'));
+ const content=el('div',null,'episode-list');
+ let filter='ALL';
+ const renderRows=()=>{
+  content.replaceChildren();
+  let shown=0;
+  for(const ep of rows){
+   let versions=allVersions(ep);
+   if(category.kind==='BLURAY'&&filter==='BATCH')versions=versions.filter(x=>x.is_batch);
+   if(category.kind==='BLURAY'&&filter==='SINGLE')versions=versions.filter(x=>!x.is_batch);
+   if(!versions.length)continue;
+   versions.sort(sizeOrder);
+   const primary=versions[0],alternatives=versions.slice(1);
+   const card=el('article',null,'episode-card');
+   const number=ep.episode??ep.absolute_number??'?';
+   const heading='Episode '+number+(ep.episode_title?' — '+ep.episode_title:'');
+   card.append(el('h4',heading));
+   card.append(el('div',(ep.episode_type==='TV'?'TV episode':ep.episode_type==='SPECIAL'?'Special episode':ep.episode_type)+' · Season '+(ep.season??'?'),'episode-meta'));
+   card.append(el('div','Smallest in this group','small-label'));
+   card.append(describe(primary));
+   const details=el('details',null,'version-list');
+   details.append(el('summary','Other versions ('+alternatives.length+')'));
+   if(alternatives.length){for(const x of alternatives)details.append(describe(x))}
+   else details.append(el('p','No other versions in this group.','meta'));
+   card.append(details);content.append(card);shown++;
+  }
+  if(!shown)content.append(el('p',filter==='BATCH'?'No Blu-ray batch releases were found.':filter==='SINGLE'?'No individual Blu-ray episodes were found.':'No verified '+category.label+' episode releases were found.','empty-state'));
+ };
+ if(category.kind==='BLURAY'){
+  const filters=el('div',null,'format-filters');
+  const options=[['ALL','All'],['BATCH','Batch packs'],['SINGLE','Single episodes']];
+  for(const [value,label] of options){
+   const b=el('button',label,'filter-button'+(value==='ALL'?' active':''));
+   b.type='button';b.setAttribute('aria-pressed',String(value==='ALL'));
+   b.addEventListener('click',()=>{
+    filter=value;
+    for(const other of filters.querySelectorAll('button')){const active=other===b;other.classList.toggle('active',active);other.setAttribute('aria-pressed',String(active))}
+    renderRows();
+   });
+   filters.append(b);
+  }
+  panel.append(filters);
  }
+ renderRows();
+ panel.append(content);
+ if(!rows.length)panel.append(el('p','No verified '+category.label+' episode releases were found.','empty-state'));
  const button=el('button',category.label+' ('+rows.length+')','tab-button');
  button.type='button';button.setAttribute('aria-pressed',String(category.kind==='WEB'));
  panel.classList.toggle('hidden',category.kind!=='WEB');
