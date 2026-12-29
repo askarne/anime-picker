@@ -63,9 +63,18 @@ def test_animetosho_v1_missing_series_endpoint_is_disabled():
     asyncio.run(run())
 
 
-def test_retired_animetosho_org_is_reported_disabled_without_network():
+def test_legacy_animetosho_searches_archived_feed_when_available():
     async def run():
-        result = await AnimeToshoLegacyProvider().search("Example")
-        assert result.status == ProviderStatus.DISABLED
+        def handler(request):
+            assert request.url.host == "feed.animetosho.org"
+            assert request.url.path == "/json"
+            return httpx.Response(200, json=[{
+                "title": "Example S01E01", "total_size": 1000, "seeders": 3,
+                "magnet_uri": "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            }])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await AnimeToshoLegacyProvider(client=client).search("Example")
+        assert result.status == ProviderStatus.OK
         assert result.provider == "animetosho"
+        assert result.items[0].size_bytes == 1000
     asyncio.run(run())
