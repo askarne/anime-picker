@@ -555,7 +555,14 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         report = await orchestrator.search(
             provider_query, provider_options=opts, limit=request.limit
         )
-        report.providers.update(provider_resolution_failures)
+        for provider_name, resolution_note in provider_resolution_failures.items():
+            current = report.providers.get(provider_name)
+            if current is not None:
+                current.warnings.extend(resolution_note.warnings)
+                if current.status == ProviderStatus.OK:
+                    current.status = ProviderStatus.PARTIAL
+            else:
+                report.providers[provider_name] = resolution_note
         verified, unverified = [], []
         for release in report.releases:
             raw = release.external_ids.get("raw", {})
