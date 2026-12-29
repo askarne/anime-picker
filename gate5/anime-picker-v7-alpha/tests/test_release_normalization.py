@@ -239,3 +239,12 @@ def test_animetosho_new_internal_id_opens_release_page_separate_from_download():
     assert release.page_url == "https://animetosho.net/view/606507"
     assert release.torrent_file_url == "https://feed.animetosho.net/torrent/606507"
 
+def test_original_animetosho_archive_id_opens_archived_release_page():
+    release = normalize_release("animetosho", {
+        "id": 123456,
+        "title": "[Group] Example S01E01 WEB-DL",
+        "size": 1000,
+    })
+    assert release is not None
+    assert release.page_url == "https://animetosho.org/view/123456"
+
