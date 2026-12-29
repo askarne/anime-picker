@@ -54,7 +54,7 @@ const describe=(x)=>{
  const validHttp=(value)=>{try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password?u.href:''}catch(_){return ''}};
  const torrentUrl=validHttp(x.torrent_file_url);
  // A release title must lead to the provider's release page, never to the .torrent download.
- const page=[x.page_url,...(x.source_urls||[])].map(validHttp).find(link=>link&&link!==torrentUrl&&!/\\.torrent(?:$|[?#])/i.test(link));
+ const page=[x.page_url,...(x.source_urls||[])].map(validHttp).find(link=>link&&link!==torrentUrl&&!/\.torrent(?:$|[?#])/i.test(link));
  const title=el(page?'a':'strong',x.title||'Untitled release','release-title-link');
  if(page){title.href=page;title.target='_blank';title.rel='noopener noreferrer';title.title='Open original release page'}
  n.append(title);
