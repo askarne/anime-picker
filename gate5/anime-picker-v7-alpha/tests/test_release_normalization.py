@@ -217,3 +217,44 @@ def test_nekobt_native_id_generates_documented_source_page():
     assert release.source_urls == ["https://nekobt.to/torrents/123456"]
     assert release.torrent_file_url == "https://nekobt.to/torrents/123456/download"
 
+def test_tsukihime_source_shortcut_uses_documented_upstream_tracker_id():
+    cases = [
+        (1, "https://tsukihime.org/view/.n12345"),
+        (2, "https://tsukihime.org/view/.s12345"),
+        (3, "https://tsukihime.org/view/.k12345"),
+    ]
+    for main_source, expected in cases:
+        release = normalize_release("tsukihime", {
+            "id": 9001,
+            "main_source": main_source,
+            "source_id": 12345,
+            "title": "[Group] Example S01E01 WEB-DL",
+            "size": 100,
+        })
+        assert release is not None
+        assert release.page_url == expected
+        assert release.source_urls == [expected]
+
+
+def test_tsukihime_does_not_use_internal_id_as_upstream_source_id():
+    release = normalize_release("tsukihime", {
+        "id": 9001,
+        "main_source": 1,
+        "title": "[Group] Example S01E01 WEB-DL",
+        "size": 100,
+    })
+    assert release is not None
+    assert release.page_url == ""
+
+
+def test_tsukihime_unknown_source_type_does_not_create_source_shortcut():
+    release = normalize_release("tsukihime", {
+        "id": 9001,
+        "main_source": 9,
+        "source_id": 12345,
+        "title": "[Group] Example S01E01 WEB-DL",
+        "size": 100,
+    })
+    assert release is not None
+    assert release.page_url == ""
+
