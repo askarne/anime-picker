@@ -233,7 +233,7 @@ def test_animetosho_new_internal_id_opens_release_page_separate_from_download():
         "id": 606507,
         "title": "[Group] Example S02E01 WEB-DL",
         "size_bytes": 1000,
-        "torrent_url": "https://feed.animetosho.net/torrent/606507",
+        "torrent_file_url": "https://feed.animetosho.net/torrent/606507",
     })
     assert release is not None
     assert release.page_url == "https://animetosho.net/view/606507"
