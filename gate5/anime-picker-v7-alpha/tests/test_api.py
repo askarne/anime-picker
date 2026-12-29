@@ -562,6 +562,7 @@ def test_name_browser_returns_all_candidates_sorted_by_title_without_promoting_i
             1000 + index,
             release_kind=ReleaseKind.WEB,
             season_number=1,
+            episode_type=EpisodeType.TV,
             episodes=[1],
             info_hash=f"{index + 1:040x}",
             external_ids=metadata,
