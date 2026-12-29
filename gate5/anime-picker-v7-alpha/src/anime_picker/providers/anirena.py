@@ -162,6 +162,18 @@ class AniRenaProvider(HttpProvider):
             normalized.setdefault("url", row.get("url") or row.get("torrent_url"))
             if not normalized.get("files") and detail:
                 normalized["files"] = detail.get("files")
+            detail_files = normalized.get("files")
+            if isinstance(detail_files, list):
+                exact_total = 0
+                has_file_sizes = False
+                for entry in detail_files:
+                    if isinstance(entry, dict):
+                        raw_size = entry.get("size", entry.get("size_bytes", entry.get("length")))
+                        if isinstance(raw_size, int) and not isinstance(raw_size, bool) and raw_size >= 0:
+                            exact_total += raw_size
+                            has_file_sizes = True
+                if has_file_sizes:
+                    normalized["filesize"] = exact_total
             release = normalize_release(self.name, normalized)
             if release is not None:
                 releases.append(release)
