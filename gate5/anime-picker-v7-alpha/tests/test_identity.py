@@ -105,3 +105,27 @@ def test_confirmation_rejects_no_match():
 def test_duplicate_external_id_namespace_is_rejected():
     with pytest.raises(ValueError, match="one explicit ID"):
         IdentityQuery(external_ids=(ExternalId("mal", "1"), ExternalId("MAL", "2")))
+
+def test_single_word_franchise_query_does_not_score_sequels_as_partial_exact_matches():
+    resolver = IdentityResolver()
+    original = candidate(
+        10,
+        title="Sousou no Frieren",
+        english="Frieren Beyond Journey's End",
+        year=2023,
+    )
+    sequel = candidate(
+        11,
+        title="Sousou no Frieren 2nd Season",
+        english="Frieren Beyond Journey's End Season 2",
+        year=2026,
+    )
+    result = resolver.resolve(IdentityQuery(title="Frieren"), [original, sequel])
+    scores = {item.candidate.anilist_id: item.score for item in result.ranked}
+    assert scores[10] == 0.48
+    assert scores[11] == 0.28
+    assert "sequel marker detected" in " ".join(
+        reason for item in result.ranked if item.candidate.anilist_id == 11
+        for reason in item.reasons
+    )
+
