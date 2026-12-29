@@ -159,7 +159,15 @@ class AniRenaProvider(HttpProvider):
             if not normalized.get("filesize"):
                 normalized["filesize"] = _size_fmt_bytes(row.get("size_fmt"))
             normalized.setdefault("magnet", row.get("magnet_uri") or row.get("magnet_link"))
-            normalized.setdefault("url", row.get("url") or row.get("torrent_url"))
+            # AniRena documents distinct browser, torrent-file and magnet routes.
+            # The old code copied torrent_url into the generic "url" field,
+            # causing a download endpoint to be rendered as the release page.
+            if re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", str(torrent_id or "")):
+                normalized["page_url"] = f"https://www.anirena.com/torrent/{torrent_id}"
+                normalized.setdefault(
+                    "torrent_file_url",
+                    row.get("torrent_url") or f"https://www.anirena.com/torrents/{torrent_id}.torrent",
+                )
             if not normalized.get("files") and detail:
                 normalized["files"] = detail.get("files")
             detail_files = normalized.get("files")
