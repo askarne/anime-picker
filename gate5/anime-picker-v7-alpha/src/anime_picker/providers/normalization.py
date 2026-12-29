@@ -190,7 +190,24 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     torrent_file_url = _http_download_url(next((row.get(key) for key in (
         "torrent_file_url", "torrent_download_url", "download_url", "download_link", "torrent_file"
     ) if row.get(key)), ""))
-    page_url = _http_page_url(row.get("page_url") or row.get("url"), torrent_file_url)
+    # Provider APIs use several names for the human-facing release page.
+    # Preserve all explicitly supplied page links; never substitute a download
+    # endpoint or synthesize a tracker URL from an opaque provider ID.
+    raw_source_urls = row.get("source_urls")
+    source_candidates = []
+    if isinstance(raw_source_urls, list):
+        source_candidates.extend(raw_source_urls)
+    for key in ("page_url", "source_url", "details_url", "detail_url",
+                "view_url", "permalink", "web_url", "torrent_url", "link", "url"):
+        value = row.get(key)
+        if value:
+            source_candidates.append(value)
+    source_urls = []
+    for candidate in source_candidates:
+        safe_url = _http_page_url(candidate, torrent_file_url)
+        if safe_url and safe_url not in source_urls:
+            source_urls.append(safe_url)
+    page_url = source_urls[0] if source_urls else ""
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
     files = [normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
@@ -199,7 +216,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         is_batch=parsed.is_batch, seeders=nonnegative_int(row.get("seeders")), leechers=nonnegative_int(row.get("leechers")),
         info_hash=info_hash, magnet=magnet, torrent_file_url=torrent_file_url, page_url=page_url, files=files,
         group=str(group or row.get("group_name") or ""),
-        source_providers=[provider], source_urls=[page_url] if page_url else [],
+        source_providers=[provider], source_urls=source_urls,
         provider_ids={provider: str(tid)} if tid is not None else {},
         external_ids={provider: str(tid) if tid is not None else None,
         "raw_episode_ids": row.get("media_episode_ids"), "raw_media_id": row.get("media_id"), "manifest_declared_file_count": _manifest_file_count(row.get("filecount", row.get("file_count"))), "batch_classification_evidence": ("explicit_provider_batch_flag" if explicit_batch else "multi_video_file_manifest" if manifest_batch else None), "raw": row})
