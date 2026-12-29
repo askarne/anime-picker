@@ -460,3 +460,42 @@ def test_search_does_not_bind_single_release_from_conflicting_season():
     assert response.status_code == 200, response.text
     assert release.resolved_episode_keys == []
     assert release.season_number == 1
+
+
+def test_anirena_exact_anilist_id_verifies_identity_but_not_missing_episode_manifest():
+    matching = Release(
+        "anirena", "Sousou no Frieren - S02 [BD.1080p.AV1]", 0,
+        release_kind=ReleaseKind.BLURAY, season_number=2,
+        external_ids={"raw": {"anilist_id": 182255}},
+    )
+    conflicting = Release(
+        "anirena", "Sousou no Frieren - S02 [BD.1080p.AV1]", 0,
+        release_kind=ReleaseKind.BLURAY, season_number=2,
+        external_ids={"raw": {"anilist_id": 101}},
+    )
+    anirena = FakeProvider("anirena", [matching, conflicting])
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(),
+        "nekobt": FakeProvider("nekobt", []),
+        "tsukihime": SeasonTwoTsukiHime("tsukihime", []),
+        "anirena": anirena,
+        "seadex": FakeSeaDex(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+    assert response.status_code == 200, response.text
+    rows = {item["title"]: item for item in response.json()["unverified_releases"]}
+    exact = rows[matching.title]
+    mismatch = rows[conflicting.title]
+    assert exact["identity_verified"] is True
+    assert exact["identity_verification_reason"] == "Exact AniList ID matches the selected anime."
+    assert exact["episode_verification_reason"] == (
+        "No episode number or file manifest was supplied by AniRena."
+    )
+    assert mismatch["identity_verified"] is False
+    assert mismatch["identity_verification_reason"] == (
+        "AniList ID in provider metadata does not match the selected anime."
+    )
+    assert not response.json()["report"]["best_overall"]
