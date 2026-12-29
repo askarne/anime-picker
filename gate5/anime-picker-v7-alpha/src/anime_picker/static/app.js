@@ -3,11 +3,22 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 let selectedId=null;
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body)});const p=await r.json();if(!r.ok){const d=p.detail;throw new Error(typeof d==='string'?d:(d&&d.error)||JSON.stringify(d)||('HTTP '+r.status))}return p}
 const title=c=>c.title.user_preferred||c.title.english||c.title.romaji||c.title.native||('AniList '+c.anilist_id);
+const seasonFromCandidate=c=>{
+ const names=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
+ const values=[...Object.values(c.title||{}),...(c.synonyms||[])].filter(x=>typeof x==='string');
+ for(const value of values){
+  const patterns=[/\\bseason\\s*#?\\s*(\\d{1,2})\\b/i,/\\b(\\d{1,2})(?:st|nd|rd|th)\\s+season\\b/i,/\\bs(\\d{1,2})(?:e\\d{1,3}\\b|\\b)/i];
+  for(const pattern of patterns){const match=value.match(pattern);if(match){const number=Number(match[1]||match[2]);if(number>=1&&number<=99)return number}}
+  const ordinal=value.match(/\\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\\s+season\\b/i);
+  if(ordinal)return names.indexOf(ordinal[1].toLowerCase())+1;
+ }
+ return null;
+};
 $('find').addEventListener('click',async()=>{const q=$('query').value.trim();if(q.length<2){$('candidate-error').textContent='Enter at least two characters.';show($('candidate-error'),true);return}
 $('find').disabled=true;$('find').textContent='Searching…';show($('candidate-error'),false);$('candidates').replaceChildren();
 try{const p=await post('/api/meta/candidates',{query:q,year:$('year').value?Number($('year').value):null,format:$('format').value});selectedId=null;show($('search-panel'),false);
 if(!p.candidates.length)$('candidates').append(el('p','No candidates. Try an alternate title.'));
-for(const c of p.candidates){const card=el('div',null,'candidate'),info=el('div'),side=el('div');info.append(el('strong',title(c)),el('div',[c.title.native,c.title.romaji,c.title.english].filter(Boolean).join(' · '),'meta'),el('div',(c.format||'Unknown')+' · '+(c.season_year||'Year unknown')+' · '+(c.episodes??'Unknown')+' episodes · AniList '+c.anilist_id,'meta'),el('div',(c.reasons||[]).join(' · '),'meta'));side.append(el('div',Math.round(c.score*100)+'%','score'));const b=el('button','Select');b.addEventListener('click',()=>{selectedId=c.anilist_id;$('candidates').querySelectorAll('.candidate').forEach(x=>x.classList.remove('selected'));card.classList.add('selected');$('selected').textContent=title(c)+' · AniList '+c.anilist_id;$('note').textContent='Identity selected explicitly.';show($('search-panel'),true)});side.append(b);card.append(info,side);$('candidates').append(card)}
+for(const c of p.candidates){const card=el('div',null,'candidate'),info=el('div'),side=el('div');info.append(el('strong',title(c)),el('div',[c.title.native,c.title.romaji,c.title.english].filter(Boolean).join(' · '),'meta'),el('div',(c.format||'Unknown')+' · '+(c.season_year||'Year unknown')+' · '+(c.episodes??'Unknown')+' episodes · AniList '+c.anilist_id,'meta'),el('div',(c.reasons||[]).join(' · '),'meta'));side.append(el('div',Math.round(c.score*100)+'%','score'));const b=el('button','Select');b.addEventListener('click',()=>{selectedId=c.anilist_id;$('candidates').querySelectorAll('.candidate').forEach(x=>x.classList.remove('selected'));card.classList.add('selected');const inferredSeason=seasonFromCandidate(c);$('season').value=inferredSeason?String(inferredSeason):'';$('selected').textContent=title(c)+' · AniList '+c.anilist_id;$('note').textContent='Identity selected explicitly.'+(inferredSeason?' Season '+inferredSeason+' detected from the selected title; change the filter if needed.':'');show($('search-panel'),true)});side.append(b);card.append(info,side);$('candidates').append(card)}
 if(p.warnings?.length)$('candidates').append(el('div',p.warnings.join(' · '),'alert'));
 }catch(e){$('candidate-error').textContent=e.message;show($('candidate-error'),true)}finally{$('find').disabled=false;$('find').textContent='Find candidates'}});
 $('search').addEventListener('click',async()=>{if(!selectedId)return;$('search').disabled=true;$('search').textContent='Searching…';show($('search-error'),false);
