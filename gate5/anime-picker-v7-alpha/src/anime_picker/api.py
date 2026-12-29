@@ -549,6 +549,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             retry_after_seconds=sea.retry_after_seconds, warnings=list(sea.warnings) + warnings)
 
         anidb_warnings: list[str] = []
+        anidb_lookup = None
         if "anidb" in bundle:
             anidb_provider = bundle.get("anidb")
             batch_releases = [release for release in verified if release.is_batch and release.files]
@@ -761,6 +762,30 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         app.state.last_provider_status = {k: _status(v) for k, v in report.providers.items()}
         ranked = build_discovery_report(report, anime_identity=identity.identity_key,
             season_number=request.season_number)
+        # Attach real episode titles only from the already identity-verified AniDB
+        # response. Episode type (TV/SPECIAL) remains a separate classification.
+        if (anidb_lookup is not None and anidb_lookup.anime is not None
+                and anidb_lookup.mapping is not None
+                and anidb_lookup.mapping.anilist_id == request.selected_anilist_id
+                and anidb_lookup.mapping.anidb_id == anime_tosho_anidb_id):
+            def episode_title(item):
+                titles = list(item.titles or ())
+                titles.sort(key=lambda title: (
+                    0 if title.language.casefold() in {"en", "eng"} else
+                    1 if title.language.casefold() in {"ja", "x-jat"} else 2,
+                    0 if title.kind.casefold() in {"main", "official"} else 1,
+                    title.text.casefold(),
+                ))
+                return next((title.text.strip() for title in titles if title.text.strip()), None)
+            title_by_key = {
+                (item.episode_type.value, item.episode_number): episode_title(item)
+                for item in anidb_lookup.anime.episodes
+                if item.episode_number is not None and episode_title(item)
+            }
+            for choice in ranked.get("episode_choices", []):
+                choice["episode_title"] = title_by_key.get(
+                    (choice["episode_type"], choice["episode"])
+                )
         return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
