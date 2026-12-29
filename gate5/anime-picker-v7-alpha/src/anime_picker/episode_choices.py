@@ -46,7 +46,7 @@ def episode_choices(releases, anime_identity, season_number=None):
                     "page_url": r.page_url, "info_hash": r.info_hash, "size_bytes": size,
                     "torrent_size_bytes": r.size_bytes, "file_path": path, "is_batch": r.is_batch,
                     "release_kind": r.release_kind.value, "seadex_state": r.seadex_state.value,
-                    "resolution": resolution(r.title), "seeders": r.seeders}
+                    "resolution": resolution(r.title)}
         result.append({"season": key.season_number, "episode_type": key.episode_type.value,
                        "episode": key.episode_number, "absolute_number": key.absolute_number,
                        "recommended": public(ordered[0]),
