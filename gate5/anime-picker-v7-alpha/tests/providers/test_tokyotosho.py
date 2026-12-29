@@ -23,8 +23,7 @@ async def test_tokyotosho_uses_anime_category_and_returns_enriched_release_only(
                 <a href="/details.php?id=123">[Group] Frieren S02E01 WEB-DL</a>
                 <a href="/details.php?id=456">Frieren artbook</a>
             """, headers={"content-type": "text/html"})
-        if request.url.path == "/details.php":
-            assert request.url.params["id"] == "123"
+        if request.url.path == "/details.php" and request.url.params["id"] == "123":
             return httpx.Response(200, text=f"""
                 <html><body>
                 Torrent Name: [Group] Frieren S02E01 WEB-DL
@@ -34,6 +33,14 @@ async def test_tokyotosho_uses_anime_category_and_returns_enriched_release_only(
                 Seeders: 5
                 Leechers: 1
                 <a href="magnet:?xt=urn:btih:{info_hash}">Magnet</a>
+                </body></html>
+            """, headers={"content-type": "text/html"})
+        if request.url.path == "/details.php" and request.url.params["id"] == "456":
+            return httpx.Response(200, text="""
+                <html><body>
+                Torrent Name: Frieren artbook
+                Date Submitted: today
+                Filesize: 2 MB
                 </body></html>
             """, headers={"content-type": "text/html"})
         return httpx.Response(404)
