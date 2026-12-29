@@ -95,7 +95,7 @@ class AnimeToshoProvider(HttpProvider):
             if r.provider_ids.get("torrent_id") is not None
             and (
                 r.is_batch
-                or (r.season_number is not None and not r.episodes)
+                or (not r.episodes and (r.season_number is not None or anidb_aid is not None))
             )
         ]
         # Keep provider detail traffic bounded, but cover realistic season-pack result sets.
