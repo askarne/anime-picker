@@ -429,15 +429,31 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         mal_ids = [item.value for item in selected.external_ids if item.namespace.casefold() == "mal"]
 
         async def resolve_tsukihime_identity():
-            method = getattr(bundle.get("tsukihime"), "resolve_anime_identity", None)
-            if not callable(method) or len(mal_ids) != 1 or not mal_ids[0].isdigit():
-                return None
-            try:
-                return await asyncio.wait_for(
-                    method(request.selected_anilist_id, int(mal_ids[0])), timeout=5.0
-                )
-            except Exception:
-                return None
+            provider = bundle.get("tsukihime")
+            method = getattr(provider, "resolve_anime_identity", None)
+            if callable(method) and len(mal_ids) == 1 and mal_ids[0].isdigit():
+                try:
+                    resolved = await asyncio.wait_for(
+                        method(request.selected_anilist_id, int(mal_ids[0])), timeout=5.0
+                    )
+                    if resolved is not None:
+                        return resolved
+                except Exception:
+                    pass
+            # The AniList endpoint also exposes the MAL/AniDB crosswalk. Use
+            # it when the selected AniList record has no MAL ID or the MAL
+            # endpoint is temporarily unavailable.
+            direct = getattr(provider, "resolve_anime_crosswalk", None)
+            if callable(direct):
+                expected_mal = int(mal_ids[0]) if len(mal_ids) == 1 and mal_ids[0].isdigit() else None
+                try:
+                    return await asyncio.wait_for(
+                        direct(request.selected_anilist_id, expected_mal_id=expected_mal),
+                        timeout=5.0,
+                    )
+                except Exception:
+                    return None
+            return None
 
         nekobt_media_id, tsukihime_identity = await asyncio.gather(
             resolve_provider("nekobt", "resolve_media_id"),
