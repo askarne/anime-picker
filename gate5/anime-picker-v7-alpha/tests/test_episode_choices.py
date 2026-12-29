@@ -24,3 +24,16 @@ def test_season_identity_and_unknown_resolution():
     assert resolution("Title") is None
     assert resolution("720p 1080p") is None
     assert resolution("Title 1080p") == 1080
+
+
+def test_seeder_counts_do_not_affect_episode_recommendation_or_output():
+    small = Release("provider-a", "Small 1080p", 100, ReleaseKind.WEB,
+                    "anilist:1", 2, EpisodeType.TV, [1], seeders=0)
+    large = Release("provider-b", "Large 1080p", 200, ReleaseKind.WEB,
+                    "anilist:1", 2, EpisodeType.TV, [1], seeders=9999)
+
+    rows = episode_choices([large, small], "anilist:1", 2)
+
+    assert rows[0]["recommended"]["title"] == "Small 1080p"
+    assert "seeders" not in rows[0]["recommended"]
+    assert all("seeders" not in item for item in rows[0]["alternatives"])
