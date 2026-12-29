@@ -147,6 +147,22 @@ def test_provider_query_uses_specific_title_token_without_dropping_identity_scop
     )
     assert _provider_search_query("Sousou no Frieren 2nd Season", candidate) == "Frieren"
 
+def test_provider_query_never_uses_a_shared_token_from_anilist_synonyms():
+    from anime_picker.api import _provider_search_query
+
+    candidate = AniListCandidate(
+        189513, (ExternalId("anilist", "189513"),),
+        AniListTitle(
+            romaji="Sousou no Frieren: ●● no Mahou Part 2",
+            english="Frieren: Beyond Journey's End Mini Anime Part 2",
+        ),
+        synonyms=("Sousou no Frieren: Marumaru no Mahou", "Hitoribocchi no Marumaru Seikatsu"),
+        format="ONA",
+    )
+    # The typed query is the safest broad-recall term. Do not select "Marumaru"
+    # from synonyms: it is shared with an unrelated anime title.
+    assert _provider_search_query("Frieren", candidate) == "Frieren"
+
 
 def test_search_rejects_invalid_selected_anilist_id():
     client, _, _ = make_client()
