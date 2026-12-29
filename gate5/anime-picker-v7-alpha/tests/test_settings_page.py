@@ -15,7 +15,7 @@ def test_provider_settings_page_and_assets_are_served_without_inline_script():
     assert script.status_code == 200
     assert "createObjectURL" in script.text
     assert "localStorage" not in script.text
-    assert "fetch(" not in script.text
+    assert "fetch('/api/providers/test'" in script.text
     assert "Content-Security-Policy" in page.headers
     assert "unsafe-inline" not in page.headers["content-security-policy"]
 
