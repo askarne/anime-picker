@@ -60,7 +60,7 @@ for(const category of categories){
    const number=ep.episode??ep.absolute_number??'?';
    const heading='Episode '+number+(ep.episode_title?' — '+ep.episode_title:'');
    card.append(el('h4',heading));
-   card.append(el('div',(ep.episode_type==='TV'?'TV episode':ep.episode_type==='SPECIAL'?'Special episode':ep.episode_type)+' · Season '+(ep.season??'?'),'episode-meta'));
+   card.append(el('div',(ep.episode_type==='TV'?'Episode':ep.episode_type==='SPECIAL'?'Special':ep.episode_type)+' · Season '+(ep.season??'?'),'episode-meta'));
    card.append(el('div','Smallest in this group','small-label'));
    card.append(describe(primary));
    const details=el('details',null,'version-list');
@@ -73,7 +73,7 @@ for(const category of categories){
  };
  if(category.kind==='BLURAY'){
   const filters=el('div',null,'format-filters');
-  const options=[['ALL','All'],['BATCH','Batch packs'],['SINGLE','Single episodes']];
+  const options=[['ALL','Both · packs + episodes'],['BATCH','Batch packs'],['SINGLE','Individual episodes']];
   for(const [value,label] of options){
    const b=el('button',label,'filter-button'+(value==='ALL'?' active':''));
    b.type='button';b.setAttribute('aria-pressed',String(value==='ALL'));
@@ -85,6 +85,35 @@ for(const category of categories){
    filters.append(b);
   }
   panel.append(filters);
+ }
+ const batchPacks=r.bluray_batches||[];
+ const batchShelf=el('section',null,'batch-shelf');
+ batchShelf.append(el('h4','Verified complete Blu-ray batch packs ('+batchPacks.length+')'));
+ if(!batchPacks.length)batchShelf.append(el('p','No verified complete Blu-ray batch packs for this selected season.','empty-state'));
+ for(const batch of batchPacks){
+  const card=el('article',null,'episode-card');
+  card.append(el('div','Season '+(batch.season??'?')+' · Complete batch · '+(batch.files?.length||0)+' files','small-label'));
+  card.append(describe({...batch,is_batch:true}));
+  batchShelf.append(card);
+ }
+ if(category.kind==='BLURAY'&&filter!=='SINGLE')panel.append(batchShelf);
+ const unverifiedBd=(p.unverified_releases||[]).filter(x=>x.release_kind==='BLURAY');
+ if(category.kind==='BLURAY'&&unverifiedBd.length){
+  const shelf=el('section',null,'unverified-shelf');
+  shelf.append(el('h4','Unverified Blu-ray candidates ('+unverifiedBd.length+')'));
+  shelf.append(el('p','These releases are not included in episode ranking because the selected anime identity or episode mapping is not confirmed. They are shown separately, not treated as verified results.','alert'));
+  const groups=[['Batch packs',unverifiedBd.filter(x=>x.is_batch)],['Individual releases',unverifiedBd.filter(x=>!x.is_batch)]];
+  for(const [label,items] of groups){
+   if(!items.length)continue;
+   shelf.append(el('h5',label+' ('+items.length+')'));
+   for(const item of items){
+    const card=el('article',null,'episode-card');
+    card.append(el('div',(item.season?'Season '+item.season:'Season not resolved')+' · '+(item.is_batch?'Batch pack':'Individual release'),'small-label'));
+    card.append(describe({...item,is_batch:Boolean(item.is_batch)}));
+    shelf.append(card);
+   }
+  }
+  panel.append(shelf);
  }
  renderRows();
  panel.append(content);
