@@ -22,9 +22,9 @@ def test_anirena_rotated_token_is_reused_without_exposure():
             assert first.status == ProviderStatus.OK
             assert second.status == ProviderStatus.EMPTY
             assert seen == [
-                ("https://www.anirena.com/api/v1/auth/token", "ApiKey permanent-secret"),
-                ("https://www.anirena.com/api/v1/torrents/search", "Bearer initial-secret"),
-                ("https://www.anirena.com/api/v1/torrents/search", "Bearer rotated-secret"),
+                ("/api/v1/auth/token", "ApiKey permanent-secret"),
+                ("/api/v1/torrents/search", "Bearer initial-secret"),
+                ("/api/v1/torrents/search", "Bearer rotated-secret"),
             ]
             assert "rotated-secret" not in str(first)
     asyncio.run(run())
