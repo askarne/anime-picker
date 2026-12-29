@@ -537,10 +537,13 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if "anidb" in bundle:
             anidb_provider = bundle.get("anidb")
             batch_releases = [release for release in verified if release.is_batch and release.files]
+            # Resolve episode metadata for every identity-verified single release,
+            # not only AnimeTosho rows. AnimeTosho's exact AniDB EID is preferred;
+            # other sources are matched by the parsed episode number + type inside
+            # the exact AniDB/MAL/AniList crosswalk and explicitly selected season.
             single_episode_releases = [release for release in verified
-                if release.provider == "animetosho_new" and not release.is_batch
-                and isinstance(release.external_ids.get("raw"), dict)
-                and type(release.external_ids.get("raw_anidb_eid")) is int]
+                if not release.is_batch and len(release.episodes) == 1
+                and release.episode_type != EpisodeType.UNKNOWN]
             if not batch_releases and not single_episode_releases:
                 anidb_result = ProviderResult(
                     "anidb", ProviderStatus.EMPTY,
@@ -597,37 +600,60 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                             evidence=binding_evidence,
                         )
                         for episode in anidb_lookup.anime.episodes
-                        if episode.episode_type == EpisodeType.TV and episode.episode_number is not None
+                        if episode.episode_type in {EpisodeType.TV, EpisodeType.SPECIAL}
+                        and episode.episode_number is not None
                     )
                     resolver = EpisodeResolver()
                     resolved_files = 0
                     resolved_single_releases = 0
                     episodes_by_id = {episode.anidb_episode_id: episode for episode in anidb_lookup.anime.episodes}
-                    # AnimeTosho NEW series rows carry the exact AniDB episode ID.
-                    # Resolve singles by that ID, never by title or episode number alone.
-                    for release in verified:
-                        if release.provider != "animetosho_new" or release.is_batch:
+                    # Prefer an exact AniDB EID when a source supplies one. Otherwise
+                    # resolve only a single parsed episode number of the same episode
+                    # type, scoped to the confirmed AniDB/MAL/AniList identity and
+                    # the explicitly selected season. Specials remain a separate type.
+                    for release in single_episode_releases:
+                        if release.season_number not in (None, request.season_number):
+                            anidb_warnings.append(
+                                f"Skipped single '{release.title}': parsed season conflicts with selected season."
+                            )
                             continue
+                        if release.season_number is None:
+                            release.season_number = request.season_number
                         raw = release.external_ids.get("raw") or {}
                         episode_id = release.external_ids.get("raw_anidb_eid")
-                        if type(episode_id) is not int or episode_id <= 0:
-                            continue
-                        source_episode = episodes_by_id.get(episode_id)
-                        if source_episode is None or source_episode.episode_type != EpisodeType.TV:
-                            continue
-                        result = resolver.resolve(identity, anidb_lookup.mapping, anidb_lookup.anime,
-                            EpisodeQuery(anime_identity=identity.identity_key,
-                                episode_type=EpisodeType.TV, season_number=request.season_number,
-                                anidb_episode_id=episode_id), bindings=bindings)
+                        exact_episode_id = episode_id if type(episode_id) is int and episode_id > 0 else None
+                        query = EpisodeQuery(
+                            anime_identity=identity.identity_key,
+                            episode_type=release.episode_type,
+                            season_number=request.season_number,
+                            episode_number=None if exact_episode_id else release.episodes[0],
+                            anidb_episode_id=exact_episode_id,
+                        )
+                        result = resolver.resolve(
+                            identity, anidb_lookup.mapping, anidb_lookup.anime,
+                            query, bindings=bindings,
+                        )
                         if result.status.value == "RESOLVED" and result.resolved is not None:
                             try:
-                                bind_episode_key(release, result.resolved.key, confidence=1.0,
-                                    evidence="AnimeTosho NEW exact AniDB episode ID + AniDB/MAL/AniList crosswalk")
-                                release.episodes = [result.resolved.key.episode_number] if result.resolved.key.episode_number else []
+                                evidence = (
+                                    "Exact AnimeTosho AniDB episode ID + AniDB/MAL/AniList crosswalk"
+                                    if exact_episode_id else
+                                    "Exact parsed episode number/type + AniDB/MAL/AniList crosswalk and selected season"
+                                )
+                                bind_episode_key(release, result.resolved.key,
+                                    confidence=1.0, evidence=evidence)
+                                release.episodes = ([result.resolved.key.episode_number]
+                                    if result.resolved.key.episode_number else [])
                                 release.episode_type = result.resolved.key.episode_type
                                 resolved_single_releases += 1
                             except ValueError:
-                                anidb_warnings.append(f"AnimeTosho release '{release.title}' episode binding rejected.")
+                                anidb_warnings.append(
+                                    f"Release '{release.title}' episode binding rejected."
+                                )
+                        elif result.status.value in {"AMBIGUOUS", "UNVERIFIED_IDENTITY"}:
+                            anidb_warnings.append(
+                                f"Release '{release.title}' episode mapping was not unique or verified ({result.status.value})."
+                            )
                     for release in batch_releases:
                         if release.season_number is None:
                             release.season_number = request.season_number
@@ -649,7 +675,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     anidb_warnings.extend(list(anidb_lookup.warnings))
                     anidb_warnings.append(
                         f"Episode resolver mapped {resolved_files} batch files across {len(batch_releases)} verified manifests "
-                        f"and {resolved_single_releases} exact-ID single releases."
+                        f"and {resolved_single_releases} identity-scoped single releases."
                     )
                     anidb_result = ProviderResult(
                         "anidb", ProviderStatus.OK, warnings=anidb_warnings,
