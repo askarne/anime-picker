@@ -11,6 +11,13 @@
 <div><label for="mal-id">MyAnimeList Client ID</label><input id="mal-id" name="MAL_CLIENT_ID" type="password" autocomplete="new-password" placeholder="Paste Client ID"></div>
 <div><label for="anirena-key">AniRena API key</label><input id="anirena-key" name="ANIRENA_API_KEY" type="password" autocomplete="new-password" placeholder="Paste API key"></div>
 </div>
+<section class="provider-test" aria-labelledby="provider-test-title">
+<h2 id="provider-test-title">Live connection test</h2>
+<p>Send a small read-only search to each configured provider and see whether it responds.</p>
+<div class="test-controls"><label for="test-query">Test anime title</label><input id="test-query" value="Frieren" maxlength="80"><button id="test-providers" type="button">Test provider connections</button></div>
+<p id="provider-test-summary" class="notice" role="status" aria-live="polite">Not tested yet.</p>
+<div id="provider-test-results" class="provider-results" aria-live="polite"></div>
+</section>
 <h2>02 / Optional metadata sources</h2>
 <div class="settings-toggles">
 <label><input type="checkbox" name="JIKAN_EPISODE_METADATA"> Enable Jikan episode metadata</label>
