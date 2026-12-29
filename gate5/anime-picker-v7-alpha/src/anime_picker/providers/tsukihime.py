@@ -155,7 +155,7 @@ class TsukiHimeProvider(HttpProvider):
             # let the actual multi-video manifest decide whether it is a batch.
             manifest_candidate = (
                 release.is_batch
-                or (release.season_number is not None and not release.episodes)
+                or (not release.episodes and (release.season_number is not None or bool(anime_id)))
             )
             if not manifest_candidate or release.files:
                 return
