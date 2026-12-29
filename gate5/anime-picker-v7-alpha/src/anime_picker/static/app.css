@@ -6,3 +6,13 @@ nav{margin:14px 0}a{color:var(--accent)}.settings-grid{display:grid;grid-templat
 
 /* Episode browser: WEB and Blu-ray are deliberately isolated. */
 .episode-browser{margin-top:18px}.release-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tab-button{background:#263448;color:var(--text);border:1px solid var(--line)}.tab-button[aria-pressed="true"]{background:var(--accent);color:#111827;border-color:var(--accent)}.release-category{display:grid;gap:10px}.episode-card{background:#111925;border:1px solid var(--line);border-radius:12px;padding:14px}.episode-card h4{margin:0 0 10px;font-size:1rem}.small-label{color:var(--good);font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:8px 0}.release.version{border:1px solid #2b394d;border-radius:9px;padding:11px;margin:0;background:#151e2b}.release.version strong{display:block;line-height:1.4}.version-list{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}.version-list summary{color:var(--accent);cursor:pointer;font-weight:700}.version-list[open]{display:grid;gap:8px}.empty-state{padding:14px;border:1px dashed var(--line);border-radius:9px}
+
+/* Clear episode naming, adaptive file sizes and Blu-ray format filters. */
+.episode-list{display:grid;gap:11px}
+.episode-meta{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.78rem;margin:-3px 0 8px}
+.episode-card h4{line-height:1.45;overflow-wrap:anywhere}
+.release.version .meta{line-height:1.55}
+.format-filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.filter-button{background:#202b3b;color:var(--muted);border:1px solid var(--line);padding:8px 12px;font-size:.82rem}
+.filter-button.active,.filter-button[aria-pressed="true"]{background:#344b69;color:var(--text);border-color:var(--accent)}
+@media(max-width:520px){.episode-card{padding:11px}.release.version{padding:9px}.format-filters{display:grid;grid-template-columns:1fr 1fr}.format-filters .filter-button:first-child{grid-column:1/-1}}
