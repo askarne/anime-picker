@@ -568,6 +568,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             anirena_mal_match = bool(
                 selected_mal_ids and reported_mal_ids
                 and selected_mal_ids == reported_mal_ids
+                and (not reported_ids or reported_ids == {request.selected_anilist_id})
             )
             identity_match = (
                 request.selected_anilist_id in reported_ids
