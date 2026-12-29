@@ -1,5 +1,6 @@
 from anime_picker.domain import Release, FileEntry, EpisodeType, ReleaseKind, SeaDexState
 from anime_picker.episode_choices import episode_choices, resolution
+from anime_picker.providers.normalization import normalize_release
 
 def test_quality_size_and_batch_alternatives():
     def release(title, size, state=SeaDexState.NONE):
@@ -70,3 +71,22 @@ def test_episode_choices_expose_normalized_magnet_and_torrent_file_url():
     assert row["magnet"] == "magnet:?xt=urn:btih:" + "a" * 40
     assert row["torrent_file_url"] == "https://provider.example/123.torrent"
 
+
+
+def test_normalization_keeps_only_explicit_public_torrent_download_url_and_magnet():
+    release = normalize_release("test", {
+        "title": "Example Anime S02E03 1080p",
+        "info_hash": "a" * 40,
+        "magnet_uri": "magnet:?xt=urn:btih:" + "a" * 40,
+        "download_url": "https://provider.example/torrents/3.torrent",
+    })
+    assert release is not None
+    assert release.magnet == "magnet:?xt=urn:btih:" + "a" * 40
+    assert release.torrent_file_url == "https://provider.example/torrents/3.torrent"
+
+    unsafe = normalize_release("test", {
+        "title": "Example Anime S02E03 1080p",
+        "download_url": "https://user:secret@provider.example/private.torrent",
+    })
+    assert unsafe is not None
+    assert unsafe.torrent_file_url == ""
