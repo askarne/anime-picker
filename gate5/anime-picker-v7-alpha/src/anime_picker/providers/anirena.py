@@ -6,10 +6,24 @@ read-only and uses the documented POST /api/v1/torrents/search contract.
 from __future__ import annotations
 
 import httpx
+import re
 
 from ..domain import ProviderResult, ProviderStatus
 from .base import HttpProvider
 from .normalization import normalize_release, invalid_result
+
+_SIZE_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)\s*$", re.I)
+_SIZE_FACTORS = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4,
+                 "KIB": 1024, "MIB": 1024**2, "GIB": 1024**3, "TIB": 1024**4}
+
+
+def _size_fmt_bytes(value) -> int:
+    if not isinstance(value, str):
+        return 0
+    match = _SIZE_RE.match(value)
+    if not match:
+        return 0
+    return max(0, int(float(match.group(1)) * _SIZE_FACTORS[match.group(2).upper()]))
 
 
 class AniRenaProvider(HttpProvider):
@@ -104,17 +118,54 @@ class AniRenaProvider(HttpProvider):
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             return invalid_result(self.name, "Expected AniRena torrents array")
         releases = []
+        warnings = ["AniRena search is title-based; returned titles are not identity proof."]
+        detail_failures = 0
+        # Search results omit file manifests and expose human-readable size_fmt.
+        # Hydrate through the documented GET /torrent/{id} endpoint.
         for row in rows:
+            detail = None
+            torrent_id = row.get("id")
+            if isinstance(torrent_id, str) and torrent_id.strip():
+                try:
+                    detail_response = await self.client.get(
+                        self.BASE + "/torrent/" + torrent_id.strip(),
+                        headers={"Authorization": "Bearer " + token},
+                    )
+                    if detail_response.status_code == 401:
+                        token = await self._authenticate()
+                        if token:
+                            detail_response = await self.client.get(
+                                self.BASE + "/torrent/" + torrent_id.strip(),
+                                headers={"Authorization": "Bearer " + token},
+                            )
+                    if detail_response.status_code == 429:
+                        detail_failures += 1
+                    elif detail_response.status_code == 200:
+                        rotated = detail_response.headers.get("X-New-Token")
+                        if rotated and rotated.strip():
+                            token = self._token = rotated.strip()
+                        detail_payload = detail_response.json()
+                        if isinstance(detail_payload, dict):
+                            detail = detail_payload
+                    else:
+                        detail_failures += 1
+                except (httpx.HTTPError, ValueError):
+                    detail_failures += 1
             normalized = dict(row)
+            if detail:
+                normalized.update(detail)
             normalized.setdefault("infohash", row.get("info_hash_v1") or row.get("info_hash"))
             normalized.setdefault("filesize", row.get("size_bytes") or row.get("total_size"))
+            if not normalized.get("filesize"):
+                normalized["filesize"] = _size_fmt_bytes(row.get("size_fmt"))
             normalized.setdefault("magnet", row.get("magnet_uri") or row.get("magnet_link"))
             normalized.setdefault("url", row.get("url") or row.get("torrent_url"))
+            if not normalized.get("files") and detail:
+                normalized["files"] = detail.get("files")
             release = normalize_release(self.name, normalized)
             if release is not None:
                 releases.append(release)
-        return ProviderResult(
-            self.name, ProviderStatus.OK if releases else ProviderStatus.EMPTY,
-            items=releases,
-            warnings=["AniRena search is title-based; returned titles are not identity proof."],
-        )
+        if detail_failures:
+            warnings.append(f"Torrent detail unavailable for {detail_failures} of {len(rows)} results; manifests may be incomplete.")
+        status = ProviderStatus.PARTIAL if detail_failures and releases else (ProviderStatus.OK if releases else ProviderStatus.EMPTY)
+        return ProviderResult(self.name, status, items=releases, warnings=warnings)
