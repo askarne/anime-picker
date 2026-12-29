@@ -116,11 +116,18 @@ class NekoBTProvider(HttpProvider):
         semaphore = asyncio.Semaphore(4)
 
         async def enrich_batch(release):
-            if not release.is_batch or release.files:
+            # Search rows can omit filecount/batch flags for season packs.
+            # Treat a season-scoped result without a parsed episode as a detail
+            # candidate; the actual multi-video manifest decides batch status.
+            manifest_candidate = (
+                release.is_batch
+                or (release.season_number is not None and not release.episodes)
+            )
+            if not manifest_candidate or release.files:
                 return
             provider_id = release.provider_ids.get(self.name)
             if not provider_id or not str(provider_id).isdigit():
-                warnings.append(f"batch {provider_id or release.title}: missing numeric provider ID; file manifest unavailable")
+                warnings.append(f"manifest candidate {provider_id or release.title}: missing numeric provider ID; file manifest unavailable")
                 return
             async with semaphore:
                 try:
@@ -138,25 +145,38 @@ class NekoBTProvider(HttpProvider):
                 return
             detail = detail_payload.get("data")
             if not isinstance(detail, dict) or not isinstance(detail.get("files"), list):
-                warnings.append(f"batch {provider_id}: detail response has no file manifest")
+                warnings.append(f"manifest candidate {provider_id}: detail response has no file manifest")
                 return
             merged = dict(release.external_ids.get("raw") or {})
             merged.update(detail)
-            enriched = normalize_release(self.name, merged)
-            if enriched is None or not enriched.files:
-                warnings.append(f"batch {provider_id}: file manifest could not be normalized")
-                return
-            release.files = enriched.files
-            # Keep the complete provider detail payload: NekoBT exposes the
-            # authoritative AniList identity here, not necessarily in search rows.
+            # Preserve provider identity/episode metadata even when the
+            # manifest is empty or malformed; it remains useful evidence.
             release.external_ids["raw"] = merged
             release.external_ids["raw_episode_ids"] = merged.get("media_episode_ids")
             release.external_ids["raw_media_id"] = merged.get("media_id")
+            if not detail["files"]:
+                warnings.append(f"manifest candidate {provider_id}: detail endpoint returned an empty file manifest")
+                return
+            enriched = normalize_release(self.name, merged)
+            if enriched is None or not enriched.files:
+                warnings.append(f"manifest candidate {provider_id}: file manifest could not be normalized")
+                return
+            release.files = enriched.files
+            release.is_batch = enriched.is_batch
+            if release.season_number is None:
+                release.season_number = enriched.season_number
+            if not release.episodes and enriched.episodes:
+                release.episodes = list(enriched.episodes)
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
+            release.external_ids["batch_classification_evidence"] = enriched.external_ids.get("batch_classification_evidence")
             release.external_ids["detail_enriched"] = True
 
         if enrich_batches:
-            detail_candidates = [item for item in items if item.is_batch and not item.files]
+            detail_candidates = [
+                item for item in items
+                if (item.is_batch or (item.season_number is not None and not item.episodes))
+                and not item.files
+            ]
             detail_candidates.sort(key=lambda item: (not bool(item.info_hash), item.title.casefold()))
             await asyncio.gather(*(enrich_batch(item) for item in detail_candidates[:self.MAX_DETAIL_REQUESTS]))
             if len(detail_candidates) > self.MAX_DETAIL_REQUESTS:
