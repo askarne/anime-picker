@@ -214,20 +214,6 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         if provider == "nekobt":
             # nekoBT's documented torrent links use /torrents/{torrent_id}.
             source_candidates.append(f"https://nekobt.to/torrents/{native_id}")
-        elif provider == "tsukihime":
-            # TsukiHime documents source-aware shortcuts on its own release
-            # pages: .n=Nyaa, .s=Sukebei, .k=NekoBT. These require the upstream
-            # source ID; the TsukiHime internal torrent ID is not interchangeable.
-            source_kind = _coerce_integer(row.get("main_source"))
-            upstream_id = next((row.get(key) for key in (
-                "source_id", "source_eid", "source_torrent_id"
-            ) if row.get(key) is not None), None)
-            upstream_id = _optional_positive_int(upstream_id)
-            shortcut = {1: "n", 2: "s", 3: "k"}.get(source_kind)
-            if shortcut and upstream_id:
-                source_candidates.append(
-                    f"https://tsukihime.org/view/.{shortcut}{upstream_id}"
-                )
     source_urls = []
     for candidate in source_candidates:
         safe_url = _http_page_url(candidate, torrent_file_url)
