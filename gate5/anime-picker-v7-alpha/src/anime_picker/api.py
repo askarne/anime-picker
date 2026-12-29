@@ -162,11 +162,15 @@ def _provider_search_query(query: str, candidate: Any) -> str:
     return max(tokens, key=len)[:200]
 
 
-def _public_release(r: Any) -> dict:
+def _public_release(r: Any, *, identity_verified: bool = False,
+                    identity_reason: str = "", episode_reason: str = "") -> dict:
     return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
         "season": r.season_number, "episode_type": r.episode_type.value, "episodes": list(r.episodes),
         "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
-        "page_url": r.page_url if r.page_url.startswith("https://") else "", "identity_verified": False}
+        "page_url": r.page_url if r.page_url.startswith("https://") else "",
+        "identity_verified": identity_verified,
+        "identity_verification_reason": identity_reason,
+        "episode_verification_reason": episode_reason}
 
 def _status(r: Any) -> dict:
     return {"provider": r.provider, "status": r.status.value, "received": len(getattr(r, "items", []) or []),
@@ -532,17 +536,39 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         and str(raw["anime"].get("id", "")) == tsukihime_anime_id)
                 )
             )
-            # Title-only sources cannot establish identity from raw payload IDs.
-            reported_ids = _anilist_ids(raw) if release.provider in {"nekobt", "tsukihime"} else set()
-            if (not reported_ids or reported_ids == {request.selected_anilist_id}) and (
-                request.selected_anilist_id in reported_ids or native_match
-            ):
+            # An explicit AniList ID returned in AniRena's raw torrent record is
+            # authoritative only when it exactly matches the user-selected ID.
+            # Title similarity, season text, and query scope are never identity proof.
+            reported_ids = _anilist_ids(raw) if release.provider in {"nekobt", "tsukihime", "anirena"} else set()
+            identity_match = (
+                request.selected_anilist_id in reported_ids
+                and reported_ids == {request.selected_anilist_id}
+            ) or native_match
+            if identity_match:
                 release.anime_identity = identity.identity_key
                 if release.provider == "animetosho_new" and release.season_number is None:
                     release.season_number = request.season_number
-                verified.append(release)
+                # An AniRena record can prove anime identity without proving an
+                # episode. Keep title-only batches out of episode ranking until
+                # a real file manifest or explicit episode number is available.
+                if release.provider == "anirena" and not release.episodes and not (
+                    release.is_batch and release.files
+                ):
+                    unverified.append(_public_release(
+                        release, identity_verified=True,
+                        identity_reason="Exact AniList ID matches the selected anime.",
+                        episode_reason="No episode number or file manifest was supplied by AniRena.",
+                    ))
+                else:
+                    verified.append(release)
             else:
-                unverified.append(_public_release(release))
+                if reported_ids and request.selected_anilist_id not in reported_ids:
+                    reason = "AniList ID in provider metadata does not match the selected anime."
+                elif len(reported_ids) > 1:
+                    reason = "Provider metadata contains conflicting AniList IDs."
+                else:
+                    reason = "No exact AniList ID or trusted provider-native crosswalk was supplied."
+                unverified.append(_public_release(release, identity_reason=reason))
         sea = await bundle["seadex"].lookup(request.selected_anilist_id)
         warnings = apply_seadex_lookup(verified, sea, anime_identity=identity.identity_key) if verified else []
         report.providers["seadex"] = ProviderResult("seadex", sea.status, error=sea.error,
