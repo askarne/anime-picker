@@ -69,7 +69,7 @@ def test_unverified_count_reports_total_when_response_list_is_capped():
             "seadex": FakeSeaDex(),
         }
     )
-    response = TestClient(app).post(
+    response = TestClient(app, base_url="http://localhost").post(
         "/api/search",
         json={"query": "Example Anime", "selected_anilist_id": 101, "season_number": 1},
     )
