@@ -175,8 +175,9 @@ def _conflicting_fields(existing: Release, incoming: Release) -> list[str]:
         fields.append("size_bytes")
     if existing.anime_identity and incoming.anime_identity and existing.anime_identity != incoming.anime_identity:
         fields.append("anime_identity")
-    if existing.release_kind != incoming.release_kind:
-        fields.append("release_kind")
+    # The exact BTIH identifies the torrent. Release-kind disagreement is a
+    # parser/source classification mismatch, not a second release; reconcile
+    # it during provenance merge rather than splitting one hash into duplicates.
     if (existing.season_number is not None and incoming.season_number is not None
             and existing.season_number != incoming.season_number):
         fields.append("season_number")
@@ -260,6 +261,11 @@ def deduplicate_releases(releases: list[Release]) -> DeduplicationReport:
 
 
 def _merge_provenance(target: Release, source: Release, conflicts: list[str]) -> None:
+    # Keep the most specific media classification observed for this exact BTIH.
+    # A source that labels a Blu-ray torrent as OTHER must not create a duplicate.
+    kind_priority = {"BLURAY": 0, "WEB": 1, "OTHER": 2}
+    if kind_priority[source.release_kind.value] < kind_priority[target.release_kind.value]:
+        target.release_kind = source.release_kind
     if target.seadex_state.value == "NONE":
         target.seadex_state = source.seadex_state
     elif source.seadex_state.value not in {"NONE", target.seadex_state.value}:
