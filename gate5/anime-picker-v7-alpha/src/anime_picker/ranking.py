@@ -55,25 +55,6 @@ def _public_provider_ids(release: Release) -> dict:
 
 
 
-def _mega_urls(value) -> list[str]:
-    """Expose only MEGA share URLs explicitly present in provider metadata."""
-    import re
-    found = set()
-    pattern = re.compile(r"https?://(?:www[.])?(?:mega[.]nz|mega[.]co[.]nz)/[^ ]+", re.IGNORECASE)
-    def visit(item, depth=0):
-        if depth > 8 or len(found) >= 20: return
-        if isinstance(item, str):
-            for match in pattern.findall(item):
-                clean = match.split(chr(34), 1)[0].split(chr(39), 1)[0].rstrip(".,);]")
-                found.add(clean)
-        elif isinstance(item, dict):
-            for child in item.values(): visit(child, depth + 1)
-        elif isinstance(item, (list, tuple)):
-            for child in item: visit(child, depth + 1)
-    visit(value)
-    return sorted(found)
-
-
 def _public(release: Release, *, explanation: str | None = None) -> dict:
     result = {
         "provider": release.provider,
