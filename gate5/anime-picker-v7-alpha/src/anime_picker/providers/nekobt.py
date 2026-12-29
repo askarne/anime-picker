@@ -44,7 +44,8 @@ class NekoBTProvider(HttpProvider):
 
     async def search(self, query: str, *, limit: int = 50, sort_by: str = "best", ssid: str | None = None,
                      batch: bool | None = None, media_id: str | None = None, hardsub: bool | None = None,
-                     otl: bool | None = None, mtl: bool | None = None) -> ProviderResult:
+                     otl: bool | None = None, mtl: bool | None = None,
+                     max_pages: int = 20) -> ProviderResult:
         params: dict[str, Any] = {"query": query[:200], "limit": min(max(int(limit), 1), 100), "sort_by": sort_by}
         for key, value in (("batch", batch), ("hardsub", hardsub), ("otl", otl), ("mtl", mtl)):
             if value is not None: params[key] = str(value).lower()
@@ -75,7 +76,8 @@ class NekoBTProvider(HttpProvider):
         page_size = params["limit"]
         offset = int(params.get("offset", 0))
         seen_ids = {str(row.get("id")) for row in rows if row.get("id") is not None}
-        for _ in range(19):
+        page_cap = min(max(int(max_pages), 1), 20)
+        for _ in range(page_cap - 1):
             data = payload.get("data", payload) if isinstance(payload, dict) else {}
             more = data.get("more") if isinstance(data, dict) else None
             total = data.get("total") if isinstance(data, dict) else None

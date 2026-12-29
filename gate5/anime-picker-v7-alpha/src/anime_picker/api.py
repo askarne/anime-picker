@@ -306,15 +306,28 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                      if name not in excluded and provider is not None]
         async def probe(name: str, provider: Any) -> dict:
             search_method = getattr(provider, "search", None)
+            # These adapters deliberately require a resolved identity, not a title.
+            if name == "seadex":
+                return {"provider": name, "status": "SKIPPED", "received": 0,
+                        "message": "Requires a verified AniList ID; it is tested during an anime search."}
             if not callable(search_method):
                 return {"provider": name, "status": "SKIPPED",
                         "message": "This source requires an anime ID; test it from an anime search."}
             try:
-                result = await asyncio.wait_for(search_method(query, limit=1), timeout=12.0)
+                if name == "anilist":
+                    # AniListProvider exposes per_page, not the torrent-provider limit argument.
+                    call = search_method(query, per_page=1)
+                elif name == "nekobt":
+                    # Keep diagnostics cheap: one page only, no batch-manifest fan-out.
+                    call = search_method(query, limit=1, max_pages=1)
+                else:
+                    call = search_method(query, limit=1)
+                result = await asyncio.wait_for(call, timeout=20.0)
                 status = getattr(getattr(result, "status", None), "value",
                                  str(getattr(result, "status", "UNKNOWN")))
                 received = len(getattr(result, "items", None)
-                               or getattr(result, "candidates", None) or [])
+                               or getattr(result, "candidates", None)
+                               or getattr(result, "entries", None) or [])
                 error = getattr(result, "error", None)
                 ok = status in {"OK", "PARTIAL", "EMPTY"}
                 return {"provider": name, "status": "CONNECTED" if ok else status.upper(),
@@ -323,10 +336,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                                     str(error or "Provider did not return a successful response"))[:240]}
             except asyncio.TimeoutError:
                 return {"provider": name, "status": "TIMEOUT",
-                        "received": 0, "message": "No response within 12 seconds"}
+                        "received": 0, "message": "No response within 20 seconds"}
             except Exception as exc:
                 return {"provider": name, "status": "ERROR", "received": 0,
-                        "message": type(exc).__name__}
+                        "message": f"{type(exc).__name__}: {str(exc)[:160]}"}
         results = await asyncio.gather(*(probe(name, provider) for name, provider in providers))
         return {"query": query, "results": results,
                 "connected": sum(item["status"] == "CONNECTED" for item in results),
