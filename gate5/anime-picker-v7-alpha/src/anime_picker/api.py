@@ -95,6 +95,26 @@ def _candidate(item: Any, score: float | None = None, reasons=()) -> dict:
         result["score"], result["reasons"] = score, list(reasons)
     return result
 
+def _mal_ids(value: Any) -> set[int]:
+    """Collect explicit MyAnimeList IDs from provider metadata; never infer from titles."""
+    found: set[int] = set()
+    if isinstance(value, dict):
+        for key in ("mal_id", "malId", "myanimelist_id", "myanimelistId"):
+            raw = value.get(key)
+            values = raw if isinstance(raw, list) else [raw]
+            for item in values:
+                if isinstance(item, int) and not isinstance(item, bool) and item > 0:
+                    found.add(item)
+                elif isinstance(item, str) and item.strip().isdigit() and int(item.strip()) > 0:
+                    found.add(int(item.strip()))
+        for child in value.values():
+            found.update(_mal_ids(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.update(_mal_ids(child))
+    return found
+
+
 def _anilist_ids(value: Any) -> set[int]:
     found: set[int] = set()
     if isinstance(value, dict):
@@ -540,10 +560,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             # authoritative only when it exactly matches the user-selected ID.
             # Title similarity, season text, and query scope are never identity proof.
             reported_ids = _anilist_ids(raw) if release.provider in {"nekobt", "tsukihime", "anirena"} else set()
+            selected_mal_ids = {
+                int(item.value) for item in selected.external_ids
+                if item.namespace.casefold() in {"mal", "myanimelist"} and item.value.isdigit()
+            }
+            reported_mal_ids = _mal_ids(raw) if release.provider == "anirena" else set()
+            anirena_mal_match = bool(
+                selected_mal_ids and reported_mal_ids
+                and selected_mal_ids == reported_mal_ids
+            )
             identity_match = (
                 request.selected_anilist_id in reported_ids
                 and reported_ids == {request.selected_anilist_id}
-            ) or native_match
+            ) or native_match or anirena_mal_match
             if identity_match:
                 release.anime_identity = identity.identity_key
                 if release.provider == "animetosho_new" and release.season_number is None:
@@ -556,7 +585,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 ):
                     unverified.append(_public_release(
                         release, identity_verified=True,
-                        identity_reason="Exact AniList ID matches the selected anime.",
+                        identity_reason=("Exact AniList ID matches the selected anime." if reported_ids == {request.selected_anilist_id} else "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."),
                         episode_reason="No episode number or file manifest was supplied by AniRena.",
                     ))
                 else:
