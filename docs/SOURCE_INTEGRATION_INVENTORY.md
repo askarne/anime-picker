@@ -47,7 +47,7 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 ## Source recovery and fallback research (2026-12-28)
 - AniSearch: direct database access is not assumed. AniMap provides exact AniList-ID map lookup at /api/v1/map/anilist/{id}, then cached aniSearch metadata at /api/anisearch/{id}. Both directions' MAL/AniDB IDs are checked before reporting an OK crosswalk. AniMap data is a snapshot and cannot replace the selected AniList identity. https://animap.id/docs/map ; https://animap.id/docs/anisearch
 - Five recovery paths were researched and encoded where supported: (1) AniMap's documented ID mapping; (2) Fribb/anime-lists cross-service mapping dataset; (3) TokyoTosho RSS autodiscovery; (4) TokyoTosho RSS query and HTML search across its three published hostnames; (5) AnimeTosho NEW at feed.animetosho.net/json/v1 JSON/Newznab endpoint patterns. TokyoInsider remains disabled rather than bypassing Cloudflare. https://github.com/Fribb/anime-lists
-- AnimeTosho original .org updates stopped 2026-05-09 and its feed/storage server was scheduled to expire in October 2026. The separate AnimeTosho NEW is a separate continuation at feed.animetosho.net/json/v1. The original .org feed is retired. The v1 adapter uses exact AniDB series IDs and file-detail manifests; title fallback remains unverified. advertises a successor feed; this adapter tries JSON and Newznab forms. The actual service is not yet live-verified. https://animetosho.org/about/shutdown2 ; https://github.com/sinnafuls/hayase-ext ; https://github.com/0-nj/SubSyncer
+- AnimeTosho original .org updates stopped 2026-05-09 and its feed/storage server was scheduled to expire in October 2026. The separate AnimeTosho NEW is a separate continuation at feed.animetosho.net/json/v1. The original .org feed is retired. The v1 adapter uses exact AniDB series IDs and file-detail manifests; title fallback remains unverified. advertises a successor feed; this adapter tries JSON and Newznab forms. The exact-series and manifest smoke passed on 2026-12-28. https://animetosho.org/about/shutdown2 ; https://github.com/sinnafuls/hayase-ext ; https://github.com/0-nj/SubSyncer
 - TokyoTosho RSS autodiscovery and hostname fallbacks are best-effort. Its current response schema and identity fields are not verified; all hits remain unverified.
 - TokyoInsider homepage returned HTTP 200 in the live health probe, but this is not evidence that download/search endpoints work. The published downloader reports Cloudflare blocking and the site terms prohibit automated scraping at scale; the adapter therefore remains DISABLED until a supported API/permission is verified. No challenge bypass or session-cookie scraping is implemented.
 - Tenrai's own docs confirm Jikan-compatible anime/episode endpoints and public rate limits. Tenrai is a third-party MAL-derived source, not an independent identity authority. https://api.tenrai.org/documentation ; https://api.tenrai.org/documentation/endpoints
@@ -55,7 +55,7 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 ## Follow-up (2026-12-28)
 - MAL public anime details use the selected MAL ID and a registered application client ID (MAL_CLIENT_ID); no account mutations.
 - Tenrai is optional MAL-derived episode metadata, not independent corroboration. Mock tests do not establish live availability. https://api.tenrai.org/documentation/endpoints
-- The original AnimeTosho .org feed is retired; the successor adapter targets AnimeTosho.xyz with fallbacks and marks the provider disabled if all known endpoints return 404/410.
+- The original AnimeTosho .org feed is retired; the successor adapter targets feed.animetosho.net/json/v1 with fallbacks and marks the provider disabled if all known endpoints return 404/410.
 - TokyoInsider is integrated as a conservative probe and reports DISABLED when Cloudflare blocks access or the search contract is unknown.
 - TokyoTosho has RSS autodiscovery, RSS/HTML fallback attempts and hostname variants; title-only results remain unverified.
 - AniSearch metadata is available through AniMap snapshot crosswalk when exact IDs match; otherwise it reports EMPTY/PARTIAL/UNAVAILABLE.
@@ -79,3 +79,9 @@ https://api.tsukihime.org/redoc ; https://seadex.moe/about/ .
 - Live AnimeTosho NEW identity-to-manifest probe (2026-12-28): AniMap/Fribb crosswalk confirmed AniList 154587 ↔ MAL 52991 ↔ AniDB 17617; /json/v1/series/anidb/17617 returned HTTP 200 with one sample release; the BTIH-first torrent detail endpoint returned HTTP 200 with a 28-file manifest. The probe stores only IDs and file counts, not hashes or magnets.
 
 - Gate 7 regression on 2026-12-28: 266 tests passed; 49 non-failing dependency/deprecation warnings. The separate Gate 6 full run passed unit/regression, local browser smoke, live browser journey, live provider smoke, AniDB crosswalk and 3/3 live manifest episode-resolution checks.
+
+## Provider recovery follow-up (2026-12-29)
+- Shared Retry-After parsing now supports both delta-seconds and HTTP-date, including past dates and invalid/non-finite values.
+- TokyoTosho discovered RSS feeds now carry the requested search terms instead of returning an unfiltered global feed. Title-only results remain unverified.
+- Public Jikan remains disabled; Tenrai is the existing MAL-derived replacement. TokyoInsider remains disabled without a supported API. AniRena and official MAL require user credentials; no authentication bypass is attempted.
+- Gate 7 regression on this branch is pending; see the branch Actions runs for results.
