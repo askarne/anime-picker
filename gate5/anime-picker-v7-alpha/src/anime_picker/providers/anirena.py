@@ -102,7 +102,7 @@ class AniRenaProvider(HttpProvider):
             response.raise_for_status()
             rotated = response.headers.get("X-New-Token")
             if rotated and rotated.strip():
-                self._token = rotated.strip()
+                token = self._token = rotated.strip()
             payload = response.json()
         except httpx.HTTPStatusError as exc:
             return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
