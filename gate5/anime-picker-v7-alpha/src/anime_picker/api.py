@@ -319,7 +319,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     call = search_method(query, per_page=1)
                 elif name == "nekobt":
                     # Keep diagnostics cheap: one page only, no batch-manifest fan-out.
-                    call = search_method(query, limit=1, max_pages=1)
+                    call = search_method(query, limit=1, max_pages=1, enrich_batches=False)
                 else:
                     call = search_method(query, limit=1)
                 result = await asyncio.wait_for(call, timeout=20.0)

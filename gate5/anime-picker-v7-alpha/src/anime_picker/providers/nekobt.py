@@ -45,7 +45,7 @@ class NekoBTProvider(HttpProvider):
     async def search(self, query: str, *, limit: int = 50, sort_by: str = "best", ssid: str | None = None,
                      batch: bool | None = None, media_id: str | None = None, hardsub: bool | None = None,
                      otl: bool | None = None, mtl: bool | None = None,
-                     max_pages: int = 20) -> ProviderResult:
+                     max_pages: int = 20, enrich_batches: bool = True) -> ProviderResult:
         params: dict[str, Any] = {"query": query[:200], "limit": min(max(int(limit), 1), 100), "sort_by": sort_by}
         for key, value in (("batch", batch), ("hardsub", hardsub), ("otl", otl), ("mtl", mtl)):
             if value is not None: params[key] = str(value).lower()
@@ -108,7 +108,8 @@ class NekoBTProvider(HttpProvider):
             seen_ids.update(str(row["id"]) for row in fresh if row.get("id") is not None)
             payload = next_payload
         else:
-            page_warnings.append("Pagination safety limit reached; results may be incomplete.")
+            if page_cap > 1:
+                page_warnings.append("Pagination safety limit reached; results may be incomplete.")
         items = [item for row in rows if (item := normalize_release(self.name, row)) is not None]
         warnings: list[str] = list(page_warnings)
         semaphore = asyncio.Semaphore(4)
@@ -153,6 +154,7 @@ class NekoBTProvider(HttpProvider):
             release.external_ids["manifest_declared_file_count"] = enriched.external_ids.get("manifest_declared_file_count")
             release.external_ids["detail_enriched"] = True
 
-        await asyncio.gather(*(enrich_batch(item) for item in items))
+        if enrich_batches:
+            await asyncio.gather(*(enrich_batch(item) for item in items))
         status = ProviderStatus.PARTIAL if warnings and items else (ProviderStatus.OK if items else ProviderStatus.EMPTY)
         return ProviderResult(self.name, status, items=items, warnings=warnings)
