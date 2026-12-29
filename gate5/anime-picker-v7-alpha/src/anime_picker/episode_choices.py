@@ -9,25 +9,6 @@ def resolution(title):
     return next(iter(matches)) if len(matches) == 1 else None
 
 
-def _mega_urls(value):
-    """Return only explicitly supplied MEGA share URLs from provider metadata."""
-    found = set()
-    pattern = re.compile(r"https?://(?:www[.])?(?:mega[.]nz|mega[.]co[.]nz)/[^ ]+", re.IGNORECASE)
-    def visit(item, depth=0):
-        if depth > 8 or len(found) >= 20:
-            return
-        if isinstance(item, str):
-            for match in pattern.findall(item):
-                clean = match.split(chr(34), 1)[0].split(chr(39), 1)[0].rstrip(".,);]")
-                found.add(clean)
-        elif isinstance(item, dict):
-            for child in item.values(): visit(child, depth + 1)
-        elif isinstance(item, (list, tuple)):
-            for child in item: visit(child, depth + 1)
-    visit(value)
-    return sorted(found)
-
-
 def episode_choices(releases, anime_identity, season_number=None):
     """Input must already be deduplicated and identity-verified by ranking."""
     pools = defaultdict(list)
@@ -73,7 +54,8 @@ def episode_choices(releases, anime_identity, season_number=None):
             r, size, path = row
             return {"title": r.title, "provider": r.provider, "source_providers": r.source_providers or [r.provider],
                     "page_url": r.page_url, "source_urls": list(r.source_urls or ([r.page_url] if r.page_url else [])),
-                    "mega_urls": _mega_urls([r.page_url, r.source_urls, r.external_ids]),
+                    "magnet": r.magnet if r.magnet.startswith("magnet:?") else "",
+                    "torrent_file_url": r.torrent_file_url,
                     "info_hash": r.info_hash, "size_bytes": size,
                     "torrent_size_bytes": r.size_bytes, "file_path": path, "is_batch": r.is_batch,
                     "release_kind": r.release_kind.value, "seadex_state": r.seadex_state.value,
