@@ -58,8 +58,8 @@ fi
 echo "Installing/updating Anime Picker in the local virtual environment..."
 "$VENV/bin/python" -m pip install -e .
 
-export ANIME_PICKER_ALLOWED_HOSTS="${ANIME_PICKER_ALLOWED_HOSTS:-localhost,127.0.0.1}"
-export ANIME_PICKER_SEARCH_MAX_CONCURRENCY="${ANIME_PICKER_SEARCH_MAX_CONCURRENCY:-2}"
+# Configuration is loaded from .env by the application. Explicit shell
+# environment variables still take precedence over .env (python-dotenv override=False).
 
 nohup "$VENV/bin/uvicorn" anime_picker.main:app \
   --host "$HOST" --port "$PORT" --workers 1 \
