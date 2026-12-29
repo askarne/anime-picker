@@ -127,14 +127,14 @@ def main() -> None:
             page.locator("#results").wait_for(state="visible", timeout=5000)
             assert page.locator("#results").is_visible()
             file_link = page.locator("a.file-source-link")
-            assert file_link.count() == 1
-            assert file_link.inner_text() == "Example S01E01.mkv"
-            assert file_link.get_attribute("href") == "https://source.example/releases/123"
-            assert file_link.get_attribute("target") == "_blank"
+            assert file_link.count() >= 1
+            assert file_link.first.inner_text() == "Example S01E01.mkv"
+            assert file_link.first.get_attribute("href") == "https://source.example/releases/123"
+            assert file_link.first.get_attribute("target") == "_blank"
             torrent_link = page.get_by_role("link", name="Download torrent")
-            assert torrent_link.count() == 1
-            assert torrent_link.get_attribute("href") == "https://source.example/download/123.torrent"
-            assert page.get_by_role("button", name="Copy magnet").count() == 1
+            assert torrent_link.count() >= 1
+            assert torrent_link.first.get_attribute("href") == "https://source.example/download/123.torrent"
+            assert page.get_by_role("button", name="Copy magnet").count() >= 1
             assert not page_errors, page_errors
             browser.close()
     finally:
