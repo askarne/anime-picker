@@ -59,3 +59,13 @@ def test_web_and_bluray_are_separate_episode_categories_and_smallest_is_primary(
     ]
     assert [row["title"] for row in rows[0]["alternatives"]] == ["WEB 1080p"]
     assert [row["title"] for row in rows[1]["alternatives"]] == ["BD 1080p"]
+
+
+def test_mega_urls_expose_only_explicit_mega_share_links():
+    release = Release("test", "Title 1080p", 100, ReleaseKind.WEB,
+                      "anilist:1", 2, EpisodeType.TV, [1],
+                      page_url="https://example.com/release",
+                      external_ids={"raw": {"download": "https://mega.nz/file/abc#key"}})
+    row = episode_choices([release], "anilist:1", 2)[0]["smallest"]
+    assert row["mega_urls"] == ["https://mega.nz/file/abc#key"]
+
