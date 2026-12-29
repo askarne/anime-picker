@@ -168,6 +168,8 @@ class AniRenaProvider(HttpProvider):
                     "torrent_file_url",
                     row.get("torrent_url") or f"https://www.anirena.com/torrents/{torrent_id}.torrent",
                 )
+                normalized.pop("url", None)
+                normalized.pop("torrent_url", None)
             if not normalized.get("files") and detail:
                 normalized["files"] = detail.get("files")
             detail_files = normalized.get("files")
