@@ -78,3 +78,41 @@ def test_legacy_animetosho_searches_archived_feed_when_available():
         assert result.provider == "animetosho"
         assert result.items[0].size_bytes == 1000
     asyncio.run(run())
+
+
+def test_animetosho_fetches_manifest_for_season_pack_without_batch_flag():
+    async def run():
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            if request.url.path == "/json/v1/series/anidb/18886":
+                return httpx.Response(200, json={"ok": True, "data": {"releases": [{
+                    "id": 631504,
+                    "title": "[Salieri] Frieren - Beyond Journey's End S2 - BD1080p",
+                    "size_bytes": 31500000000,
+                    "file_count": 10,
+                    "series": {"anidb_aid": 18886, "anidb_eid": None, "episode_number": None},
+                }]}})
+            if request.url.path == "/json" and request.url.params.get("show") == "torrent":
+                return httpx.Response(200, json={"id": 631504, "files": [
+                    {"filename": f"Frieren S02E{episode:02d}.mkv", "size_bytes": 3000000000}
+                    for episode in range(1, 11)
+                ]})
+            raise AssertionError(request.url)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await AnimeToshoProvider(client=client).search(
+                "", anidb_aid=18886
+            )
+
+        assert result.status == ProviderStatus.OK
+        release = result.items[0]
+        assert release.season_number == 2
+        assert release.is_batch is True
+        assert len(release.files) == 10
+        assert release.external_ids["detail_enriched"] is True
+        assert release.external_ids["batch_classification_evidence"] == "multi_video_file_manifest"
+        assert requests[1].url.params.get("id") == "631504"
+
+    asyncio.run(run())
