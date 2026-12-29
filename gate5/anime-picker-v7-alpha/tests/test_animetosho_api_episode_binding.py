@@ -64,7 +64,7 @@ def test_animetosho_single_release_binds_by_exact_anidb_episode_id():
         "anilist": FakeAniList(), "nekobt": FakeNeko(), "tsukihime": FakeTsuki(),
         "animetosho_new": FakeAnimeTosho(), "anidb": FakeAniDB(), "seadex": FakeSeaDex(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Example Anime", "selected_anilist_id": 101, "season_number": 2,
     })
     assert response.status_code == 200
@@ -99,7 +99,7 @@ def test_animap_crosswalk_falls_back_to_anidb_scoped_animetosho():
         "animetosho_new": FakeAnimeTosho(), "anidb": FakeAniDB(),
         "seadex": FakeSeaDex(), "animap": FakeAniMap(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Example Anime", "selected_anilist_id": 101, "season_number": 2,
     })
     assert response.status_code == 200
@@ -122,7 +122,7 @@ def test_verified_fribb_crosswalk_can_scope_anidb_search_without_anisearch_recor
         "animetosho_new": FakeAnimeTosho(), "anidb": FakeAniDB(),
         "seadex": FakeSeaDex(), "animap": FakeAniMapCrosswalkOnly(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Example Anime", "selected_anilist_id": 101, "season_number": 2,
     })
     assert response.status_code == 200
