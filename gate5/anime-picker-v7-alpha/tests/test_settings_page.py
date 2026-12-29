@@ -77,8 +77,8 @@ def test_first_start_creates_real_multiline_env_with_private_permissions(tmp_pat
 
     content = env_path.read_text(encoding="utf-8")
     assert content.count("\\n") == 0
-    assert "ANIDB_CLIENT_NAME=\\"animepickerhttp\\"\n" in content
-    assert "ANIDB_CLIENT_VERSION=\\"1\\"\n" in content
+    assert 'ANIDB_CLIENT_NAME="animepickerhttp"\n' in content
+    assert 'ANIDB_CLIENT_VERSION="1"\n' in content
     assert len(content.splitlines()) >= 7
     assert env_path.stat().st_mode & 0o777 == 0o600
 
