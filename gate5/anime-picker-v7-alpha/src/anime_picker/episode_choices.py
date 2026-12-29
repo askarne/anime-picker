@@ -18,7 +18,8 @@ def _mega_urls(value):
             return
         if isinstance(item, str):
             for match in pattern.findall(item):
-                found.add(match.rstrip(".,);]\\\"'}"))
+                clean = match.split(chr(34), 1)[0].split(chr(39), 1)[0].rstrip(".,);]")
+                found.add(clean)
         elif isinstance(item, dict):
             for child in item.values(): visit(child, depth + 1)
         elif isinstance(item, (list, tuple)):
@@ -71,7 +72,9 @@ def episode_choices(releases, anime_identity, season_number=None):
         def public(row):
             r, size, path = row
             return {"title": r.title, "provider": r.provider, "source_providers": r.source_providers or [r.provider],
-                    "page_url": r.page_url, "info_hash": r.info_hash, "size_bytes": size,
+                    "page_url": r.page_url, "source_urls": list(r.source_urls or ([r.page_url] if r.page_url else [])),
+                    "mega_urls": _mega_urls([r.page_url, r.source_urls, r.external_ids]),
+                    "info_hash": r.info_hash, "size_bytes": size,
                     "torrent_size_bytes": r.size_bytes, "file_path": path, "is_batch": r.is_batch,
                     "release_kind": r.release_kind.value, "seadex_state": r.seadex_state.value,
                     "resolution": resolution(r.title), "mega_urls": _mega_urls([r.page_url, r.source_urls, r.external_ids])}
