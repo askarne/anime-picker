@@ -219,7 +219,12 @@ class TsukiHimeProvider(HttpProvider):
             release.external_ids["batch_classification_evidence"] = enriched.external_ids.get("batch_classification_evidence")
             release.external_ids["detail_enriched"] = True
 
-        detail_candidates = [item for item in items if item.is_batch or (item.season_number is not None and not item.episodes)]
+        detail_candidates = [
+            item for item in items
+            if item.is_batch or (
+                not item.episodes and (item.season_number is not None or bool(anime_id))
+            )
+        ]
         detail_candidates.sort(key=lambda item: (not bool(item.info_hash), item.title.casefold()))
         await asyncio.gather(*(enrich_batch(item) for item in detail_candidates[:self.MAX_DETAIL_REQUESTS]))
         if len(detail_candidates) > self.MAX_DETAIL_REQUESTS:
