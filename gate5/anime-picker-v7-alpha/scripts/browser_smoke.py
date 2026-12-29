@@ -20,8 +20,8 @@ class FakeAniList:
                 101,
                 (ExternalId("anilist", "101"),),
                 AniListTitle(
-                    romaji="Example Anime",
-                    english="Example Anime",
+                    romaji="Example Anime 2nd Season",
+                    english="Example Anime 2nd Season",
                     user_preferred='<img src=x onerror="window.__xss=1">',
                 ),
                 format="TV",
@@ -87,6 +87,8 @@ def main() -> None:
             assert page.evaluate("window.__xss === undefined")
             page.get_by_role("button", name="Select").click()
             assert page.locator("#search-panel").is_visible()
+            assert page.locator("#season").input_value() == "2"
+            assert "Season 2 detected" in page.locator("#note").inner_text()
             page.get_by_role("button", name="Search providers").click()
             page.locator("#results").wait_for(state="visible", timeout=5000)
             assert page.locator("#results").is_visible()
