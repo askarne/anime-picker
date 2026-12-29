@@ -47,60 +47,44 @@ class TokyoToshoProvider(HttpProvider):
         attempts = []
         saw_success = False
         for base in self.HOSTS:
-            # Strategy 1: discover RSS/Atom feed from the homepage.
-            try:
-                home = await self.client.get(base + "/")
-                if home.status_code == 200:
-                    discovered = re.findall(r"<link\b(?=[^>]*(?:rss|atom))[^>]*href=['\"]([^'\"]+)", home.text, re.I)
-                    for feed_url in discovered:
-                        feed_url = urljoin(base + "/", unescape(feed_url))
-                        # A homepage feed is usually global, not a search result.
-                        # Add the same query parameter used by the search routes;
-                        # never return the unfiltered feed as this query's results.
-                        parsed_feed = urlparse(feed_url)
-                        if parsed_feed.hostname not in {urlparse(h).hostname for h in self.HOSTS}:
-                            continue
-                        params = parse_qs(parsed_feed.query, keep_blank_values=True)
-                        params["terms"] = [query[:160]]
-                        feed_url = urlunparse(parsed_feed._replace(query=urlencode(params, doseq=True)))
-                        attempts.append(feed_url)
-                        try:
-                            feed = await self.client.get(feed_url)
-                            if feed.status_code == 200:
-                                found = self._parse(feed.text, str(feed.url), limit)
-                                if found:
-                                    detail_warnings = await self._enrich_details(found[:5])
-                                    return ProviderResult(self.name, ProviderStatus.PARTIAL, found,
-                                        warnings=["RSS autodiscovery results are title candidates, not identity proof."] + detail_warnings)
-                        except httpx.HTTPError:
-                            pass
-            except httpx.HTTPError:
-                pass
-            # Strategies 2-4: known RSS filters and the HTML search page.
-            routes = ("/rss.php?filter=1&terms=" + quote(query[:160]),
-                      "/rss.php?terms=" + quote(query[:160]),
-                      "/search.php?terms=" + quote(query[:160]))
-            for route in routes:
-                url = base + route; attempts.append(url)
+            # Use the documented Anime category listing only. Do not mutate a
+            # global RSS feed with an undocumented "terms" parameter: that was
+            # returning unrelated manga/doujin releases for anime queries.
+            for route in ("/?cat=1",):
+                url = base + route
+                attempts.append(url)
                 try:
-                    response = await self.client.get(url, headers={"Accept":"application/rss+xml, application/atom+xml, text/html"})
+                    response = await self.client.get(
+                        url,
+                        headers={"Accept": "text/html, application/rss+xml, application/atom+xml"},
+                    )
                     if response.status_code == 429:
                         return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
                             retry_after_seconds=self._retry_after(response))
                     if response.status_code == 403:
                         return ProviderResult(self.name, ProviderStatus.DISABLED,
                             error="TokyoTosho access blocked (HTTP 403)",
-                            warnings=["Provider disabled for this search; no access-control bypass attempted."])
-                    if response.status_code in (503, 404):
+                            warnings=["Provider disabled; no access-control bypass attempted."])
+                    if response.status_code in (404, 410, 503):
                         continue
                     response.raise_for_status()
                     saw_success = True
-                    releases = self._parse(response.text, str(response.url), limit)
-                    if releases:
-                        detail_warnings = await self._enrich_details(releases[:5])
-                        return ProviderResult(self.name, ProviderStatus.PARTIAL, releases,
-                            warnings=["TokyoTosho title-search results are unverified; no native AniList crosswalk.",
-                                      f"Successful route: {route}", f"Fallback attempts: {len(attempts)-1}"] + detail_warnings)
+                    listed = self._parse(response.text, str(response.url), limit * 3)
+                    matched = [item for item in listed if self._matches_query(item.title, query)]
+                    if not matched:
+                        continue
+                    detail_warnings = await self._enrich_details(matched[:min(limit, 30)])
+                    # A listing title alone is not a usable torrent result.
+                    # Keep only records whose detail page supplied a real size.
+                    verified = [item for item in matched if item.size_bytes > 0]
+                    if verified:
+                        return ProviderResult(
+                            self.name, ProviderStatus.PARTIAL, verified[:limit],
+                            warnings=[
+                                "TokyoTosho Anime-category results; title match is not an AniList identity proof.",
+                                f"Matched {len(matched)} category entries; {len(verified)} had usable detail metadata.",
+                            ] + detail_warnings,
+                        )
                 except (httpx.HTTPError, ValueError):
                     continue
         if saw_success:
@@ -112,6 +96,19 @@ class TokyoToshoProvider(HttpProvider):
             warnings=[f"Checked {len(attempts)} routes across {len(self.HOSTS)} hostname variants.",
                       "Provider marked unavailable; remaining providers continue normally."])
 
+
+    @staticmethod
+    def _matches_query(title: str, query: str) -> bool:
+        tokens = {
+            token.casefold()
+            for token in re.findall(r"[A-Za-z0-9]+", query)
+            if len(token) >= 2
+        }
+        title_tokens = {
+            token.casefold()
+            for token in re.findall(r"[A-Za-z0-9]+", title)
+        }
+        return bool(tokens) and tokens.issubset(title_tokens)
 
     async def _enrich_details(self, releases):
         warnings = []
