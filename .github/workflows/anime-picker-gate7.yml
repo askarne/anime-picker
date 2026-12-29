@@ -151,6 +151,60 @@ jobs:
           finally:
               chain_client.close()
 
+          # Live ID-first checks for the two primary torrent metadata sources.
+          # Verify each returned crosswalk before issuing the provider-native search.
+          primary_client = httpx.Client(timeout=8.0, follow_redirects=True,
+              headers={"User-Agent": "AnimePicker-PrimarySourceHealth/7.0"})
+          try:
+              tsuki = primary_client.get("https://api.tsukihime.org/v1/animes/mal/59978")
+              tsuki_data = tsuki.json() if tsuki.status_code == 200 else {}
+              if isinstance(tsuki_data, dict) and str(tsuki_data.get("anilist")) == "182255" and str(tsuki_data.get("mal")) == "59978":
+                  tsuki_id = tsuki_data.get("id")
+                  tsuki_search = primary_client.get("https://api.tsukihime.org/v1/torrents",
+                      params={"anime_id": tsuki_id, "limit": 1})
+                  tsuki_payload = tsuki_search.json() if tsuki_search.status_code == 200 else {}
+                  tsuki_rows = (tsuki_payload.get("data", {}).get("results", [])
+                      if isinstance(tsuki_payload, dict) and isinstance(tsuki_payload.get("data"), dict) else [])
+                  if not isinstance(tsuki_rows, list):
+                      tsuki_rows = tsuki_payload.get("results", []) if isinstance(tsuki_payload, dict) else []
+                  evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                      "state": "AVAILABLE" if tsuki_search.status_code == 200 else "DISABLED",
+                      "http_status": tsuki_search.status_code, "crosswalk_verified": True,
+                      "sample_releases": len(tsuki_rows) if isinstance(tsuki_rows, list) else 0})
+              else:
+                  evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                      "state": "DISABLED", "http_status": tsuki.status_code,
+                      "crosswalk_verified": False})
+          except Exception as exc:
+              evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                  "state": "DISABLED", "error_type": type(exc).__name__})
+          try:
+              neko = primary_client.get("https://nekobt.to/api/v1/media/resolve",
+                  params={"id": "anilist-182255"})
+              neko_data = neko.json().get("data", {}) if neko.status_code == 200 else {}
+              if isinstance(neko_data, dict) and str(neko_data.get("anilist_id")) == "182255" and isinstance(neko_data.get("media_id"), str) and neko_data["media_id"].strip():
+                  neko_search = primary_client.get("https://nekobt.to/api/v1/torrents/search",
+                      params={"media_id": neko_data["media_id"], "limit": 1,
+                              "group_secondary": "true", "group_parents": "true"})
+                  neko_payload = neko_search.json() if neko_search.status_code == 200 else {}
+                  neko_rows = neko_payload.get("data", []) if isinstance(neko_payload, dict) else []
+                  if isinstance(neko_rows, dict):
+                      neko_rows = next((neko_rows.get(key) for key in ("results", "items", "torrents")
+                          if isinstance(neko_rows.get(key), list)), [])
+                  evidence.append({"source": "nekobt_exact_anilist_media_search",
+                      "state": "AVAILABLE" if neko_search.status_code == 200 else "DISABLED",
+                      "http_status": neko_search.status_code, "crosswalk_verified": True,
+                      "sample_releases": len(neko_rows) if isinstance(neko_rows, list) else 0})
+              else:
+                  evidence.append({"source": "nekobt_exact_anilist_media_search",
+                      "state": "DISABLED", "http_status": neko.status_code,
+                      "crosswalk_verified": False})
+          except Exception as exc:
+              evidence.append({"source": "nekobt_exact_anilist_media_search",
+                  "state": "DISABLED", "error_type": type(exc).__name__})
+          finally:
+              primary_client.close()
+
           evidence.extend([
               {"source": "anirena", "state": "AUTH_REQUIRED",
                "note": "No bearer token supplied to this public health probe."},
