@@ -129,6 +129,26 @@ def _http_download_url(value: Any) -> str:
     return candidate
 
 
+def _http_page_url(value: Any, torrent_file_url: str = "") -> str:
+    """Accept a release page URL, never an obvious or explicitly identified torrent download."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    candidate = value.strip()
+    try:
+        parsed = urlparse(candidate)
+    except ValueError:
+        return ""
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return ""
+    if parsed.username is not None or parsed.password is not None:
+        return ""
+    if any(ord(char) < 32 for char in candidate):
+        return ""
+    if candidate == torrent_file_url or parsed.path.lower().endswith(".torrent"):
+        return ""
+    return candidate
+
+
 def normalize_release(provider: str, row: dict) -> Release | None:
     title = str(row.get("title") or row.get("name") or "").strip()
     if not title: return None
@@ -167,10 +187,10 @@ def normalize_release(provider: str, row: dict) -> Release | None:
                 return max(0, parsed_value)
         return 0
     tid = row.get("id")
-    page_url = str(row.get("url") or row.get("page_url") or "")
     torrent_file_url = _http_download_url(next((row.get(key) for key in (
         "torrent_file_url", "torrent_download_url", "download_url", "download_link", "torrent_file"
     ) if row.get(key)), ""))
+    page_url = _http_page_url(row.get("page_url") or row.get("url"), torrent_file_url)
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
     files = [normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
