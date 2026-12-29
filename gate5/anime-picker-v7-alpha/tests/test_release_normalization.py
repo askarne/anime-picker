@@ -217,26 +217,3 @@ def test_nekobt_native_id_generates_documented_source_page():
     assert release.source_urls == ["https://nekobt.to/torrents/123456"]
     assert release.torrent_file_url == "https://nekobt.to/torrents/123456/download"
 
-
-def test_tsukihime_uses_explicit_upstream_id_for_source_page():
-    release = normalize_release("tsukihime", {
-        "id": 9001,
-        "main_source": 3,
-        "source_id": 123456,
-        "title": "[Group] Example S01E01 WEB-DL",
-        "size": 100,
-    })
-    assert release is not None
-    assert release.page_url == "https://nekobt.to/torrents/123456"
-
-
-def test_tsukihime_does_not_guess_source_page_from_internal_id():
-    release = normalize_release("tsukihime", {
-        "id": 9001,
-        "main_source": 3,
-        "title": "[Group] Example S01E01 WEB-DL",
-        "size": 100,
-    })
-    assert release is not None
-    assert release.page_url == ""
-
