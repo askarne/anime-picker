@@ -108,14 +108,14 @@ def test_provider_options_are_isolated(monkeypatch):
     assert "ssid" not in tsukihime.calls[0][1]
     assert tsukihime.calls[0][1]["anime_id"] == "1101"
 
-def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
+def test_search_uses_documented_title_discovery_when_native_crosswalk_is_unavailable():
     class NoResolver:
         def __init__(self, name):
             self.name = name
-            self.called = False
+            self.calls = []
         async def search(self, query, **options):
-            self.called = True
-            raise AssertionError("unscoped search must never run")
+            self.calls.append((query, options))
+            return ProviderResult(self.name, ProviderStatus.EMPTY)
 
     nekobt, tsukihime = NoResolver("nekobt"), NoResolver("tsukihime")
     app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
@@ -124,13 +124,15 @@ def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
         "query": "Example Anime", "selected_anilist_id": 101
     })
     assert response.status_code == 200
-    assert nekobt.called is False
-    assert tsukihime.called is False
+    assert nekobt.calls == [("Example", {})]
+    assert tsukihime.calls == [("Example", {})]
     statuses = {item["provider"]: item for item in response.json()["provider_status"]}
-    assert statuses["nekobt"]["status"] == "UNAVAILABLE"
-    assert statuses["tsukihime"]["status"] == "UNAVAILABLE"
-    assert "unscoped search suppressed" in statuses["nekobt"]["error"]
-    assert "unscoped search suppressed" in statuses["tsukihime"]["error"]
+    assert statuses["nekobt"]["status"] == "EMPTY"
+    assert statuses["tsukihime"]["status"] == "EMPTY"
+    assert any("Only exact AniList metadata can verify" in warning
+               for warning in statuses["nekobt"]["warnings"])
+    assert any("Only exact AniList metadata can verify" in warning
+               for warning in statuses["tsukihime"]["warnings"])
 
 
 def test_provider_query_uses_specific_title_token_without_dropping_identity_scope():
