@@ -116,3 +116,19 @@ def test_animetosho_fetches_manifest_for_season_pack_without_batch_flag():
         assert requests[1].url.params.get("id") == "631504"
 
     asyncio.run(run())
+
+def test_animetosho_keeps_source_page_separate_from_torrent_download():
+    release = AnimeToshoProvider._release({
+        "id": 77,
+        "title": "[Group] Example S01E01",
+        "size_bytes": 5000,
+        "torrent_url": "https://storage.animetosho.net/torrent/77.torrent",
+        "url": "https://animetosho.net/view/77",
+        "series": {"anidb_aid": 303, "anidb_eid": 404, "episode_number": 1},
+    })
+
+    assert release is not None
+    assert release.page_url == "https://animetosho.net/view/77"
+    assert release.source_urls == ["https://animetosho.net/view/77"]
+    assert release.torrent_file_url == "https://storage.animetosho.net/torrent/77.torrent"
+
