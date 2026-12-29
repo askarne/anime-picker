@@ -220,6 +220,9 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         elif provider == "animetosho_new":
             # AnimeTosho NEW's public release detail route.
             source_candidates.append(f"https://animetosho.net/view/{native_id}")
+        elif provider == "animetosho":
+            # Original AnimeTosho archive release page.
+            source_candidates.append(f"https://animetosho.org/view/{native_id}")
     source_urls = []
     for candidate in source_candidates:
         safe_url = _http_page_url(candidate, torrent_file_url)
