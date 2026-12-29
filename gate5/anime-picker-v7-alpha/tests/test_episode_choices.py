@@ -12,6 +12,7 @@ def test_quality_size_and_batch_alternatives():
     batch.files = [FileEntry("S02E01.mkv", 80, 2, EpisodeType.TV, 1, confidence=1)]
     rows = episode_choices([best, small, batch], "anilist:1", 2)
     assert len(rows) == 1
+    assert rows[0]["release_kind"] == "WEB"
     assert rows[0]["recommended"]["title"] == best.title
     assert rows[0]["smallest"]["size_bytes"] == 80
     assert rows[0]["smallest"]["torrent_size_bytes"] == 5000
@@ -34,6 +35,27 @@ def test_seeder_counts_do_not_affect_episode_recommendation_or_output():
 
     rows = episode_choices([large, small], "anilist:1", 2)
 
-    assert rows[0]["recommended"]["title"] == "Small 1080p"
-    assert "seeders" not in rows[0]["recommended"]
+    assert rows[0]["smallest"]["title"] == "Small 1080p"
+    assert "seeders" not in rows[0]["smallest"]
     assert all("seeders" not in item for item in rows[0]["alternatives"])
+
+
+
+def test_web_and_bluray_are_separate_episode_categories_and_smallest_is_primary():
+    web_large = Release("web-a", "WEB 1080p", 900, ReleaseKind.WEB,
+                        "anilist:1", 2, EpisodeType.TV, [1])
+    web_small = Release("web-b", "WEB 720p", 300, ReleaseKind.WEB,
+                        "anilist:1", 2, EpisodeType.TV, [1])
+    bluray_large = Release("bd-a", "BD 1080p", 1500, ReleaseKind.BLURAY,
+                           "anilist:1", 2, EpisodeType.TV, [1])
+    bluray_small = Release("bd-b", "BD 1080p compact", 700, ReleaseKind.BLURAY,
+                           "anilist:1", 2, EpisodeType.TV, [1])
+    rows = episode_choices(
+        [web_large, bluray_large, web_small, bluray_small], "anilist:1", 2
+    )
+    assert [(row["release_kind"], row["smallest"]["title"]) for row in rows] == [
+        ("WEB", "WEB 720p"),
+        ("BLURAY", "BD 1080p compact"),
+    ]
+    assert [row["title"] for row in rows[0]["alternatives"]] == ["WEB 1080p"]
+    assert [row["title"] for row in rows[1]["alternatives"]] == ["BD 1080p"]
