@@ -39,8 +39,9 @@ for(const category of categories){
   card.append(details);panel.append(card);
  }
  const button=el('button',category.label+' ('+rows.length+')','tab-button');
- button.type='button';button.setAttribute('aria-pressed','false');
- button.addEventListener('click',()=>{for(const item of categories){const active=item.kind===category.kind;categoryPanels[item.kind].classList.toggle('hidden',!active);categoryPanels[item.kind].button.setAttribute('aria-pressed',String(active))}});
+ button.type='button';button.setAttribute('aria-pressed',String(category.kind==='WEB'));
+ panel.classList.toggle('hidden',category.kind!=='WEB');
+ button.addEventListener('click',()=>{for(const item of categories){const active=item.kind===category.kind;categoryPanels[item.kind].panel.classList.toggle('hidden',!active);categoryPanels[item.kind].button.setAttribute('aria-pressed',String(active))}});
  tabs.append(button);categoryPanels[category.kind]={panel,button};panels.append(panel);
 }
 choices.append(tabs,panels);list.append(choices);
