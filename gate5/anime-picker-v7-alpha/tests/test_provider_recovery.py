@@ -49,8 +49,8 @@ def test_provider_diagnostics_use_provider_specific_search_contracts():
             ])
 
     class Neko:
-        async def search(self, query, *, limit=50, max_pages=20):
-            assert limit == 1 and max_pages == 1
+        async def search(self, query, *, limit=50):
+            assert limit == 1
             return type("Result", (), {"status": ProviderStatus.EMPTY, "items": [], "error": None})()
 
     class SeaDex:
