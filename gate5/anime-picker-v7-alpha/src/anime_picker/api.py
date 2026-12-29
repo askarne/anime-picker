@@ -564,6 +564,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             else:
                 report.providers[provider_name] = resolution_note
         verified, unverified = [], []
+        identity_states: dict[int, dict[str, str | bool]] = {}
         for release in report.releases:
             raw = release.external_ids.get("raw", {})
             # NekoBT search rows expose media_id, not an AniList ID. The
@@ -604,6 +605,14 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and reported_ids == {request.selected_anilist_id}
             ) or native_match or anirena_mal_match
             if identity_match:
+                identity_states[id(release)] = {
+                    "identity_verified": True,
+                    "identity_reason": (
+                        "Exact AniList ID matches the selected anime."
+                        if reported_ids == {request.selected_anilist_id}
+                        else "Exact provider-native crosswalk matches the selected anime."
+                    ),
+                }
                 release.anime_identity = identity.identity_key
                 if release.provider == "animetosho_new" and release.season_number is None:
                     release.season_number = request.season_number
@@ -630,6 +639,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     reason = "Provider metadata contains conflicting AniList IDs."
                 else:
                     reason = "No exact AniList ID or trusted provider-native crosswalk was supplied."
+                identity_states[id(release)] = {
+                    "identity_verified": False,
+                    "identity_reason": reason,
+                }
                 unverified.append(_public_release(release, identity_reason=reason))
         sea = await bundle["seadex"].lookup(request.selected_anilist_id)
         warnings = apply_seadex_lookup(verified, sea, anime_identity=identity.identity_key) if verified else []
@@ -874,6 +887,37 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 choice["episode_title"] = title_by_key.get(
                     (choice["episode_type"], choice["episode"])
                 )
+        # Independent alphabetical browser data. This list contains every raw
+        # provider candidate, including unverified and identity-only releases;
+        # it never feeds or modifies the strict episode ranking above.
+        name_sorted_releases = []
+        for release in report.releases:
+            state = identity_states.get(id(release), {})
+            identity_verified = bool(state.get("identity_verified", False))
+            resolved_single = bool(getattr(release, "resolved_episode_keys", ()))
+            resolved_batch = any(
+                getattr(item, "episode_number", None) is not None
+                and getattr(item, "confidence", 0) >= 1.0
+                for item in (getattr(release, "files", ()) or ())
+            )
+            episode_verified = resolved_single or resolved_batch
+            episode_reason = "" if episode_verified else (
+                "No confirmed episode mapping is available for this release."
+            )
+            item = _public_release(
+                release,
+                identity_verified=identity_verified,
+                identity_reason=str(state.get("identity_reason", "Identity was not verified.")),
+                episode_reason=episode_reason,
+            )
+            item["episode_verified"] = episode_verified
+            item["verification_status"] = (
+                "IDENTITY_AND_EPISODE_VERIFIED" if identity_verified and episode_verified else
+                "IDENTITY_VERIFIED_EPISODE_UNRESOLVED" if identity_verified else
+                "IDENTITY_UNVERIFIED"
+            )
+            name_sorted_releases.append(item)
+        name_sorted_releases.sort(key=lambda item: (item.get("title") or "").casefold())
         return {"identity": {"identity_key": identity.identity_key, "anilist_id": request.selected_anilist_id,
             "title": _candidate(selected)["title"], "format": identity.format, "season_year": identity.season_year,
             "episodes": identity.episodes, "confirmed_by": "user"},
@@ -881,6 +925,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             "supplementary_metadata": extra_metadata,
             "jikan_episode_metadata": jikan_metadata,
             "report": ranked, "unverified_releases": unverified[:50], "unverified_count": len(unverified),
+            "name_sorted_releases": name_sorted_releases,
+            "name_sorted_count": len(name_sorted_releases),
             "provider_status": list(app.state.last_provider_status.values()),
             "warnings": list(lookup.warnings) + warnings + anidb_warnings}
 
@@ -932,6 +978,10 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 os.unlink(temporary)
         return {"saved": True, "restart_required": True,
             "message": "Saved to local .env. Restart Anime Picker to apply changes."}
+
+    @app.get("/names", include_in_schema=False)
+    async def names_browser():
+        return FileResponse(static_dir / "names.html")
 
     @app.get("/settings", include_in_schema=False)
     async def settings():
