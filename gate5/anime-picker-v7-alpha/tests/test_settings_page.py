@@ -5,7 +5,7 @@ from anime_picker.api import create_app
 
 def test_provider_settings_page_and_assets_are_served_without_inline_script():
     app = create_app(provider_bundle={})
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     page = client.get("/settings")
     script = client.get("/static/settings.js")
 
@@ -22,7 +22,7 @@ def test_provider_settings_page_and_assets_are_served_without_inline_script():
 
 def test_search_page_links_to_provider_settings():
     app = create_app(provider_bundle={})
-    response = TestClient(app).get("/")
+    response = TestClient(app, base_url="http://localhost").get("/")
     assert response.status_code == 200
     assert 'href="/settings"' in response.text
 
@@ -49,7 +49,7 @@ def test_provider_test_endpoint_reports_live_results_and_skipped_sources():
         "nekobt": _ProbeProvider(),
         "anidb": _NeedsAnimeId(),
     })
-    response = TestClient(app).post("/api/providers/test", json={"query": "Frieren"})
+    response = TestClient(app, base_url="http://localhost").post("/api/providers/test", json={"query": "Frieren"})
     assert response.status_code == 200
     payload = response.json()
     assert payload["connected"] == 2
@@ -63,7 +63,7 @@ def test_provider_test_endpoint_reports_live_results_and_skipped_sources():
 
 def test_provider_test_endpoint_rejects_too_short_query():
     app = create_app(provider_bundle={"anilist": _ProbeProvider()})
-    response = TestClient(app).post("/api/providers/test", json={"query": "x"})
+    response = TestClient(app, base_url="http://localhost").post("/api/providers/test", json={"query": "x"})
     assert response.status_code == 422
 
 
