@@ -32,7 +32,7 @@ const formatSize=(raw)=>{
 const describe=(x)=>{
  const n=el('div',null,'release version');
  n.append(el('strong',x.title||'Untitled release'));
- const kind=x.is_batch?'Batch file':'Single episode';
+ const kind=x.is_batch?'Batch pack':'Individual release';
  n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
  if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
  if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
@@ -48,10 +48,10 @@ for(const category of categories){
  let filter='ALL';
  const renderRows=()=>{
   content.replaceChildren();
+  if(category.kind==='BLURAY'&&filter==='BATCH')return;
   let shown=0;
   for(const ep of rows){
    let versions=allVersions(ep);
-   if(category.kind==='BLURAY'&&filter==='BATCH')versions=versions.filter(x=>x.is_batch);
    if(category.kind==='BLURAY'&&filter==='SINGLE')versions=versions.filter(x=>!x.is_batch);
    if(!versions.length)continue;
    versions.sort(sizeOrder);
