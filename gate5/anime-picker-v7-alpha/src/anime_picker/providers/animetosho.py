@@ -168,20 +168,21 @@ class AnimeToshoProvider(HttpProvider):
             if value is not None and (type(value) is not int or value <= 0):
                 return None
         parsed = normalize_release("animetosho_new", row)
+        if parsed is None:
+            return None
         size = row.get("size_bytes", row.get("total_size", 0))
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             size = 0
         def count(key):
             value = row.get(key, 0)
             return value if type(value) is int and value >= 0 else 0
-        file_count = count("file_count")
-        is_batch = row.get("is_batch") is True or bool(parsed and parsed.is_batch)
+        is_batch = row.get("is_batch") is True or parsed.is_batch
         return Release(provider="animetosho_new", title=row["title"], size_bytes=size,
-            release_kind=parsed.release_kind if parsed else Release.__dataclass_fields__["release_kind"].default,
-            season_number=parsed.season_number if parsed else None,
-            episode_type=parsed.episode_type if parsed else Release.__dataclass_fields__["episode_type"].default,
+            release_kind=parsed.release_kind,
+            season_number=parsed.season_number,
+            episode_type=parsed.episode_type,
             seeders=count("seeders"), leechers=count("leechers"), is_batch=is_batch,
-            episodes=([episode] if episode is not None else (list(parsed.episodes) if parsed else [])),
+            episodes=[episode] if episode is not None else list(parsed.episodes),
             info_hash=str(row.get("info_hash") or "").lower(),
             magnet=str(row.get("magnet") or ""),
             page_url=str(row.get("torrent_url") or ""),
