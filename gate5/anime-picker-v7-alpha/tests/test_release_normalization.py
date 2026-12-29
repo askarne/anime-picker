@@ -133,3 +133,26 @@ def test_string_false_batch_flag_is_not_treated_as_true():
     })
     assert release is not None
     assert release.is_batch is False
+
+
+def test_release_page_url_never_points_to_torrent_download():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "url": "https://tracker.example/download/123.torrent",
+        "torrent_file_url": "https://tracker.example/download/123.torrent",
+    })
+    assert release is not None
+    assert release.page_url == ""
+    assert release.source_urls == []
+    assert release.torrent_file_url == "https://tracker.example/download/123.torrent"
+
+
+def test_release_page_url_is_kept_when_distinct_from_torrent_download():
+    release = normalize_release("provider-a", {
+        "title": "Example S01E01 WEB-DL",
+        "url": "https://tracker.example/torrent/123",
+        "torrent_file_url": "https://tracker.example/download/123.torrent",
+    })
+    assert release is not None
+    assert release.page_url == "https://tracker.example/torrent/123"
+    assert release.source_urls == ["https://tracker.example/torrent/123"]
