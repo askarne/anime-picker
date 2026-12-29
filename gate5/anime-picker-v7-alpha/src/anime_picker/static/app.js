@@ -26,7 +26,7 @@ if(p.warnings?.length)$('candidates').append(el('div',p.warnings.join(' · '),'a
 $('search').addEventListener('click',async()=>{if(!selectedId)return;$('search').disabled=true;$('search').textContent='Searching…';show($('search-error'),false);
 try{render(await post('/api/search',{query:$('query').value.trim(),selected_anilist_id:selectedId,season_number:$('season').value?Number($('season').value):null,limit:Number($('limit').value)}))}
 catch(e){$('search-error').textContent=e.message;show($('search-error'),true)}finally{$('search').disabled=false;$('search').textContent='Search providers'}});
-function render(p){show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length)c.append(el('div',s.warnings.join(' · '),'meta'));box.append(c)}
+function render(p){selectedReleases.clear();show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length)c.append(el('div',s.warnings.join(' · '),'meta'));box.append(c)}
 const r=p.report||{},d=r.diagnostics||{};$('summary').replaceChildren(el('p',(d.input_candidates||0)+' candidates · '+(d.eligible_candidates||0)+' identity-verified and eligible.'));
 const list=$('ranked');list.replaceChildren();
 const choices=el('section');choices.className='episode-browser';choices.append(el('h3','Episode releases'));
@@ -92,6 +92,7 @@ for(const category of categories){
    versions.forEach((version,index)=>{const option=el('option',(index===0?'Smallest · ':'')+(version.provider||'')+' · '+(version.resolution?version.resolution+'p':'?')+' · '+formatSize(version.size_bytes));option.value=String(index);picker.append(option)});
    const chosen=el('div',null,'chosen-version');chosen.append(describe(primary));
    const selectRow=el('div',null,'episode-select-row');const check=el('input');check.type='checkbox';check.setAttribute('aria-label','Select episode '+number);
+   const prior=selectedReleases.get(key);if(prior&&prior.kind==='episode'){const priorIndex=versions.indexOf(prior.release);if(priorIndex>=0){picker.value=String(priorIndex);check.checked=true;chosen.replaceChildren(describe(prior.release))}}
    const checkLabel=el('label','Include episode '+number);checkLabel.className='compact-check';checkLabel.prepend(check);
    check.addEventListener('change',()=>{if(check.checked)selectedReleases.set(key,{kind:'episode',release:versions[Number(picker.value)],episode:number});else selectedReleases.delete(key);updateCopyButtons()});
    picker.addEventListener('change',()=>{chosen.replaceChildren(describe(versions[Number(picker.value)]));if(check.checked){selectedReleases.set(key,{kind:'episode',release:versions[Number(picker.value)],episode:number});updateCopyButtons()}});
