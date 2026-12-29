@@ -406,3 +406,57 @@ def test_search_resolves_title_without_batch_keyword_and_returns_file_outcomes()
     assert [item["episode"] for item in outcomes] == list(range(1, 11))
     assert [item["episode"] for item in result["files"]] == list(range(1, 11))
 
+
+
+def test_search_resolves_identity_verified_nekobt_single_episode_with_anidb_metadata():
+    release = Release(
+        "nekobt", "[Group] Sousou no Frieren S02E01 1080p WEB-DL",
+        900_000_000, release_kind=ReleaseKind.WEB, season_number=2,
+        episode_type=EpisodeType.TV, episodes=[1], seeders=25,
+        external_ids={"raw": {"anilist_id": 182255, "media_id": "media-182255"}},
+    )
+    nekobt = FakeProvider("nekobt", [release])
+    tsukihime = SeasonTwoTsukiHime("tsukihime", [])
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
+        "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    ranked = payload["report"]["best_overall"]
+    assert len(ranked) == 1
+    assert ranked[0]["provider"] == "nekobt"
+    assert ranked[0]["resolved_episode_keys"] == [{
+        "anime_identity": "anilist:182255", "season": 2,
+        "episode_type": "TV", "episode": 1, "absolute_number": None,
+    }]
+    assert ranked[0]["provider_ids"]["episode_resolution"]["1"]["confidence"] == 1.0
+    statuses = {item["provider"]: item for item in payload["provider_status"]}
+    assert statuses["anidb"]["status"] == "OK"
+    assert "1 identity-scoped single releases" in statuses["anidb"]["warnings"][-1]
+
+
+def test_search_does_not_bind_single_release_from_conflicting_season():
+    release = Release(
+        "nekobt", "[Group] Sousou no Frieren S01E01 1080p WEB-DL",
+        900_000_000, release_kind=ReleaseKind.WEB, season_number=1,
+        episode_type=EpisodeType.TV, episodes=[1],
+        external_ids={"raw": {"anilist_id": 182255, "media_id": "media-182255"}},
+    )
+    nekobt = FakeProvider("nekobt", [release])
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(), "nekobt": nekobt,
+        "tsukihime": SeasonTwoTsukiHime("tsukihime", []),
+        "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+    assert response.status_code == 200, response.text
+    assert release.resolved_episode_keys == []
+    assert release.season_number == 1
