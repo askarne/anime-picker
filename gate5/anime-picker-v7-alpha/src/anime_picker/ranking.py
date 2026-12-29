@@ -84,11 +84,6 @@ def _positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
-def _seeders(release: Release) -> int:
-    value = release.seeders
-    return max(0, value) if isinstance(value, int) and not isinstance(value, bool) else 0
-
-
 def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, str | None]:
     if release.anime_identity != anime_identity:
         return False, "identity_missing" if release.anime_identity is None else "identity_mismatch"
@@ -225,7 +220,6 @@ def _best_rank(release: Release) -> tuple:
     return (
         seadex_rank,
         kind_rank,
-        -_seeders(release),
         release.size_bytes,
         release.title.casefold(),
         release.provider.casefold(),
@@ -245,7 +239,7 @@ def _best_explanation(release: Release) -> str:
     else:
         quality = "no verified SeaDex quality designation"
     return (
-        f"{quality}; release kind={kind}; seeders={_seeders(release)}; "
+        f"{quality}; release kind={kind}; "
         f"size_bytes={release.size_bytes}; SeaDex state={state}"
     )
 
@@ -302,8 +296,7 @@ def build_ranked_report(
         if not web:
             continue
         ordered = sorted(web, key=lambda release: (
-            release.size_bytes, -_seeders(release),
-            release.title.casefold(), release.provider.casefold(),
+            release.size_bytes, release.title.casefold(), release.provider.casefold(),
         ))
         winner = ordered[0]
         bucket_key = f"{key.season_number}:{key.episode_type.value}:{key.episode_number}"
