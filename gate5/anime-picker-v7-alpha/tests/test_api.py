@@ -499,3 +499,33 @@ def test_anirena_exact_anilist_id_verifies_identity_but_not_missing_episode_mani
         "AniList ID in provider metadata does not match the selected anime."
     )
     assert not response.json()["report"]["best_overall"]
+
+
+def test_anirena_exact_mal_crosswalk_verifies_identity_without_inventing_episode_evidence():
+    release = Release(
+        "anirena", "Sousou no Frieren S02E01 [1080p WEB]", 900_000_000,
+        release_kind=ReleaseKind.WEB, season_number=2, episodes=[1],
+        external_ids={"raw": {"mal_id": 59978}},
+    )
+    app = create_app(provider_bundle={
+        "anilist": SeasonTwoAniList(),
+        "nekobt": FakeProvider("nekobt", []),
+        "tsukihime": SeasonTwoTsukiHime("tsukihime", []),
+        "anirena": FakeProvider("anirena", [release]),
+        "seadex": FakeSeaDex(),
+    })
+    response = TestClient(app).post("/api/search", json={
+        "query": "Sousou no Frieren 2nd Season",
+        "selected_anilist_id": 182255, "season_number": 2,
+    })
+    assert response.status_code == 200, response.text
+    row = next(item for item in response.json()["unverified_releases"]
+               if item["provider"] == "anirena")
+    assert row["identity_verified"] is True
+    assert row["identity_verification_reason"] == (
+        "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."
+    )
+    assert row["episode_verification_reason"] == (
+        "No episode number or file manifest was supplied by AniRena."
+    )
+    assert response.json()["report"]["best_overall"] == []
