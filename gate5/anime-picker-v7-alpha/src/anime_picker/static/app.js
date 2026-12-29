@@ -33,9 +33,9 @@ const choices=el('section');choices.className='episode-browser';choices.append(e
 const tabs=el('div',null,'release-tabs');
 const actionBar=el('div',null,'bulk-actions');
 const magnetButton=el('button','Copy selected magnets','bulk-button');const torrentButton=el('button','Copy selected .torrent links','bulk-button secondary');const count=el('span','0 selected','meta');
-const updateCopyButtons=()=>{const values=[...selectedReleases.values()];count.textContent=values.length+' selected';megaButton.disabled=!values.some(v=>(v.release.mega_urls||[]).length);directButton.disabled=!values.some(v=>v.release.page_url||(v.release.source_urls||[]).length)};
-megaButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>v.release.mega_urls||[]))];if(urls.length)megaButton.textContent=await copyText(urls.join('\n'))?'Mega links copied ('+urls.length+')':'Copy failed'});
-directButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>[v.release.page_url,...(v.release.source_urls||[])].filter(Boolean)))];if(urls.length)directButton.textContent=await copyText(urls.join('\n'))?'Source links copied ('+urls.length+')':'Copy failed'});
+const updateCopyButtons=()=>{const values=[...selectedReleases.values()];count.textContent=values.length+' selected';magnetButton.disabled=!values.some(v=>typeof v.release.magnet==='string'&&v.release.magnet.startsWith('magnet:?'));torrentButton.disabled=!values.some(v=>typeof v.release.torrent_file_url==='string'&&v.release.torrent_file_url.length>0)};
+magnetButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].map(v=>v.release.magnet).filter(x=>typeof x==='string'&&x.startsWith('magnet:?')))];if(urls.length)magnetButton.textContent=await copyText(urls.join('\\n'))?'Magnets copied ('+urls.length+')':'Copy failed'});
+torrentButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].map(v=>v.release.torrent_file_url).filter(Boolean))];if(urls.length)torrentButton.textContent=await copyText(urls.join('\\n'))?'.torrent links copied ('+urls.length+')':'Copy failed'});
 actionBar.append(magnetButton,torrentButton,count);updateCopyButtons();choices.append(actionBar);
 const panels=el('div',null,'release-panels');
 const allChoices=r.episode_choices||[];
@@ -59,7 +59,7 @@ const describe=(x)=>{
  n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
  if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
  if(typeof x.magnet==='string'&&x.magnet.startsWith('magnet:?')){const copy=el('button','Copy magnet','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(x.magnet)?'Magnet copied':'Copy failed'});n.append(copy)}
- if(typeof x.torrent_file_url==='string'&&/^https?:\\/\\//i.test(x.torrent_file_url)){try{const u=new URL(x.torrent_file_url);if(u.hostname&&!u.username&&!u.password){const a=el('a','Download .torrent','direct-link');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
+ if(typeof x.torrent_file_url==='string'){try{const u=new URL(x.torrent_file_url);if(['http:','https:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password){const a=el('a','Download .torrent','direct-link');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
  return n;
 };
 const allVersions=ep=>[ep.smallest,...(ep.alternatives||[])].filter(Boolean);
