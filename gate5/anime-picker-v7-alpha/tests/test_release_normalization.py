@@ -216,3 +216,26 @@ def test_nekobt_native_id_generates_documented_source_page():
     assert release.page_url == "https://nekobt.to/torrents/123456"
     assert release.source_urls == ["https://nekobt.to/torrents/123456"]
     assert release.torrent_file_url == "https://nekobt.to/torrents/123456/download"
+
+def test_tsukihime_internal_id_opens_its_release_page_not_source_shortcut():
+    release = normalize_release("tsukihime", {
+        "id": 1000763732,
+        "title": "[Group] Example S02E01 WEB-DL",
+        "size": 1000,
+    })
+    assert release is not None
+    assert release.page_url == "https://tsukihime.org/view/1000763732"
+    assert release.torrent_file_url == ""
+
+
+def test_animetosho_new_internal_id_opens_release_page_separate_from_download():
+    release = normalize_release("animetosho_new", {
+        "id": 606507,
+        "title": "[Group] Example S02E01 WEB-DL",
+        "size_bytes": 1000,
+        "torrent_url": "https://feed.animetosho.net/torrent/606507",
+    })
+    assert release is not None
+    assert release.page_url == "https://animetosho.net/view/606507"
+    assert release.torrent_file_url == "https://feed.animetosho.net/torrent/606507"
+
