@@ -9,6 +9,7 @@ from .normalization import rows_from_payload, normalize_release, invalid_result
 class NekoBTProvider(HttpProvider):
     name = "nekobt"
     BASE = "https://nekobt.to/api/v1"
+    MAX_DETAIL_REQUESTS = 40
 
     async def resolve_media_id(self, anilist_id: int) -> str | None:
         """Resolve a provider-native media_id from an exact AniList ID.
@@ -155,6 +156,10 @@ class NekoBTProvider(HttpProvider):
             release.external_ids["detail_enriched"] = True
 
         if enrich_batches:
-            await asyncio.gather(*(enrich_batch(item) for item in items))
+            detail_candidates = [item for item in items if item.is_batch and not item.files]
+            detail_candidates.sort(key=lambda item: (not bool(item.info_hash), item.title.casefold()))
+            await asyncio.gather(*(enrich_batch(item) for item in detail_candidates[:self.MAX_DETAIL_REQUESTS]))
+            if len(detail_candidates) > self.MAX_DETAIL_REQUESTS:
+                warnings.append("Manifest detail request cap reached; some batch manifests remain unavailable.")
         status = ProviderStatus.PARTIAL if warnings and items else (ProviderStatus.OK if items else ProviderStatus.EMPTY)
         return ProviderResult(self.name, status, items=items, warnings=warnings)
