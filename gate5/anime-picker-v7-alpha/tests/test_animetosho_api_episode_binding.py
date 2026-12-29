@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from anime_picker.api import create_app
-from anime_picker.domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus, Release
+from anime_picker.domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus, Release, ReleaseKind
 from anime_picker.providers.anilist import AniListCandidate, AniListLookup, AniListTitle
 from anime_picker.providers.anidb import (
     AniDBAnime, AniDBEpisode, AniDBIdentityMapping, AniDBLookup,
@@ -39,7 +39,7 @@ class FakeAnimeTosho:
     async def search(self, query, **options):
         assert options["anidb_aid"] == 303
         release = Release(provider=self.name, title="[Group] Example S02E01 1080p",
-            size_bytes=1_000_000, seeders=10, episodes=[1], episode_type=EpisodeType.TV,
+            size_bytes=1_000_000, seeders=10, episodes=[1], episode_type=EpisodeType.TV, release_kind=ReleaseKind.WEB,
             external_ids={"raw": {"id": 99, "series": {"anidb_aid": 303, "anidb_eid": 777}},
                 "raw_anidb_aid": 303, "raw_anidb_eid": 777})
         return ProviderResult(self.name, ProviderStatus.OK, items=[release])
