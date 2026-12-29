@@ -174,8 +174,9 @@ class NekoBTProvider(HttpProvider):
         if enrich_batches:
             detail_candidates = [
                 item for item in items
-                if (item.is_batch or (item.season_number is not None and not item.episodes))
-                and not item.files
+                if (item.is_batch or (
+                    not item.episodes and (item.season_number is not None or bool(media_id))
+                )) and not item.files
             ]
             detail_candidates.sort(key=lambda item: (not bool(item.info_hash), item.title.casefold()))
             await asyncio.gather(*(enrich_batch(item) for item in detail_candidates[:self.MAX_DETAIL_REQUESTS]))
