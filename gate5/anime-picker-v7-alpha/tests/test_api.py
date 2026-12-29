@@ -550,3 +550,52 @@ def test_anirena_exact_mal_crosswalk_verifies_identity_without_inventing_episode
         "No episode number or file manifest was supplied by AniRena."
     )
     assert response.json()["report"]["best_overall"] == []
+
+def test_name_browser_returns_all_candidates_sorted_by_title_without_promoting_identity():
+    releases = []
+    for index in range(60):
+        provider = "nekobt" if index == 0 else "tsukihime"
+        metadata = {"raw": {"anilist_id": 101}} if index < 5 else {"raw": {}}
+        releases.append(Release(
+            provider,
+            f"Release {59 - index:02d} [Group] WEB-DL",
+            1000 + index,
+            release_kind=ReleaseKind.WEB,
+            season_number=1,
+            episodes=[1],
+            info_hash=f"{index + 1:040x}",
+            external_ids=metadata,
+        ))
+    client, _, _ = make_client(releases)
+    response = client.post("/api/search", json={
+        "query": "Example Anime",
+        "selected_anilist_id": 101,
+        "season_number": 1,
+        "limit": 100,
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    rows = payload["name_sorted_releases"]
+    assert payload["name_sorted_count"] == 60
+    assert len(rows) == 60
+    assert len(payload["unverified_releases"]) == 50
+    assert payload["unverified_count"] == 55
+    titles = [item["title"] for item in rows]
+    assert titles == sorted(titles, key=str.casefold)
+    assert sum(item["identity_verified"] for item in rows) == 5
+    assert sum(item["verification_status"] == "IDENTITY_UNVERIFIED" for item in rows) == 55
+    assert all(item["provider"] and item["page_url"] == "" for item in rows)
+    # The strict ranking remains limited to the five exact-ID candidates.
+    assert payload["report"]["diagnostics"]["eligible_candidates"] == 5
+
+
+def test_name_browser_page_and_script_are_served():
+    client, _, _ = make_client()
+    page = client.get("/names")
+    script = client.get("/static/names.js")
+    assert page.status_code == 200
+    assert "Browse releases by name" in page.text
+    assert 'src="/static/names.js" defer' in page.text
+    assert script.status_code == 200
+    assert "name_sorted_releases" in script.text
+
