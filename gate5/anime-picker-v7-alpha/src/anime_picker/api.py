@@ -314,10 +314,12 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 return {"provider": name, "status": "SKIPPED",
                         "message": "This source requires an anime ID; test it from an anime search."}
             try:
-                if isinstance(provider, AniListProvider):
+                import inspect
+                parameters = inspect.signature(search_method).parameters
+                if "per_page" in parameters:
                     # AniListProvider exposes per_page, not the torrent-provider limit argument.
                     call = search_method(query, per_page=1)
-                elif isinstance(provider, NekoBTProvider):
+                elif "max_pages" in parameters and "enrich_batches" in parameters:
                     # Keep diagnostics cheap: one page only, no batch-manifest fan-out.
                     call = search_method(query, limit=1, max_pages=1, enrich_batches=False)
                 else:
