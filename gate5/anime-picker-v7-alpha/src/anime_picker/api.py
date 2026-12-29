@@ -660,6 +660,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
 
     static_dir = Path(__file__).with_name("static")
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    @app.get("/settings", include_in_schema=False)
+    async def settings():
+        return FileResponse(static_dir / "settings.html")
     @app.get("/", include_in_schema=False)
     async def index():
         return FileResponse(static_dir / "index.html")
