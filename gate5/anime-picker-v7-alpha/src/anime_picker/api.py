@@ -589,6 +589,9 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         identity_reason=("Exact AniList ID matches the selected anime." if reported_ids == {request.selected_anilist_id} else "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."),
                         episode_reason="No episode number or file manifest was supplied by AniRena.",
                     ))
+                    # Do not let identity-only AniRena records enter ranking.
+                    # The public diagnostic retains the proven identity state.
+                    release.anime_identity = None
                 else:
                     verified.append(release)
             else:
