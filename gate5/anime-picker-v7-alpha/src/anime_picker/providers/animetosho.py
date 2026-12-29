@@ -184,7 +184,8 @@ class AnimeToshoProvider(HttpProvider):
             seeders=count("seeders"), leechers=count("leechers"), is_batch=is_batch,
             episodes=[episode] if episode is not None else list(parsed.episodes),
             info_hash=str(row.get("info_hash") or "").lower(),
-            magnet=str(row.get("magnet") or ""),
+            magnet=parsed.magnet,
+            torrent_file_url=parsed.torrent_file_url,
             page_url=str(row.get("torrent_url") or ""),
             external_ids={"raw": row, "raw_anidb_aid": aid, "raw_anidb_eid": eid},
             provider_ids={"torrent_id": row.get("id"), "anidb_aid": aid, "anidb_eid": eid})
