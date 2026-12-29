@@ -20,12 +20,39 @@ class TsukiHimeProvider(HttpProvider):
     BASE = "https://api.tsukihime.org/v1"
     MAX_DETAIL_REQUESTS = 40
 
-    async def resolve_anime_id(self, anilist_id: int) -> str | None:
-        """Resolve TsukiHime's numeric anime ID from an exact AniList ID.
+    @staticmethod
+    def _anime_record(payload: object) -> dict[str, Any] | None:
+        """Accept documented direct records and common API data envelopes."""
+        if not isinstance(payload, dict) or payload.get("error") is True:
+            return None
+        candidates = [payload]
+        for key in ("data", "anime", "result"):
+            value = payload.get(key)
+            if isinstance(value, dict):
+                candidates.insert(0, value)
+        for candidate in candidates:
+            # Some endpoints wrap the actual anime record one level deeper.
+            nested = candidate.get("anime")
+            if isinstance(nested, dict):
+                candidates.insert(0, nested)
+        for candidate in candidates:
+            if any(key in candidate for key in ("anilist", "anilist_id", "anilistId")):
+                return candidate
+        return None
 
-        The mapping response is accepted only when it confirms the requested
-        AniList ID. Failure never falls back to an unfiltered torrent search.
-        """
+    @staticmethod
+    def _positive_id(*values: object) -> int | None:
+        for value in values:
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, int) and value > 0:
+                return value
+            if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) > 0:
+                return int(value.strip())
+        return None
+
+    async def resolve_anime_id(self, anilist_id: int) -> str | None:
+        """Resolve TsukiHime's numeric anime ID from an exact AniList ID."""
         if isinstance(anilist_id, bool) or int(anilist_id) <= 0:
             return None
         try:
@@ -36,23 +63,19 @@ class TsukiHimeProvider(HttpProvider):
             payload = response.json()
         except (httpx.HTTPError, ValueError, TypeError):
             return None
-        if not isinstance(payload, dict):
+        record = self._anime_record(payload)
+        if record is None:
             return None
-        try:
-            returned_anilist = int(payload.get("anilist"))
-            provider_id = int(payload.get("id"))
-        except (TypeError, ValueError):
-            return None
-        if returned_anilist != int(anilist_id) or provider_id <= 0:
+        returned_anilist = self._positive_id(
+            record.get("anilist"), record.get("anilist_id"), record.get("anilistId")
+        )
+        provider_id = self._positive_id(record.get("id"), record.get("anime_id"))
+        if returned_anilist != int(anilist_id) or provider_id is None:
             return None
         return str(provider_id)
 
     async def resolve_anime_identity(self, anilist_id: int, mal_id: int) -> TsukiHimeAnimeIdentity | None:
-        """Resolve an exact AniList/MAL crosswalk and require its AniDB ID.
-
-        The MAL endpoint is used because its response exposes all three external
-        identifiers. No title-based fallback or partial-ID match is accepted.
-        """
+        """Resolve an exact AniList/MAL/AniDB crosswalk from TsukiHime."""
         if any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
                for value in (anilist_id, mal_id)):
             return None
@@ -64,24 +87,45 @@ class TsukiHimeProvider(HttpProvider):
             payload = response.json()
         except (httpx.HTTPError, ValueError, TypeError):
             return None
-        if not isinstance(payload, dict):
+        record = self._anime_record(payload)
+        if record is None:
             return None
-
-        def positive_id(value: object) -> int | None:
-            if isinstance(value, bool):
-                return None
-            if isinstance(value, int) and value > 0:
-                return value
-            if isinstance(value, str) and value.strip().isdigit() and int(value.strip()) > 0:
-                return int(value.strip())
-            return None
-
-        provider_id = positive_id(payload.get("id"))
-        returned_anilist = positive_id(payload.get("anilist"))
-        returned_mal = positive_id(payload.get("mal"))
-        returned_anidb = positive_id(payload.get("anidb"))
+        provider_id = self._positive_id(record.get("id"), record.get("anime_id"))
+        returned_anilist = self._positive_id(
+            record.get("anilist"), record.get("anilist_id"), record.get("anilistId")
+        )
+        returned_mal = self._positive_id(record.get("mal"), record.get("mal_id"), record.get("malId"))
+        returned_anidb = self._positive_id(record.get("anidb"), record.get("anidb_id"), record.get("anidbId"))
         if (provider_id is None or returned_anilist != anilist_id
                 or returned_mal != mal_id or returned_anidb is None):
+            return None
+        return TsukiHimeAnimeIdentity(provider_id, returned_anilist, returned_mal, returned_anidb)
+
+    async def resolve_anime_crosswalk(self, anilist_id: int, expected_mal_id: int | None = None) -> TsukiHimeAnimeIdentity | None:
+        """Resolve AniList directly when the candidate has no usable MAL crosswalk."""
+        if isinstance(anilist_id, bool) or not isinstance(anilist_id, int) or anilist_id <= 0:
+            return None
+        try:
+            response = await self.client.get(f"{self.BASE}/animes/anilist/{anilist_id}")
+            if response.status_code == 429:
+                return None
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return None
+        record = self._anime_record(payload)
+        if record is None:
+            return None
+        provider_id = self._positive_id(record.get("id"), record.get("anime_id"))
+        returned_anilist = self._positive_id(
+            record.get("anilist"), record.get("anilist_id"), record.get("anilistId")
+        )
+        returned_mal = self._positive_id(record.get("mal"), record.get("mal_id"), record.get("malId"))
+        returned_anidb = self._positive_id(record.get("anidb"), record.get("anidb_id"), record.get("anidbId"))
+        if (provider_id is None or returned_anilist != anilist_id or returned_anidb is None
+                or (expected_mal_id is not None and returned_mal != expected_mal_id)):
+            return None
+        if returned_mal is None:
             return None
         return TsukiHimeAnimeIdentity(provider_id, returned_anilist, returned_mal, returned_anidb)
 
