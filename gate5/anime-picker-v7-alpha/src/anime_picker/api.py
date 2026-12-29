@@ -299,7 +299,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     async def test_providers(request: ProviderTestRequest):
         """Run small read-only live searches against configured provider adapters."""
         query = request.query.strip()
-        excluded = {"client", "anidb"}
+        # Include ID-scoped sources such as AniDB: without an anime ID they\n        # report SKIPPED rather than disappearing from the diagnostics.\n        excluded = {"client"}
         providers = [(name, provider) for name, provider in bundle.items()
                      if name not in excluded and provider is not None]
         async def probe(name: str, provider: Any) -> dict:
