@@ -449,6 +449,8 @@ def test_public_report_never_exposes_raw_provider_payload_or_private_magnets():
         "detail_enriched": True,
     }
     item.provider_ids = {"nekobt": "123"}
+    item.magnet = "magnet:?xt=urn:btih:" + "a" * 40
+    item.torrent_file_url = "https://provider.example/files/123.torrent"
     report = build_ranked_report([item], anime_identity="anilist:1")
     public_ids = report["best_overall"][0]["provider_ids"]
     assert public_ids == {
@@ -460,7 +462,9 @@ def test_public_report_never_exposes_raw_provider_payload_or_private_magnets():
     serialized = repr(report)
     assert "private_magnet" not in serialized
     assert "do-not-expose" not in serialized
-    assert "magnet:?" not in serialized
+    assert "magnet:?xt=urn:btih:" + "a" * 40 in serialized
+    assert "magnet:?xt=urn:btih:" + "b" * 40 not in serialized
+    assert "https://provider.example/files/123.torrent" in serialized
 
 
 def test_batch_manifest_rejects_declared_file_count_mismatch():
