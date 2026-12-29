@@ -363,6 +363,15 @@ def build_ranked_report(
     return {
         "anime_identity": anime_identity,
         "episode_choices": episode_choices(eligible, anime_identity, season_number),
+        "bluray_batches": [_public(item) for item in sorted(
+            eligible_bd_batches,
+            key=lambda release: (
+                release.season_number or 0,
+                release.size_bytes,
+                release.title.casefold(),
+                release.provider.casefold(),
+            ),
+        )],
         "smallest_web_per_episode": smallest_web,
         "smallest_bluray_batch": _public(smallest_bd) if smallest_bd else None,
         "smallest_bluray_batch_by_season": smallest_bd_by_season,
