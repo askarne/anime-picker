@@ -93,6 +93,20 @@ async def test_nekobt_search_is_public_and_uses_sort_by():
     await client.aclose()
 
 @pytest.mark.asyncio
+async def test_nekobt_keeps_title_query_with_exact_media_id_scope():
+    seen = {}
+    def handler(request):
+        seen.update(dict(request.url.params))
+        return httpx.Response(200, json={"data": {"results": []}})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    result = await NekoBTProvider(client).search("Marumaru", media_id="s189513")
+    assert result.status == ProviderStatus.EMPTY
+    assert seen["query"] == "Marumaru"
+    assert seen["media_id"] == "s189513"
+    await client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_nekobt_rate_limit_preserves_retry_after():
     def handler(request): return httpx.Response(429, headers={"Retry-After": "17"})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
