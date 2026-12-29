@@ -101,8 +101,30 @@ def _title_score(query_title: str, candidate: AniListCandidate) -> tuple[float, 
     best = max(((_token_similarity(query_norm, value), raw, value)
                 for raw, value in normalized), default=(0.0, "", ""))
     similarity, raw, value = best
-    if query_norm in value or value in query_norm:
-        return 0.56, f"partial title match: {raw}"
+    query_tokens = set(query_norm.split())
+    value_tokens = set(value.split())
+    # A one-word franchise query (e.g. "Frieren") is not an exact work match:
+    # sequels, OVAs and spin-offs often repeat the franchise's English title.
+    # Keep those candidates visible, but score them below a full title match.
+    sequel_markers = re.compile(
+        r"\\b(?:season\\s*\\d+|\\d+(?:st|nd|rd|th)\\s+season|"
+        r"part\\s*\\d+|cour\\s*\\d+|second\\s+season|"
+        r"third\\s+season|final\\s+season)\\b",
+        re.IGNORECASE,
+    )
+    explicit_sequel_query = bool(sequel_markers.search(query_title))
+    if len(query_tokens) == 1 and query_tokens <= value_tokens:
+        score = 0.48
+        if sequel_markers.search(raw) and not explicit_sequel_query:
+            score -= 0.20
+            return score, f"franchise-token match; sequel marker detected: {raw}"
+        return score, f"single-token franchise match: {raw}"
+    if query_tokens <= value_tokens:
+        score = 0.56
+        if sequel_markers.search(raw) and not explicit_sequel_query:
+            score -= 0.20
+            return score, f"partial franchise match; sequel marker detected: {raw}"
+        return score, f"partial title match: {raw}"
     if similarity >= 0.5:
         return min(0.50, 0.30 + similarity * 0.20), f"title token similarity: {raw} ({similarity:.2f})"
     return 0.0, None
