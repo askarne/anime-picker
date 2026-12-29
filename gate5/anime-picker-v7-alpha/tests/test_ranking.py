@@ -553,3 +553,18 @@ def test_same_btih_merges_provider_release_kind_misclassification():
     assert len(report.releases) == 1
     assert report.releases[0].release_kind == ReleaseKind.BLURAY
     assert report.releases[0].source_providers == ["animetosho_new", "nekobt"]
+
+
+def test_diagnostics_explain_bluray_kind_and_provider_coverage():
+    bd = r("Blu-ray batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
+    bd.files = [FileEntry("S01E01.mkv", 20, season_number=1,
+        episode_type=EpisodeType.TV, episode_number=1, confidence=0.99)]
+    web = r("WEB episode", 1, 1, 10, ReleaseKind.WEB)
+    other = r("Unclassified release", 1, 2, 15, ReleaseKind.OTHER)
+    report = build_ranked_report([bd, web, other], anime_identity="anilist:1")
+    diag = report["diagnostics"]
+    assert diag["release_kind_counts"] == {"BLURAY": 1, "WEB": 1, "OTHER": 1}
+    assert diag["eligible_release_kind_counts"]["BLURAY"] == 1
+    assert diag["bluray_diagnostics"]["batch_candidates"] == 1
+    assert diag["bluray_diagnostics"]["accepted_batch_candidates"] == 1
+    assert diag["provider_release_kind_counts"]["test"]["WEB"] == 1
