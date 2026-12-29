@@ -110,6 +110,8 @@ for(const category of categories){
     const card=el('article',null,'episode-card');
     card.append(el('div',(item.season?'Season '+item.season:'Season not resolved')+' · '+(item.is_batch?'Batch pack':'Individual release'),'small-label'));
     card.append(describe({...item,is_batch:Boolean(item.is_batch)}));
+    if(item.identity_verification_reason)card.append(el('p',(item.identity_verified?'Identity verified: ':'Identity not verified: ')+item.identity_verification_reason,'small-label'));
+    if(item.episode_verification_reason)card.append(el('p','Episode mapping pending: '+item.episode_verification_reason,'alert'));
     shelf.append(card);
    }
   }
@@ -124,6 +126,6 @@ for(const category of categories){
  tabs.append(button);categoryPanels[category.kind]={panel,button};panels.append(panel);
 }
 choices.append(tabs,panels);list.append(choices);
-const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','No exact AniList ID was present; these releases are excluded from ranking.','alert'));for(const x of unverified)pending.append(el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release'))}
+const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','These releases are excluded from episode ranking until identity and episode evidence are sufficient.','alert'));for(const x of unverified){const row=el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release');if(x.identity_verification_reason)row.append(el('div',(x.identity_verified?'Identity verified: ':'Identity not verified: ')+x.identity_verification_reason,'small-label'));if(x.episode_verification_reason)row.append(el('div','Episode mapping pending: '+x.episode_verification_reason,'small-label'));pending.append(row)}}
 if(p.warnings?.length)list.append(el('div',p.warnings.join(' · '),'alert'))}
 })();
