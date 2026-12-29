@@ -14,11 +14,36 @@ $('search').addEventListener('click',async()=>{if(!selectedId)return;$('search')
 try{render(await post('/api/search',{query:$('query').value.trim(),selected_anilist_id:selectedId,season_number:$('season').value?Number($('season').value):null,limit:Number($('limit').value)}))}
 catch(e){$('search-error').textContent=e.message;show($('search-error'),true)}finally{$('search').disabled=false;$('search').textContent='Search providers'}});
 function render(p){show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length)c.append(el('div',s.warnings.join(' · '),'meta'));box.append(c)}
-const r=p.report||{},d=r.diagnostics||{};$('summary').replaceChildren(el('p',(d.input_candidates||0)+' candidates · '+(d.eligible_candidates||0)+' identity-verified and eligible.'));const list=$('ranked');list.replaceChildren(el('h3','Best overall ('+(r.best_overall||[]).length+')'));
-const choices=el('section');choices.append(el('h3','Episode choices — quality and size'));list.prepend(choices);
-const describe=(x)=>{const n=el('div',null,'release');n.append(el('strong',x.title),el('div',x.provider+' · '+x.release_kind+' · '+x.seadex_state+' · '+(x.resolution?x.resolution+'p':'resolution unknown')+' · '+(x.size_bytes/1073741824).toFixed(3)+' GiB · '+x.seeders+' seeders','meta'));if(x.file_path)n.append(el('div','Batch file: '+x.file_path,'meta'));if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}return n};
-for(const ep of r.episode_choices||[]){const c=el('div',null,'release');c.append(el('h3','Season '+(ep.season??'?')+' · '+ep.episode_type+' '+(ep.episode??ep.absolute_number)),el('p','Recommended (quality evidence first)'),describe(ep.recommended),el('p','Smallest available'),describe(ep.smallest));const details=el('details');details.append(el('summary','Other versions ('+ep.alternatives.length+')'));for(const x of ep.alternatives)details.append(describe(x));c.append(details);choices.append(c)}
-for(const x of r.best_overall||[]){const c=el('div',null,'release');c.append(el('h3',x.title));const chips=el('div');[x.provider,x.release_kind,'Season '+(x.season??'?'),x.seadex_state,x.size_bytes+' bytes',x.seeders+' seeders'].forEach(v=>chips.append(el('span',v,'chip')));c.append(chips,el('p',x.ranking_explanation||''));if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';c.append(a)}}catch(_){}}list.append(c)}
-const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','No exact AniList ID was present; these releases are excluded from ranking.','alert'));for(const x of unverified)pending.append(el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release'))}
+const r=p.report||{},d=r.diagnostics||{};$('summary').replaceChildren(el('p',(d.input_candidates||0)+' candidates · '+(d.eligible_candidates||0)+' identity-verified and eligible.'));
+const list=$('ranked');list.replaceChildren();
+const choices=el('section');choices.className='episode-browser';choices.append(el('h3','Episode releases'));
+const tabs=el('div',null,'release-tabs');const panels=el('div',null,'release-panels');
+const allChoices=r.episode_choices||[];
+const categories=[{kind:'WEB',label:'WEB',description:'Web releases, sorted by episode.'},{kind:'BLURAY',label:'BLU-RAY',description:'Blu-ray releases, sorted by episode.'}];
+const categoryPanels={};
+const describe=(x)=>{const n=el('div',null,'release version');n.append(el('strong',x.title),el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'resolution unknown')+' · '+(Number(x.size_bytes)/1073741824).toFixed(3)+' GiB · '+x.release_kind,'meta'));if(x.file_path)n.append(el('div','Batch file: '+x.file_path,'meta'));if(x.page_url){try{const u=new URL(x.page_url);if(u.protocol==='https:'){const a=el('a','Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}return n};
+for(const category of categories){
+ const rows=allChoices.filter(ep=>ep.release_kind===category.kind);
+ const panel=el('div',null,'release-category');panel.append(el('p',category.description,'meta'));
+ if(!rows.length)panel.append(el('p','No verified '+category.label+' episode releases were found.','empty-state'));
+ for(const ep of rows){
+  const card=el('article',null,'episode-card');
+  const number=ep.episode??ep.absolute_number??'?';
+  card.append(el('h4','Season '+(ep.season??'?')+' · '+ep.episode_type+' '+number));
+  card.append(el('div','Smallest file','small-label'));
+  card.append(describe(ep.smallest));
+  const details=el('details',null,'version-list');
+  details.append(el('summary','Other versions ('+ep.alternatives.length+')'));
+  if(ep.alternatives.length){for(const x of ep.alternatives)details.append(describe(x))}
+  else details.append(el('p','No other versions for this episode.','meta'));
+  card.append(details);panel.append(card);
+ }
+ const button=el('button',category.label+' ('+rows.length+')','tab-button');
+ button.type='button';button.setAttribute('aria-pressed','false');
+ button.addEventListener('click',()=>{for(const item of categories){const active=item.kind===category.kind;categoryPanels[item.kind].classList.toggle('hidden',!active);categoryPanels[item.kind].button.setAttribute('aria-pressed',String(active))}});
+ tabs.append(button);categoryPanels[category.kind]={panel,button};panels.append(panel);
+}
+choices.append(tabs,panels);list.append(choices);
+const pending=$('unverified');const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','No exact AniList ID was present; these releases are excluded from ranking.','alert'));for(const x of unverified)pending.append(el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release'))}
 if(p.warnings?.length)list.append(el('div',p.warnings.join(' · '),'alert'))}
 })();
