@@ -2,7 +2,7 @@
 import asyncio
 import os
 import httpx
-from ..domain import ProviderStatus, ProviderResult, Release, FileEntry
+from ..domain import ProviderStatus, ProviderResult, Release
 from .base import HttpProvider
 from .normalization import normalize_release
 
@@ -90,7 +90,14 @@ class AnimeToshoProvider(HttpProvider):
             if release is not None:
                 releases.append(release)
         # Fetch file manifests for a bounded number of multi-file/batch releases.
-        details = [r for r in releases if r.is_batch and r.provider_ids.get("torrent_id") is not None]
+        details = [
+            r for r in releases
+            if r.provider_ids.get("torrent_id") is not None
+            and (
+                r.is_batch
+                or (r.season_number is not None and not r.episodes)
+            )
+        ]
         # Keep provider detail traffic bounded, but cover realistic season-pack result sets.
         details.sort(key=lambda r: (not bool(r.info_hash), r.title.casefold()))
         semaphore = asyncio.Semaphore(3)
@@ -122,19 +129,22 @@ class AnimeToshoProvider(HttpProvider):
             if isinstance(data, dict):
                 raw_files = data.get("files")
                 if isinstance(raw_files, list):
-                    files = []
-                    for item in raw_files:
-                        if not isinstance(item, dict):
-                            continue
-                        name = item.get("filename") or item.get("name")
-                        if not isinstance(name, str) or not name.strip():
-                            continue
-                        size = item.get("size_bytes", item.get("size", item.get("length", 0)))
-                        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
-                            size = 0
-                        files.append(FileEntry(path=name, size_bytes=size))
-                    release.files = files
+                    detail_row = dict(release.external_ids.get("raw") or {})
+                    detail_row["files"] = raw_files
+                    normalized_manifest = normalize_release(self.name, detail_row)
+                    if normalized_manifest is None or not normalized_manifest.files:
+                        detail_warnings.append(f"Manifest response invalid for release {release.provider_ids['torrent_id']}")
+                        return
+                    release.files = normalized_manifest.files
+                    # The detail manifest, not a title keyword or file_count,
+                    # confirms a multi-video batch.
+                    release.is_batch = release.is_batch or normalized_manifest.is_batch
+                    if release.season_number is None:
+                        release.season_number = normalized_manifest.season_number
+                    if not release.episodes and normalized_manifest.episodes:
+                        release.episodes = list(normalized_manifest.episodes)
                     release.external_ids["manifest_declared_file_count"] = len(raw_files)
+                    release.external_ids["batch_classification_evidence"] = normalized_manifest.external_ids.get("batch_classification_evidence")
                     release.external_ids["detail_enriched"] = True
                 else:
                     detail_warnings.append(f"Manifest response invalid for release {release.provider_ids['torrent_id']}")
@@ -157,6 +167,7 @@ class AnimeToshoProvider(HttpProvider):
         for value in (aid, eid, episode):
             if value is not None and (type(value) is not int or value <= 0):
                 return None
+        parsed = normalize_release("animetosho_new", row)
         size = row.get("size_bytes", row.get("total_size", 0))
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             size = 0
@@ -164,10 +175,13 @@ class AnimeToshoProvider(HttpProvider):
             value = row.get(key, 0)
             return value if type(value) is int and value >= 0 else 0
         file_count = count("file_count")
-        is_batch = row.get("is_batch") is True or ("batch" in row["title"].casefold() and file_count > 1)
+        is_batch = row.get("is_batch") is True or bool(parsed and parsed.is_batch)
         return Release(provider="animetosho_new", title=row["title"], size_bytes=size,
+            release_kind=parsed.release_kind if parsed else Release.__dataclass_fields__["release_kind"].default,
+            season_number=parsed.season_number if parsed else None,
+            episode_type=parsed.episode_type if parsed else Release.__dataclass_fields__["episode_type"].default,
             seeders=count("seeders"), leechers=count("leechers"), is_batch=is_batch,
-            episodes=[episode] if episode is not None else [],
+            episodes=([episode] if episode is not None else (list(parsed.episodes) if parsed else [])),
             info_hash=str(row.get("info_hash") or "").lower(),
             magnet=str(row.get("magnet") or ""),
             page_url=str(row.get("torrent_url") or ""),
