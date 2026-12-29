@@ -4,6 +4,7 @@ import os
 import httpx
 from ..domain import ProviderStatus, ProviderResult, Release, FileEntry
 from .base import HttpProvider
+from .normalization import normalize_release
 
 class AnimeToshoProvider(HttpProvider):
     name = "animetosho_new"
@@ -172,11 +173,58 @@ class AnimeToshoProvider(HttpProvider):
             provider_ids={"torrent_id": row.get("id"), "anidb_aid": aid, "anidb_eid": eid})
 
 
-class AnimeToshoLegacyProvider:
-    """Explicit status for the retired .org service; never probes its dead feed."""
+class AnimeToshoLegacyProvider(HttpProvider):
+    """Read-only adapter for the original AnimeTosho archive feed (.org).
+
+    The old service stopped ingesting new torrents in May 2026. Its JSON feed
+    is still queried independently so archived records remain discoverable
+    while the upstream archive/feed remains reachable.
+    """
     name = "animetosho"
 
-    async def search(self, query: str, **options) -> ProviderResult:
-        return ProviderResult(self.name, ProviderStatus.DISABLED,
-            error="Legacy AnimeTosho .org is retired",
-            warnings=["The original feed stopped receiving new torrents and its feed server was retired. Use animetosho_new."])
+    async def search(self, query: str, *, limit: int = 30, **options) -> ProviderResult:
+        if not query.strip():
+            return ProviderResult(self.name, ProviderStatus.ERROR, error="Archive search query required")
+        try:
+            response = await self.client.get(
+                "https://feed.animetosho.org/json",
+                params={"q": query[:180]},
+                headers={"Accept": "application/json"},
+            )
+            if response.status_code in (404, 410):
+                return ProviderResult(
+                    self.name, ProviderStatus.DISABLED,
+                    error="Original AnimeTosho archive feed is no longer available",
+                    warnings=["Archive provider is retained; no new torrents have been ingested since 2026-05-09."],
+                )
+            if response.status_code == 429:
+                return ProviderResult(self.name, ProviderStatus.RATE_LIMITED,
+                                      retry_after_seconds=self._retry_after(response))
+            response.raise_for_status()
+            payload = response.json()
+        except httpx.HTTPStatusError as exc:
+            return ProviderResult(self.name, ProviderStatus.UNAVAILABLE,
+                                  error=f"Legacy AnimeTosho HTTP {exc.response.status_code}")
+        except (httpx.HTTPError, ValueError):
+            return ProviderResult(
+                self.name, ProviderStatus.UNAVAILABLE,
+                error="Legacy AnimeTosho archive feed could not be reached",
+                warnings=["The archived feed is separate from AnimeTosho NEW."],
+            )
+        if not isinstance(payload, list) or any(not isinstance(row, dict) for row in payload):
+            return ProviderResult(self.name, ProviderStatus.INVALID_SCHEMA,
+                                  error="Expected the legacy AnimeTosho JSON feed array")
+        releases = []
+        for row in payload[:max(1, min(int(limit) * 5, 500))]:
+            normalized = dict(row)
+            normalized.setdefault("magnet", row.get("magnet_uri"))
+            normalized.setdefault("filesize", row.get("total_size"))
+            normalized.setdefault("url", row.get("link"))
+            release = normalize_release(self.name, normalized)
+            if release is not None:
+                releases.append(release)
+        return ProviderResult(
+            self.name, ProviderStatus.OK if releases else ProviderStatus.EMPTY,
+            items=releases,
+            warnings=["Archived records only; AnimeTosho stopped ingesting new torrents in May 2026."],
+        )
