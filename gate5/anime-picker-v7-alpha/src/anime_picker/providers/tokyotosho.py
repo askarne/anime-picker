@@ -5,7 +5,8 @@ from html import unescape
 from urllib.parse import quote, urljoin, urlparse, parse_qs, urlencode, urlunparse
 import re
 import httpx
-from ..domain import ProviderStatus, ProviderResult, Release
+from ..domain import ProviderStatus, ProviderResult, Release, ReleaseKind
+from .normalization import normalize_release
 from .base import HttpProvider
 
 class _Links(HTMLParser):
@@ -76,7 +77,12 @@ class TokyoToshoProvider(HttpProvider):
                     detail_warnings = await self._enrich_details(matched[:min(limit, 30)])
                     # A listing title alone is not a usable torrent result.
                     # Keep only records whose detail page supplied a real size.
-                    verified = [item for item in matched if item.size_bytes > 0]
+                    verified = [
+                        item for item in matched
+                        if item.size_bytes > 0
+                        and item.release_kind in {ReleaseKind.WEB, ReleaseKind.BLURAY}
+                        and (item.episodes or item.season_number is not None or item.is_batch)
+                    ]
                     if verified:
                         return ProviderResult(
                             self.name, ProviderStatus.PARTIAL, verified[:limit],
@@ -149,6 +155,22 @@ class TokyoToshoProvider(HttpProvider):
             if seed_match: release.seeders = int(seed_match.group(1))
             if leech_match: release.leechers = int(leech_match.group(1))
             if page.magnets: release.magnet = page.magnets[0]
+            # Re-run the shared release classifier on the detail-page title.
+            # TokyoTosho listing entries otherwise remain OTHER and can leak
+            # non-video ZIP/artbook uploads into anime result diagnostics.
+            normalized = normalize_release(self.name, {
+                "title": release.title,
+                "size_bytes": release.size_bytes,
+                "info_hash": release.info_hash,
+                "magnet": release.magnet,
+                "page_url": release.page_url,
+            })
+            if normalized is not None:
+                release.release_kind = normalized.release_kind
+                release.season_number = normalized.season_number
+                release.episode_type = normalized.episode_type
+                release.episodes = list(normalized.episodes)
+                release.is_batch = normalized.is_batch
 
         await asyncio.gather(*(enrich(release) for release in releases))
         return warnings
