@@ -65,6 +65,22 @@ def test_bluray_batch_requires_known_matching_season_and_resolved_manifest():
     assert report["diagnostics"]["batch_rejections"]["unknown_batch_season"] == 1
 
 
+def test_verified_bluray_batch_is_exposed_as_pack_and_episode_files():
+    batch = r("complete S02 Blu-ray batch", 2, None, 30, ReleaseKind.BLURAY, batch=True)
+    batch.files = [
+        FileEntry("S02E01.mkv", 10, season_number=2, episode_type=EpisodeType.TV,
+                  episode_number=1, confidence=1.0, evidence="Episode Resolver"),
+        FileEntry("S02E02.mkv", 20, season_number=2, episode_type=EpisodeType.TV,
+                  episode_number=2, confidence=1.0, evidence="Episode Resolver"),
+    ]
+    report = build_ranked_report([batch], anime_identity="anilist:1", season_number=2)
+    assert [item["title"] for item in report["bluray_batches"]] == [
+        "complete S02 Blu-ray batch"
+    ]
+    assert [(item["episode"], item["smallest"]["size_bytes"])
+            for item in report["episode_choices"]] == [(1, 10), (2, 20)]
+
+
 def test_multiseason_batch_is_rejected():
     batch = r("mixed batch", 1, None, 20, ReleaseKind.BLURAY, batch=True)
     batch.files = [
