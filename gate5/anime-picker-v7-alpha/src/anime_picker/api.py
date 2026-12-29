@@ -155,9 +155,11 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if os.getenv("ANIME_METADATA_CROSSWALKS", "").strip() == "1":
             bundle["kitsu"] = KitsuProvider(client=client)
             bundle["aniworks"] = AniworksProvider(client=client)
-        if os.getenv("ANIRENA_BEARER_TOKEN", "").strip():
-            bundle["anirena"] = AniRenaProvider(client=client)
-        bundle["animetosho"] = AnimeToshoLegacyProvider()
+        if os.getenv("ANIRENA_API_KEY", "").strip():
+            bundle["anirena"] = AniRenaProvider(
+                client=client, api_key=os.getenv("ANIRENA_API_KEY", "").strip()
+            )
+        bundle["animetosho"] = AnimeToshoLegacyProvider(client=client)
         bundle["animetosho_new"] = AnimeToshoProvider(client=client)
         bundle["tokyotosho"] = TokyoToshoProvider(client=client)
         bundle["tokyoinsider"] = TokyoInsiderProvider(client=client)
@@ -372,7 +374,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         if nekobt_media_id:
             searchable_providers.append(bundle["nekobt"])
             nekobt_options = {"media_id": nekobt_media_id}
-            ssid = os.getenv("NEKOBT_SSID", "").strip()
+            ssid = (os.getenv("NEKOBT_API_KEY", "").strip()
+                    or os.getenv("NEKOBT_SSID", "").strip())
             if ssid:
                 nekobt_options["ssid"] = ssid
             opts["nekobt"] = nekobt_options
@@ -397,7 +400,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         # Keep their results in the unverified section until a native crosswalk exists.
         if bundle.get("anirena") is not None:
             searchable_providers.append(bundle["anirena"])
-            opts["anirena"] = {"token": os.getenv("ANIRENA_BEARER_TOKEN", "").strip()}
+            opts["anirena"] = {}
         if bundle.get("animetosho") is not None:
             searchable_providers.append(bundle["animetosho"])
         if bundle.get("animetosho_new") is not None:
