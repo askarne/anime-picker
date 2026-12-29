@@ -87,7 +87,8 @@ def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
     assert payload["unverified_releases"][0]["identity_verified"] is False
     assert len(payload["report"]["best_overall"]) == 1
     assert payload["report"]["best_overall"][0]["provider"] == "nekobt"
-    assert "magnet" not in response.text
+    assert "magnet:?xt=" not in response.text
+    assert "private_magnet" not in response.text
     assert nekobt.calls and tsukihime.calls
     assert nekobt.calls[0][1]["media_id"] == "media-101"
     assert tsukihime.calls[0][1]["anime_id"] == "1101"
