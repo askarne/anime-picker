@@ -88,7 +88,6 @@ for(const category of categories){
  }
  renderRows();
  panel.append(content);
- if(!rows.length)panel.append(el('p','No verified '+category.label+' episode releases were found.','empty-state'));
  const button=el('button',category.label+' ('+rows.length+')','tab-button');
  button.type='button';button.setAttribute('aria-pressed',String(category.kind==='WEB'));
  panel.classList.toggle('hidden',category.kind!=='WEB');
