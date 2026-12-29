@@ -174,7 +174,7 @@ class TokyoToshoProvider(HttpProvider):
             for href, title in parser.links:
                 full = urljoin(page_url, href)
                 parsed = urlparse(full)
-                if not re.search(r"(?:details|view|torrent)\.php", parsed.path, re.I): continue
+                if not re.search(r"details\.php$", parsed.path, re.I): continue
                 title = title or parse_qs(parsed.query).get("title", [""])[0]
                 if title:
                     releases.append(Release(provider="tokyotosho", title=title, size_bytes=0,
