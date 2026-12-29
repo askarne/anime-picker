@@ -28,8 +28,8 @@ DEFAULT_ENV = {
 def _ensure_local_env() -> None:
     if ENV_PATH.exists():
         return
-    content = "# Anime Picker local configuration; managed by /settings.\\n"
-    content += "".join(f"{key}={json.dumps(value)}\\n" for key, value in DEFAULT_ENV.items())
+    content = "# Anime Picker local configuration; managed by /settings.\n"
+    content += "".join(f"{key}={json.dumps(value)}\n" for key, value in DEFAULT_ENV.items())
     fd, temporary = tempfile.mkstemp(prefix=".env.", dir=PROJECT_ROOT, text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -768,7 +768,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="Unknown configuration field.")
         updates = {}
         for key, raw in payload.values.items():
-            if not isinstance(raw, str) or any(ch in raw for ch in "\\r\\n\\0"):
+            if not isinstance(raw, str) or any(ch in raw for ch in "\r\n\0"):
                 raise HTTPException(status_code=422, detail="Invalid configuration value.")
             value = raw.strip()
             if key in {"ANIDB_CLIENT_VERSION", "ANIME_PICKER_RATE_LIMIT",
@@ -782,7 +782,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         lines = ENV_PATH.read_text(encoding="utf-8").splitlines() if ENV_PATH.exists() else []
         output, written = [], set()
         for line in lines:
-            match = re.match(r"^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=", line)
+            match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", line)
             if match and match.group(1) in updates:
                 key = match.group(1)
                 if key not in written:
@@ -796,7 +796,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         fd, temporary = tempfile.mkstemp(prefix=".env.", dir=PROJECT_ROOT, text=True)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write("\\n".join(output).rstrip() + "\\n")
+                stream.write("\n".join(output).rstrip() + "\n")
             os.chmod(temporary, 0o600)
             os.replace(temporary, ENV_PATH)
         finally:
