@@ -469,7 +469,7 @@ def test_anirena_exact_anilist_id_verifies_identity_but_not_missing_episode_mani
         external_ids={"raw": {"anilist_id": 182255}},
     )
     conflicting = Release(
-        "anirena", "Sousou no Frieren - S02 [BD.1080p.AV1]", 0,
+        "anirena", "Sousou no Frieren - S02 [BD.1080p.AV1] (conflicting ID)", 0,
         release_kind=ReleaseKind.BLURAY, season_number=2,
         external_ids={"raw": {"anilist_id": 101}},
     )
