@@ -24,25 +24,26 @@ testButton.addEventListener('click',async()=>{
  }catch(error){testSummary.textContent='Test request failed: '+error.message;}
  finally{testButton.disabled=false;testButton.textContent='Test provider connections';}
 });
-form.addEventListener('submit',(event)=>{
+form.addEventListener('submit',async(event)=>{
  event.preventDefault();
+ const submit=form.querySelector('button[type="submit"]');
  try{
-  const lines=['# Anime Picker local configuration','# Generated in your browser. Keep this file private.',''];
+  const values={};
   for(const field of form.elements){
    if(!field.name)continue;
-   let value;
-   if(field.type==='checkbox')value=field.checked?'1':'0';
-   else value=safeValue(field.value);
+   const value=field.type==='checkbox'?(field.checked?'1':'0'):safeValue(field.value);
+   if(field.type==='password' && value==='')continue;
    if(field.name==='ANIDB_CLIENT_VERSION' && (!/^\d+$/.test(value)||Number(value)<1))throw new Error('AniDB client version must be a positive integer.');
    if(['ANIME_PICKER_RATE_LIMIT','ANIME_PICKER_RATE_WINDOW_SECONDS','ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS','ANIME_PICKER_SEARCH_MAX_CONCURRENCY'].includes(field.name)&&(!/^\d+$/.test(value)||Number(value)<1))throw new Error(field.name+' must be a positive integer.');
-   if(value!=='')lines.push(field.name+'='+value);
+   values[field.name]=value;
   }
-  const blob=new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'});
-  const url=URL.createObjectURL(blob),link=document.createElement('a');
-  link.href=url;link.download='.env';link.style.display='none';document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-  message.textContent='The .env file was generated in your browser. Move it into gate5/anime-picker-v7-alpha/ beside pyproject.toml, then restart Anime Picker.';
+  submit.disabled=true;submit.textContent='Saving…';message.textContent='Writing local .env…';
+  const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({values})});
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.detail||('HTTP '+response.status));
+  message.textContent=payload.message+' Blank password fields were left unchanged.';
   message.classList.add('success');
- }catch(error){message.textContent=error.message;message.classList.remove('success');}
+ }catch(error){message.textContent='Could not save settings: '+error.message;message.classList.remove('success');}
+ finally{submit.disabled=false;submit.textContent='Save settings to .env';}
 });
 })();
