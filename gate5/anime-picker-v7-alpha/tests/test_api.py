@@ -437,7 +437,7 @@ def test_search_resolves_identity_verified_nekobt_single_episode_with_anidb_meta
     assert ranked[0]["provider_ids"]["episode_resolution"]["1"]["confidence"] == 1.0
     statuses = {item["provider"]: item for item in payload["provider_status"]}
     assert statuses["anidb"]["status"] == "OK"
-    assert "1 identity-scoped single releases" in statuses["anidb"]["warnings"][-1]
+    assert "1 exact-ID single releases" in statuses["anidb"]["warnings"][-1]
 
 
 def test_search_does_not_bind_single_release_from_conflicting_season():
