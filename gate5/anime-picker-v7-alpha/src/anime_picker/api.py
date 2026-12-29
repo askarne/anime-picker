@@ -5,6 +5,9 @@ import re
 import time
 from collections import deque
 from pathlib import Path
+import json
+import tempfile
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from threading import BoundedSemaphore, Lock
 from typing import Any
@@ -13,8 +16,37 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
-# Load the project-local .env before any provider configuration reads os.environ.
-load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ENV_PATH = PROJECT_ROOT / ".env"
+DEFAULT_ENV = {
+    "ANIDB_CLIENT_NAME": "animepickerhttp", "ANIDB_CLIENT_VERSION": "1",
+    "ANIME_PICKER_ALLOWED_HOSTS": "localhost,127.0.0.1,testserver",
+    "ANIME_PICKER_RATE_LIMIT": "60", "ANIME_PICKER_RATE_WINDOW_SECONDS": "60",
+    "ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS": "4096",
+    "ANIME_PICKER_SEARCH_MAX_CONCURRENCY": "4",
+}
+def _ensure_local_env() -> None:
+    if ENV_PATH.exists():
+        return
+    content = "# Anime Picker local configuration; managed by /settings.\\n"
+    content += "".join(f"{key}={json.dumps(value)}\\n" for key, value in DEFAULT_ENV.items())
+    fd, temporary = tempfile.mkstemp(prefix=".env.", dir=PROJECT_ROOT, text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, ENV_PATH)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+_ensure_local_env()
+load_dotenv(ENV_PATH, override=False)
+
+SETTINGS_KEYS = set(DEFAULT_ENV) | {"NEKOBT_API_KEY", "MAL_CLIENT_ID", "ANIRENA_API_KEY",
+    "JIKAN_EPISODE_METADATA", "TENRAI_EPISODE_METADATA", "ANIME_METADATA_CROSSWALKS"}
+class SettingsSaveRequest(BaseModel):
+    values: dict[str, str]
+
 
 from .domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus
 from .episode_resolver import EpisodeBinding, EpisodeQuery, EpisodeResolver
@@ -698,6 +730,53 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
 
     static_dir = Path(__file__).with_name("static")
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    @app.post("/api/settings")
+    async def save_settings(request: Request, payload: SettingsSaveRequest):
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            raise HTTPException(status_code=403, detail="Settings must be saved from this local page.")
+        unknown = set(payload.values) - SETTINGS_KEYS
+        if unknown:
+            raise HTTPException(status_code=400, detail="Unknown configuration field.")
+        updates = {}
+        for key, raw in payload.values.items():
+            if not isinstance(raw, str) or any(ch in raw for ch in "\\r\\n\\0"):
+                raise HTTPException(status_code=422, detail="Invalid configuration value.")
+            value = raw.strip()
+            if key in {"ANIDB_CLIENT_VERSION", "ANIME_PICKER_RATE_LIMIT",
+                "ANIME_PICKER_RATE_WINDOW_SECONDS", "ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS",
+                "ANIME_PICKER_SEARCH_MAX_CONCURRENCY"} and (not value.isdigit() or int(value) < 1):
+                raise HTTPException(status_code=422, detail=f"{key} must be a positive integer.")
+            if key in {"JIKAN_EPISODE_METADATA", "TENRAI_EPISODE_METADATA",
+                "ANIME_METADATA_CROSSWALKS"} and value not in {"0", "1"}:
+                raise HTTPException(status_code=422, detail=f"{key} must be 0 or 1.")
+            updates[key] = value
+        lines = ENV_PATH.read_text(encoding="utf-8").splitlines() if ENV_PATH.exists() else []
+        output, written = [], set()
+        for line in lines:
+            match = re.match(r"^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=", line)
+            if match and match.group(1) in updates:
+                key = match.group(1)
+                if key not in written:
+                    output.append(f"{key}={json.dumps(updates[key], ensure_ascii=False)}")
+                    written.add(key)
+            else:
+                output.append(line)
+        for key, value in updates.items():
+            if key not in written:
+                output.append(f"{key}={json.dumps(value, ensure_ascii=False)}")
+        fd, temporary = tempfile.mkstemp(prefix=".env.", dir=PROJECT_ROOT, text=True)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write("\\n".join(output).rstrip() + "\\n")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, ENV_PATH)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        return {"saved": True, "restart_required": True,
+            "message": "Saved to local .env. Restart Anime Picker to apply changes."}
+
     @app.get("/settings", include_in_schema=False)
     async def settings():
         return FileResponse(static_dir / "settings.html")
