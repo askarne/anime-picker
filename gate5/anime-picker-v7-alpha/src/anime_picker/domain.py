@@ -89,7 +89,6 @@ class Release:
     leechers: int = 0
     info_hash: str = ""
     magnet: str = ""
-    torrent_file_url: str = ""
     page_url: str = ""
     group: str = ""
     seadex_state: SeaDexState = SeaDexState.NONE
@@ -99,6 +98,7 @@ class Release:
     source_urls: list[str] = field(default_factory=list)
     provider_ids: dict[str, Any] = field(default_factory=dict)
     resolved_episode_keys: list[EpisodeKey] = field(default_factory=list)
+    torrent_file_url: str = ""
 
     def episode_key(self, episode_number: int, *, absolute_number: int | None = None) -> EpisodeKey | None:
         if not self.anime_identity:
