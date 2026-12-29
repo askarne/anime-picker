@@ -95,7 +95,9 @@ def test_search_only_ranks_exact_matching_anilist_identity_and_redacts_magnet():
     assert nekobt.resolution_calls == [("media", 101)]
     assert tsukihime.resolution_calls == [("anime", 101)]
 
-def test_provider_options_are_isolated():
+def test_provider_options_are_isolated(monkeypatch):
+    monkeypatch.delenv("NEKOBT_API_KEY", raising=False)
+    monkeypatch.delenv("NEKOBT_SSID", raising=False)
     client, nekobt, tsukihime = make_client([])
     response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
     assert response.status_code == 200
