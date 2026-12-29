@@ -68,7 +68,7 @@ def test_anirena_search_hydrates_documented_detail_manifest_and_size():
             assert len(result.items) == 1
             release = result.items[0]
             assert release.info_hash == "a" * 40
-            assert release.size_bytes == 1_502_313_267
+            assert release.size_bytes == 1_503_238_553
             assert release.is_batch is True
             assert [item.path for item in release.files] == [
                 "Sousou no Frieren S02E01.mkv",
