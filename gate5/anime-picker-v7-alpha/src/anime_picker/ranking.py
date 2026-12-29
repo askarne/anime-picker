@@ -33,6 +33,24 @@ def _public_provider_ids(release: Release) -> dict:
     return {**safe_external, **dict(release.provider_ids)}
 
 
+
+def _mega_urls(value) -> list[str]:
+    """Expose only MEGA share URLs explicitly present in provider metadata."""
+    import re
+    found = set()
+    pattern = re.compile(r"https?://(?:www[.])?(?:mega[.]nz|mega[.]co[.]nz)/[^ ]+", re.IGNORECASE)
+    def visit(item, depth=0):
+        if depth > 8 or len(found) >= 20: return
+        if isinstance(item, str):
+            found.update(match.rstrip(".,);]\\\"'}") for match in pattern.findall(item))
+        elif isinstance(item, dict):
+            for child in item.values(): visit(child, depth + 1)
+        elif isinstance(item, (list, tuple)):
+            for child in item: visit(child, depth + 1)
+    visit(value)
+    return sorted(found)
+
+
 def _public(release: Release, *, explanation: str | None = None) -> dict:
     result = {
         "provider": release.provider,
@@ -47,6 +65,7 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "info_hash": release.info_hash,
         "page_url": release.page_url,
         "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
+        "mega_urls": _mega_urls([release.page_url, release.source_urls, release.external_ids]),
         "provider_ids": _public_provider_ids(release),
         "is_batch": release.is_batch,
         "resolved_episode_keys": [
