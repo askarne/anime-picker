@@ -110,6 +110,25 @@ def normalize_file_entry(value: Any) -> FileEntry:
     )
 
 
+
+def _http_download_url(value: Any) -> str:
+    """Accept only explicit public HTTP(S) download URLs without embedded credentials."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    candidate = value.strip()
+    try:
+        parsed = urlparse(candidate)
+    except ValueError:
+        return ""
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return ""
+    if parsed.username is not None or parsed.password is not None:
+        return ""
+    if any(ord(char) < 32 for char in candidate):
+        return ""
+    return candidate
+
+
 def normalize_release(provider: str, row: dict) -> Release | None:
     title = str(row.get("title") or row.get("name") or "").strip()
     if not title: return None
@@ -149,13 +168,16 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         return 0
     tid = row.get("id")
     page_url = str(row.get("url") or row.get("page_url") or "")
+    torrent_file_url = _http_download_url(next((row.get(key) for key in (
+        "torrent_file_url", "torrent_download_url", "download_url", "download_link", "torrent_file"
+    ) if row.get(key)), ""))
     group = row.get("group")
     if isinstance(group, dict): group = group.get("name")
     files = [normalize_file_entry(item) for item in raw_files] if isinstance(raw_files, list) else []
     return Release(provider=provider, title=title, size_bytes=size, release_kind=parsed.release_kind,
         season_number=parsed.season_number, episode_type=parsed.episode_type, episodes=list(parsed.episodes),
         is_batch=parsed.is_batch, seeders=nonnegative_int(row.get("seeders")), leechers=nonnegative_int(row.get("leechers")),
-        info_hash=info_hash, magnet=magnet, page_url=page_url, files=files,
+        info_hash=info_hash, magnet=magnet, torrent_file_url=torrent_file_url, page_url=page_url, files=files,
         group=str(group or row.get("group_name") or ""),
         source_providers=[provider], source_urls=[page_url] if page_url else [],
         provider_ids={provider: str(tid)} if tid is not None else {},
