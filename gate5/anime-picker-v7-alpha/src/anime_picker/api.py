@@ -675,7 +675,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     anidb_warnings.extend(list(anidb_lookup.warnings))
                     anidb_warnings.append(
                         f"Episode resolver mapped {resolved_files} batch files across {len(batch_releases)} verified manifests "
-                        f"and {resolved_single_releases} identity-scoped single releases."
+                        f"and {resolved_single_releases} exact-ID single releases (including identity-scoped number/type matches)."
                     )
                     anidb_result = ProviderResult(
                         "anidb", ProviderStatus.OK, warnings=anidb_warnings,
