@@ -36,7 +36,7 @@ const megaButton=el('button','Copy selected Mega links','bulk-button');const dir
 const updateCopyButtons=()=>{const values=[...selectedReleases.values()];count.textContent=values.length+' selected';megaButton.disabled=!values.some(v=>(v.release.mega_urls||[]).length);directButton.disabled=!values.some(v=>v.release.page_url||(v.release.source_urls||[]).length)};
 megaButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>v.release.mega_urls||[]))];if(urls.length)megaButton.textContent=await copyText(urls.join('\\n'))?'Mega links copied ('+urls.length+')':'Copy failed'});
 directButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>[v.release.page_url,...(v.release.source_urls||[])].filter(Boolean)))];if(urls.length)directButton.textContent=await copyText(urls.join('\\n'))?'Source links copied ('+urls.length+')':'Copy failed'});
-actionBar.append(megaButton,directButton,count);choices.append(actionBar);
+actionBar.append(megaButton,directButton,count);updateCopyButtons();choices.append(actionBar);
 const panels=el('div',null,'release-panels');
 const allChoices=r.episode_choices||[];
 const categories=[{kind:'WEB',label:'WEB',description:'Web releases, sorted by episode.'},{kind:'BLURAY',label:'BLU-RAY',description:'Blu-ray releases, sorted by episode.'}];
