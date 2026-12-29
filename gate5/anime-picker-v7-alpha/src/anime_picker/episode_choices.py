@@ -12,7 +12,7 @@ def episode_choices(releases, anime_identity, season_number=None):
     """Input must already be deduplicated and identity-verified by ranking."""
     pools = defaultdict(list)
     for r in releases:
-        if r.anime_identity != anime_identity:
+        if r.anime_identity != anime_identity or r.release_kind not in {ReleaseKind.WEB, ReleaseKind.BLURAY}:
             continue
         if r.is_batch:
             entries = [(EpisodeKey(anime_identity, f.season_number, f.episode_type,
@@ -29,10 +29,19 @@ def episode_choices(releases, anime_identity, season_number=None):
                 or (season_number is not None and key.season_number != season_number)
                 or not key.resolved or not isinstance(size, int) or isinstance(size, bool) or size <= 0):
                 continue
-            pools[key].append((r, size, path))
+            pools[(key, r.release_kind)].append((r, size, path))
     result = []
     quality = {SeaDexState.BEST: 0, SeaDexState.ALT: 1, SeaDexState.NONE: 2, SeaDexState.UNMUXED: 3}
-    for key, rows in sorted(pools.items(), key=lambda x: (x[0].season_number or 0, x[0].episode_type.value, x[0].episode_number or 0, x[0].absolute_number or 0)):
+    for (key, release_kind), rows in sorted(
+        pools.items(),
+        key=lambda x: (
+            x[0][0].season_number or 0,
+            0 if x[0][1] == ReleaseKind.WEB else 1,
+            x[0][0].episode_type.value,
+            x[0][0].episode_number or 0,
+            x[0][0].absolute_number or 0,
+        ),
+    ):
         def tier(row):
             r = row[0]
             return (quality[r.seadex_state], -(resolution(r.title) or 0))
@@ -47,11 +56,15 @@ def episode_choices(releases, anime_identity, season_number=None):
                     "torrent_size_bytes": r.size_bytes, "file_path": path, "is_batch": r.is_batch,
                     "release_kind": r.release_kind.value, "seadex_state": r.seadex_state.value,
                     "resolution": resolution(r.title)}
+        smallest = min(ordered, key=lambda row: (row[1], order(row)))
         result.append({"season": key.season_number, "episode_type": key.episode_type.value,
                        "episode": key.episode_number, "absolute_number": key.absolute_number,
+                       "release_kind": release_kind.value,
+                       "smallest": public(smallest),
+                       "alternatives": [public(row) for row in sorted(
+                           (row for row in rows if row is not smallest), key=order
+                       )],
                        "recommended": public(ordered[0]),
-                       "alternatives": [public(row) for row in ordered[1:]],
-                       "smallest": public(min(ordered, key=lambda row: (row[1], order(row)))),
                        "smallest_in_top_quality_tier": public(min((row for row in ordered if tier(row) == tier(ordered[0])), key=order)),
-                       "quality_rule": "SeaDex BEST > ALT > unverified > UNMUXED; then known resolution; then bytes. Resolution is a heuristic, not proof of quality."})
+                       "quality_rule": "Versions are separated by WEB and BLURAY. The displayed default is the smallest file by bytes; alternatives remain available in the expandable list. Quality evidence is retained separately."})
     return result
