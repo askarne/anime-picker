@@ -27,6 +27,13 @@ PY
 
 mkdir -p "$RUN_DIR"
 
+# Bootstrap a local, ignored .env file from the safe template when missing.
+if [[ ! -f "$ROOT/.env" && -f "$ROOT/.env.example" ]]; then
+  cp "$ROOT/.env.example" "$ROOT/.env"
+  chmod 600 "$ROOT/.env"
+  echo "Created .env from .env.example. Add your provider keys at /settings or edit .env."
+fi
+
 if [[ -f "$PID_FILE" ]]; then
   old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
   if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
