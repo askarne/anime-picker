@@ -214,6 +214,12 @@ def normalize_release(provider: str, row: dict) -> Release | None:
         if provider == "nekobt":
             # nekoBT's documented torrent links use /torrents/{torrent_id}.
             source_candidates.append(f"https://nekobt.to/torrents/{native_id}")
+        elif provider == "tsukihime":
+            # TsukiHime's browser release page uses its internal torrent ID.
+            source_candidates.append(f"https://tsukihime.org/view/{native_id}")
+        elif provider == "animetosho_new":
+            # AnimeTosho NEW's public release detail route.
+            source_candidates.append(f"https://animetosho.net/view/{native_id}")
     source_urls = []
     for candidate in source_candidates:
         safe_url = _http_page_url(candidate, torrent_file_url)
