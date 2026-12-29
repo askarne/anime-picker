@@ -77,7 +77,7 @@ def episode_choices(releases, anime_identity, season_number=None):
                     "info_hash": r.info_hash, "size_bytes": size,
                     "torrent_size_bytes": r.size_bytes, "file_path": path, "is_batch": r.is_batch,
                     "release_kind": r.release_kind.value, "seadex_state": r.seadex_state.value,
-                    "resolution": resolution(r.title), "mega_urls": _mega_urls([r.page_url, r.source_urls, r.external_ids])}
+                    "resolution": resolution(r.title)}
         smallest = min(ordered, key=lambda row: (row[1], order(row)))
         result.append({"season": key.season_number, "episode_type": key.episode_type.value,
                        "episode": key.episode_number, "absolute_number": key.absolute_number,
