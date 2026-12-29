@@ -43,7 +43,6 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "episode_type": release.episode_type.value,
         "episodes": list(release.episodes),
         "size_bytes": release.size_bytes,
-        "seeders": release.seeders,
         "seadex_state": release.seadex_state.value,
         "info_hash": release.info_hash,
         "page_url": release.page_url,
