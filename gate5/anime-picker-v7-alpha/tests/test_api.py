@@ -41,7 +41,7 @@ def make_client(releases=None):
     nekobt, tsukihime = FakeProvider("nekobt", rows[:1]), FakeProvider("tsukihime", rows[1:])
     app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
         "tsukihime": tsukihime, "seadex": FakeSeaDex()})
-    return TestClient(app), nekobt, tsukihime
+    return TestClient(app, base_url="http://localhost"), nekobt, tsukihime
 
 def test_anilist_id_extraction_recurses_through_nested_arrays():
     from anime_picker.api import _anilist_ids
@@ -118,7 +118,7 @@ def test_search_fails_closed_when_provider_identity_mapping_is_unavailable():
     nekobt, tsukihime = NoResolver("nekobt"), NoResolver("tsukihime")
     app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
         "tsukihime": tsukihime, "seadex": FakeSeaDex()})
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Example Anime", "selected_anilist_id": 101
     })
     assert response.status_code == 200
@@ -172,7 +172,7 @@ def test_search_surfaces_anilist_rate_limit_as_service_unavailable():
     app = create_app(provider_bundle={"anilist": UnavailableAniList(),
         "nekobt": FakeProvider("nekobt", []), "tsukihime": FakeProvider("tsukihime", []),
         "seadex": FakeSeaDex()})
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
     assert response.status_code == 503
     assert response.json()["detail"]["status"] == "RATE_LIMITED"
@@ -195,7 +195,7 @@ def test_search_applies_seadex_only_by_exact_btih_after_identity_confirmation():
     nekobt = FakeProvider("nekobt", [release])
     app = create_app(provider_bundle={"anilist": FakeAniList(), "nekobt": nekobt,
         "tsukihime": FakeProvider("tsukihime", []), "seadex": CuratedSeaDex()})
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     response = client.post("/api/search", json={"query": "Example Anime", "selected_anilist_id": 101})
     assert response.status_code == 200
     assert response.json()["report"]["best_overall"][0]["seadex_state"] == "BEST"
@@ -292,7 +292,7 @@ def test_search_concurrency_is_bounded_and_returns_retry_after(monkeypatch):
         "tsukihime": SlowProvider("tsukihime"),
         "seadex": FakeSeaDex(),
     })
-    first_client, second_client = TestClient(app), TestClient(app)
+    first_client, second_client = TestClient(app, base_url="http://localhost"), TestClient(app, base_url="http://localhost")
     payload = {"query": "Example Anime", "selected_anilist_id": 101}
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -353,7 +353,7 @@ def test_search_connects_exact_tsukihime_anidb_crosswalk_to_live_batch_episode_r
         "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
         "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
@@ -393,7 +393,7 @@ def test_search_resolves_title_without_batch_keyword_and_returns_file_outcomes()
         "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
         "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
@@ -422,7 +422,7 @@ def test_search_resolves_identity_verified_nekobt_single_episode_with_anidb_meta
         "anilist": SeasonTwoAniList(), "nekobt": nekobt, "tsukihime": tsukihime,
         "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
@@ -454,7 +454,7 @@ def test_search_does_not_bind_single_release_from_conflicting_season():
         "tsukihime": SeasonTwoTsukiHime("tsukihime", []),
         "seadex": FakeSeaDex(), "anidb": SeasonTwoAniDB(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
@@ -482,7 +482,7 @@ def test_anirena_exact_anilist_id_verifies_identity_but_not_missing_episode_mani
         "anirena": anirena,
         "seadex": FakeSeaDex(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
@@ -515,7 +515,7 @@ def test_anirena_exact_mal_crosswalk_verifies_identity_without_inventing_episode
         "anirena": FakeProvider("anirena", [release]),
         "seadex": FakeSeaDex(),
     })
-    response = TestClient(app).post("/api/search", json={
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
         "query": "Sousou no Frieren 2nd Season",
         "selected_anilist_id": 182255, "season_number": 2,
     })
