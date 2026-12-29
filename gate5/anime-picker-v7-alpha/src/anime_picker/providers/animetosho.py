@@ -10,7 +10,7 @@ class AnimeToshoProvider(HttpProvider):
     name = "animetosho_new"
     BASE = "https://feed.animetosho.net"
     MAX_PAGES = 5
-    MAX_DETAIL_REQUESTS = 3
+    MAX_DETAIL_REQUESTS = 30
 
     async def _json(self, url, *, params=None):
         response = await self.client.get(url, params=params,
@@ -91,6 +91,8 @@ class AnimeToshoProvider(HttpProvider):
                 releases.append(release)
         # Fetch file manifests for a bounded number of multi-file/batch releases.
         details = [r for r in releases if r.is_batch and r.provider_ids.get("torrent_id") is not None]
+        # Keep provider detail traffic bounded, but cover realistic season-pack result sets.
+        details.sort(key=lambda r: (not bool(r.info_hash), r.title.casefold()))
         semaphore = asyncio.Semaphore(3)
         detail_warnings = []
         async def enrich(release):
