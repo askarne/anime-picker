@@ -28,6 +28,20 @@ try{render(await post('/api/search',{query:$('query').value.trim(),selected_anil
 catch(e){$('search-error').textContent=e.message;show($('search-error'),true)}finally{$('search').disabled=false;$('search').textContent='Search providers'}});
 function render(p){selectedReleases.clear();show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length){const details=el('details',null,'diagnostic-details');details.append(el('summary','Warnings ('+s.warnings.length+')'));details.append(el('div',s.warnings.join(' · '),'meta'));c.append(details)}box.append(c)}
 const r=p.report||{},d=r.diagnostics||{};$('summary').replaceChildren(el('p',(d.input_candidates||0)+' candidates · '+(d.eligible_candidates||0)+' identity-verified and eligible.'));
+const kindDiag=el('details',null,'diagnostic-details global-diagnostics');
+kindDiag.append(el('summary','Release classification & Blu-ray diagnostics'));
+const kindCounts=d.release_kind_counts||{},eligibleKinds=d.eligible_release_kind_counts||{};
+kindDiag.append(el('div','After deduplication — WEB: '+(kindCounts.WEB||0)+' · BLU-RAY: '+(kindCounts.BLURAY||0)+' · OTHER: '+(kindCounts.OTHER||0),'meta'));
+kindDiag.append(el('div','Identity/metadata eligible — WEB: '+(eligibleKinds.WEB||0)+' · BLU-RAY: '+(eligibleKinds.BLURAY||0)+' · OTHER: '+(eligibleKinds.OTHER||0),'meta'));
+const bd=d.bluray_diagnostics||{};
+kindDiag.append(el('div','Blu-ray: '+(bd.received_after_deduplication||0)+' received · '+(bd.eligible_identity_and_metadata||0)+' eligible · '+(bd.eligible_non_batch_releases||0)+' individual · '+(bd.batch_candidates||0)+' batch candidates · '+(bd.accepted_batch_candidates||0)+' accepted packs','meta'));
+const bdReasons=bd.batch_rejections||{};
+if(Object.keys(bdReasons).length)kindDiag.append(el('div','Blu-ray pack exclusions: '+Object.entries(bdReasons).map(([k,v])=>k+' ('+v+')').join(' · '),'alert'));
+const sourceKinds=d.provider_release_kind_counts||{};
+for(const [provider,counts] of Object.entries(sourceKinds)){
+ kindDiag.append(el('div',provider+' — WEB '+(counts.WEB||0)+' · BLU-RAY '+(counts.BLURAY||0)+' · OTHER '+(counts.OTHER||0),'meta'));
+}
+$('summary').append(kindDiag);
 const list=$('ranked');list.replaceChildren();
 const choices=el('section');choices.className='episode-browser';choices.append(el('h3','Episode releases'));
 const tabs=el('div',null,'release-tabs');
