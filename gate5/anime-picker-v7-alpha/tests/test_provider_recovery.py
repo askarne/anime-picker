@@ -58,7 +58,7 @@ def test_provider_diagnostics_use_provider_specific_search_contracts():
             raise AssertionError("title-only SeaDex probe must not run")
 
     app = create_app(provider_bundle={"anilist": AniList(), "nekobt": Neko(), "seadex": SeaDex()})
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         response = client.post("/api/providers/test", json={"query": "Example Anime"})
     assert response.status_code == 200
     rows = {row["provider"]: row for row in response.json()["results"]}
