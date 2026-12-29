@@ -89,6 +89,7 @@ class Release:
     leechers: int = 0
     info_hash: str = ""
     magnet: str = ""
+    torrent_file_url: str = ""
     page_url: str = ""
     group: str = ""
     seadex_state: SeaDexState = SeaDexState.NONE
