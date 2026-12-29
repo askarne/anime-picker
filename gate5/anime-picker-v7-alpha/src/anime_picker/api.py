@@ -188,8 +188,6 @@ def _public_release(r: Any, *, identity_verified: bool = False,
         "season": r.season_number, "episode_type": r.episode_type.value, "episodes": list(r.episodes),
         "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
         "page_url": r.page_url if r.page_url.startswith("https://") else "",
-        "magnet": r.magnet if isinstance(r.magnet, str) and r.magnet.startswith("magnet:?") else "",
-        "torrent_file_url": r.torrent_file_url if isinstance(r.torrent_file_url, str) and r.torrent_file_url.startswith(("https://", "http://")) else "",
         "identity_verified": identity_verified,
         "identity_verification_reason": identity_reason,
         "episode_verification_reason": episode_reason}
