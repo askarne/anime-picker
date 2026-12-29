@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Provider Settings · Anime Picker</title><link rel="stylesheet" href="/static/app.css"></head><body><main>
-<header><div class="eyebrow">ANIME PICKER · CONFIGURATION</div><h1>Provider Settings</h1><p>Enter your provider credentials locally and download a ready-to-use .env file. Secrets are not sent to the Anime Picker server or GitHub.</p><nav><a href="/">← Back to anime search</a></nav></header>
+<header><div class="eyebrow">ANIME PICKER · CONFIGURATION</div><h1>Provider Settings</h1><p>Configure providers here. Changes are saved directly to the local .env file on this machine, never to GitHub.</p><nav><a href="/">← Back to anime search</a></nav></header>
 <form id="settings-form" class="panel" autocomplete="off">
 <h2>01 / Metadata providers</h2>
 <div class="settings-grid">
@@ -32,8 +32,8 @@
 <div><label for="clients">Maximum rate-limit clients</label><input id="clients" name="ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS" type="number" min="1" value="4096"></div>
 <div><label for="concurrency">Maximum concurrent searches</label><input id="concurrency" name="ANIME_PICKER_SEARCH_MAX_CONCURRENCY" type="number" min="1" value="4"></div>
 </div>
-<div class="actions"><button type="submit">Download .env configuration</button><a href="/">Cancel</a></div>
-<p id="settings-message" class="notice" role="status" aria-live="polite">Nothing is saved automatically. Download the file, then place it in the project folder beside pyproject.toml as .env.</p>
+<div class="actions"><button type="submit">Save settings to .env</button><a href="/">Cancel</a></div>
+<p id="settings-message" class="notice" role="status" aria-live="polite">Changes are written to .env when you click Save. Leave password fields blank to preserve their existing saved values.</p>
 </form>
-<footer class="muted">Security: this page does not use localStorage, cookies, analytics, or network requests to transmit the entered credentials. Keep the downloaded .env file private and never commit it.</footer>
+<footer class="muted">Security: credentials are sent only to this local Anime Picker instance and stored in its ignored .env file with owner-only permissions. Never commit .env.</footer>
 </main><script src="/static/settings.js" defer></script></body></html>
