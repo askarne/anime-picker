@@ -51,15 +51,20 @@ const formatSize=(raw)=>{
 };
 const describe=(x)=>{
  const n=el('div',null,'release version');
- const page=[x.page_url,...(x.source_urls||[])].find(link=>{try{const u=new URL(link);return ['http:','https:'].includes(u.protocol)&&!!u.hostname}catch(_){return false}});
+ const validHttp=(value)=>{try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password?u.href:''}catch(_){return ''}};
+ const torrentUrl=validHttp(x.torrent_file_url);
+ // A release title must lead to the provider's release page, never to the .torrent download.
+ const page=[x.page_url,...(x.source_urls||[])].map(validHttp).find(link=>link&&link!==torrentUrl&&!/\\.torrent(?:$|[?#])/i.test(link));
  const title=el(page?'a':'strong',x.title||'Untitled release','release-title-link');
- if(page){title.href=page;title.target='_blank';title.rel='noopener noreferrer'}
+ if(page){title.href=page;title.target='_blank';title.rel='noopener noreferrer';title.title='Open original release page'}
  n.append(title);
  const kind=x.is_batch?'Batch pack':'Individual release';
  n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
  if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
- if(typeof x.magnet==='string'&&x.magnet.startsWith('magnet:?')){const copy=el('button','Copy magnet','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(x.magnet)?'Magnet copied':'Copy failed'});n.append(copy)}
- if(typeof x.torrent_file_url==='string'){try{const u=new URL(x.torrent_file_url);if(['http:','https:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password){const a=el('a','Download .torrent','direct-link');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
+ const actions=el('div',null,'release-link-actions');
+ if(typeof x.magnet==='string'&&x.magnet.startsWith('magnet:?')){const copy=el('button','Copy magnet','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(x.magnet)?'Magnet copied':'Copy failed'});actions.append(copy)}
+ if(torrentUrl){const a=el('a','Download torrent','mini-button torrent-download');a.href=torrentUrl;a.target='_blank';a.rel='noopener noreferrer';a.title='Download the .torrent file';actions.append(a)}
+ if(actions.childNodes.length)n.append(actions);
  return n;
 };
 const allVersions=ep=>[ep.smallest,...(ep.alternatives||[])].filter(Boolean);
