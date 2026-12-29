@@ -167,7 +167,13 @@ class AnimeToshoProvider(HttpProvider):
         for value in (aid, eid, episode):
             if value is not None and (type(value) is not int or value <= 0):
                 return None
-        parsed = normalize_release("animetosho_new", row)
+        # AnimeTosho NEW's torrent_url is the downloadable .torrent endpoint,
+        # not the human-facing release page. Keep it in the download field so
+        # normalize_release cannot mistake it for the source page.
+        normalized_row = dict(row)
+        if row.get("torrent_url"):
+            normalized_row["torrent_file_url"] = row["torrent_url"]
+        parsed = normalize_release("animetosho_new", normalized_row)
         if parsed is None:
             return None
         size = row.get("size_bytes", row.get("total_size", 0))
@@ -186,7 +192,8 @@ class AnimeToshoProvider(HttpProvider):
             info_hash=str(row.get("info_hash") or "").lower(),
             magnet=parsed.magnet,
             torrent_file_url=parsed.torrent_file_url,
-            page_url=str(row.get("torrent_url") or ""),
+            page_url=parsed.page_url,
+            source_urls=list(parsed.source_urls),
             external_ids={"raw": row, "raw_anidb_aid": aid, "raw_anidb_eid": eid},
             provider_ids={"torrent_id": row.get("id"), "anidb_aid": aid, "anidb_eid": eid})
 
