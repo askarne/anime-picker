@@ -20,6 +20,10 @@ async def test_anirena_exchanges_api_key_then_uses_documented_search_contract():
             assert req.method == "POST"
             assert req.headers["Authorization"] == "ApiKey permanent-key"
             return httpx.Response(200, json={"token": "short-lived-token", "expires_in": 3600})
+        if req.method == "GET":
+            assert req.url.path.endswith("/torrent/x")
+            assert req.headers["Authorization"] == "Bearer short-lived-token"
+            return httpx.Response(200, json={"id": "x", "title": "Example", "size_bytes": 1234, "files": []})
         assert req.method == "POST"
         assert req.headers["Authorization"] == "Bearer short-lived-token"
         assert req.url.path.endswith("/torrents/search")
@@ -33,4 +37,4 @@ async def test_anirena_exchanges_api_key_then_uses_documented_search_contract():
     assert result.status == ProviderStatus.OK
     assert result.items[0].anime_identity is None
     assert result.items[0].size_bytes == 1234
-    assert [item[1].rsplit("/", 1)[-1] for item in seen] == ["token", "search"]
+    assert [item[1].rsplit("/", 1)[-1] for item in seen] == ["token", "search", "x"]
