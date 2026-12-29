@@ -44,6 +44,9 @@ class SearchRequest(BaseModel):
     season_number: int | None = Field(default=None, ge=1, le=99)
     limit: int = Field(default=30, ge=1, le=100)
 
+class ProviderTestRequest(BaseModel):
+    query: str = Field(default="Frieren", min_length=2, max_length=80)
+
 def _candidate(item: Any, score: float | None = None, reasons=()) -> dict:
     t = item.title
     result = {"anilist_id": item.anilist_id, "title": {"romaji": t.romaji, "english": t.english,
@@ -259,9 +262,6 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     @app.on_event("shutdown")
     async def close_client():
         if bundle.get("client") is not None: await bundle["client"].aclose()
-
-    class ProviderTestRequest(BaseModel):
-        query: str = Field(default="Frieren", min_length=2, max_length=80)
 
     @app.post("/api/providers/test")
     async def test_providers(request: ProviderTestRequest):
