@@ -107,7 +107,7 @@ def _title_score(query_title: str, candidate: AniListCandidate) -> tuple[float, 
     # sequels, OVAs and spin-offs often repeat the franchise's English title.
     # Keep those candidates visible, but score them below a full title match.
     sequel_markers = re.compile(
-        r"\\b(?:season\\s*\\d+|\\d+(?:st|nd|rd|th)\\s+season|"
+        r"\b(?:season\\s*\\d+|\\d+(?:st|nd|rd|th)\\s+season|"
         r"part\\s*\\d+|cour\\s*\\d+|second\\s+season|"
         r"third\\s+season|final\\s+season)\\b",
         re.IGNORECASE,
