@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from urllib.parse import parse_qs, urlparse
 import math
 import re
 from typing import Iterable
@@ -8,6 +9,24 @@ from typing import Iterable
 from .deduplication import deduplicate_releases
 from .episode_choices import episode_choices
 from .domain import EpisodeKey, ProviderResult, Release, ReleaseKind, SeaDexState
+
+
+
+def _public_magnet(release: Release) -> str:
+    """Expose a normalized magnet only when its BTIH agrees with the release hash."""
+    magnet = release.magnet.strip() if isinstance(release.magnet, str) else ""
+    if not magnet.startswith("magnet:?"):
+        return ""
+    try:
+        values = parse_qs(urlparse(magnet).query).get("xt", [])
+    except ValueError:
+        return ""
+    hashes = [value[9:] for value in values if value.lower().startswith("urn:btih:")]
+    if not hashes:
+        return ""
+    if release.info_hash and any(value.casefold() != release.info_hash.casefold() for value in hashes):
+        return ""
+    return magnet
 
 
 def _public_provider_ids(release: Release) -> dict:
@@ -67,7 +86,8 @@ def _public(release: Release, *, explanation: str | None = None) -> dict:
         "info_hash": release.info_hash,
         "page_url": release.page_url,
         "source_urls": list(release.source_urls or ([release.page_url] if release.page_url else [])),
-        "mega_urls": _mega_urls([release.page_url, release.source_urls, release.external_ids]),
+        "magnet": _public_magnet(release),
+        "torrent_file_url": release.torrent_file_url,
         "provider_ids": _public_provider_ids(release),
         "is_batch": release.is_batch,
         "resolved_episode_keys": [
