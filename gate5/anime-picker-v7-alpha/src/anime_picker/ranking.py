@@ -384,6 +384,29 @@ def build_ranked_report(
             "warnings": list(result.warnings),
         })
 
+    release_kind_counts = {
+        kind.value: sum(1 for item in dedup.releases if item.release_kind == kind)
+        for kind in ReleaseKind
+    }
+    eligible_kind_counts = {
+        kind.value: sum(1 for item in eligible if item.release_kind == kind)
+        for kind in ReleaseKind
+    }
+    provider_release_kind_counts: dict[str, dict[str, int]] = {}
+    for item in dedup.releases:
+        counts = provider_release_kind_counts.setdefault(
+            item.provider, {kind.value: 0 for kind in ReleaseKind}
+        )
+        counts[item.release_kind.value] += 1
+    bluray_identity_rejections = sum(
+        1 for item in dedup.releases
+        if item.release_kind == ReleaseKind.BLURAY and item not in eligible
+    )
+    bluray_non_batch = sum(
+        1 for item in eligible
+        if item.release_kind == ReleaseKind.BLURAY and not item.is_batch
+    )
+
     return {
         "anime_identity": anime_identity,
         "episode_choices": episode_choices(eligible, anime_identity, season_number),
@@ -405,6 +428,18 @@ def build_ranked_report(
             "after_deduplication": len(dedup.releases),
             "deduplicated_candidates": dedup.duplicate_count,
             "eligible_candidates": len(eligible),
+            "release_kind_counts": release_kind_counts,
+            "eligible_release_kind_counts": eligible_kind_counts,
+            "provider_release_kind_counts": provider_release_kind_counts,
+            "bluray_diagnostics": {
+                "received_after_deduplication": release_kind_counts[ReleaseKind.BLURAY.value],
+                "eligible_identity_and_metadata": eligible_kind_counts[ReleaseKind.BLURAY.value],
+                "rejected_identity_or_metadata": bluray_identity_rejections,
+                "eligible_non_batch_releases": bluray_non_batch,
+                "batch_candidates": sum(1 for item in eligible if item.release_kind == ReleaseKind.BLURAY and item.is_batch),
+                "accepted_batch_candidates": len(eligible_bd_batches),
+                "batch_rejections": dict(batch_rejections),
+            },
             "rejected_candidates": dict(rejected),
             "batch_rejections": dict(batch_rejections),
             "deduplication_conflicts": list(dedup.conflicts),
