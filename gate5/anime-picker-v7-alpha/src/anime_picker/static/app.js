@@ -26,7 +26,7 @@ if(p.warnings?.length)$('candidates').append(el('div',p.warnings.join(' · '),'a
 $('search').addEventListener('click',async()=>{if(!selectedId)return;$('search').disabled=true;$('search').textContent='Searching…';show($('search-error'),false);
 try{render(await post('/api/search',{query:$('query').value.trim(),selected_anilist_id:selectedId,season_number:$('season').value?Number($('season').value):null,limit:Number($('limit').value)}))}
 catch(e){$('search-error').textContent=e.message;show($('search-error'),true)}finally{$('search').disabled=false;$('search').textContent='Search providers'}});
-function render(p){selectedReleases.clear();show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length)c.append(el('div',s.warnings.join(' · '),'meta'));box.append(c)}
+function render(p){selectedReleases.clear();show($('results'),true);const box=$('statuses');box.replaceChildren();for(const s of p.provider_status||[]){const c=el('div',null,'status');c.append(el('strong',s.provider),el('div',s.status,s.status==='OK'||s.status==='EMPTY'?'ok':'warn'),el('div',s.received+' releases','meta'));if(s.error)c.append(el('div',s.error,'meta'));if(s.warnings?.length){const details=el('details',null,'diagnostic-details');details.append(el('summary','Warnings ('+s.warnings.length+')'));details.append(el('div',s.warnings.join(' · '),'meta'));c.append(details)}box.append(c)}
 const r=p.report||{},d=r.diagnostics||{};$('summary').replaceChildren(el('p',(d.input_candidates||0)+' candidates · '+(d.eligible_candidates||0)+' identity-verified and eligible.'));
 const list=$('ranked');list.replaceChildren();
 const choices=el('section');choices.className='episode-browser';choices.append(el('h3','Episode releases'));
@@ -68,10 +68,10 @@ for(const category of categories){
  const rows=allChoices.filter(ep=>ep.release_kind===category.kind);
  const panel=el('div',null,'release-category');
  panel.append(el('p',category.description,'meta'));
- const content=el('div',null,'episode-list');
+ const table=el('table',null,'episode-table');const head=el('thead');const headerRow=el('tr');for(const label of ['EP','VERSION','SELECT'])headerRow.append(el('th',label));head.append(headerRow);table.append(head);const body=el('tbody');table.append(body);const content=table;
  let filter='ALL';
  const renderRows=()=>{
-  content.replaceChildren();
+  body.replaceChildren();
   if(category.kind==='BLURAY'&&filter==='BATCH')return;
   let shown=0;
   const overflow=el('details',null,'overflow-list');
@@ -81,12 +81,10 @@ for(const category of categories){
    if(!versions.length)continue;
    versions.sort(sizeOrder);
    const primary=versions[0],alternatives=versions.slice(1);
-   const card=el('article',null,'episode-card');
+   const card=el('tr',null,'episode-row');
    const number=ep.episode??ep.absolute_number??'?';
-   const heading='Episode '+number+(ep.episode_title?' — '+ep.episode_title:'');
-   card.append(el('h4',heading));
-   card.append(el('div',(ep.episode_type==='TV'?'Episode':ep.episode_type==='SPECIAL'?'Special':ep.episode_type)+' · Season '+(ep.season??'?'),'episode-meta'));
-   card.append(el('div','Choose a version','small-label'));
+   const heading=String(number).padStart(2,'0');
+   const episodeCell=el('td',heading,'episode-number');const versionCell=el('td');const selectCell=el('td');card.append(episodeCell,versionCell,selectCell);
    const key=category.kind+':'+(ep.season??'')+':'+(ep.episode_type||'')+':'+(ep.episode??ep.absolute_number??'?');
    const picker=el('select',null,'version-picker');
    versions.forEach((version,index)=>{const option=el('option',(index===0?'Smallest · ':'')+(version.provider||'')+' · '+(version.resolution?version.resolution+'p':'?')+' · '+formatSize(version.size_bytes));option.value=String(index);picker.append(option)});
@@ -96,13 +94,13 @@ for(const category of categories){
    const checkLabel=el('label','Include episode '+number);checkLabel.className='compact-check';checkLabel.prepend(check);
    check.addEventListener('change',()=>{if(check.checked)selectedReleases.set(key,{kind:'episode',release:versions[Number(picker.value)],episode:number});else selectedReleases.delete(key);updateCopyButtons()});
    picker.addEventListener('change',()=>{chosen.replaceChildren(describe(versions[Number(picker.value)]));if(check.checked){selectedReleases.set(key,{kind:'episode',release:versions[Number(picker.value)],episode:number});updateCopyButtons()}});
-   selectRow.append(checkLabel,picker);card.append(selectRow,chosen);
+   selectRow.append(checkLabel,picker);versionCell.append(picker,chosen);selectCell.append(checkLabel);
    const details=el('details',null,'version-list');details.append(el('summary','Compare all versions ('+versions.length+')'));
    for(const version of versions)details.append(describe(version));
-   card.append(details);if(shown<12)content.append(card);else overflow.append(card);shown++;
+   versionCell.append(details);if(shown<12)body.append(card);else overflow.append(card);shown++;
   }
-  if(shown>12){overflow.prepend(el('summary','Show '+(shown-12)+' more episodes'));content.append(overflow)}
-  if(!shown)content.append(el('p',filter==='BATCH'?'No Blu-ray batch releases were found.':filter==='SINGLE'?'No individual Blu-ray episodes were found.':'No verified '+category.label+' episode releases were found.','empty-state'));
+  if(shown>12){const more=el('tr',null,'episode-overflow-row');const cell=el('td');cell.colSpan=3;overflow.prepend(el('summary','Show '+(shown-12)+' more episodes'));cell.append(overflow);more.append(cell);body.append(more)}
+  if(!shown){const row=el('tr');const cell=el('td',filter==='BATCH'?'No Blu-ray batch releases were found.':filter==='SINGLE'?'No individual Blu-ray episodes were found.':'No verified '+category.label+' episode releases were found.','empty-state');cell.colSpan=3;row.append(cell);body.append(row)}
  };
  if(category.kind==='BLURAY'){
   const filters=el('div',null,'format-filters');
@@ -162,5 +160,5 @@ for(const category of categories){
 }
 choices.append(tabs,panels);list.append(choices);
 const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){const details=el('details',null,'overflow-list');details.append(el('summary',unverifiedTotal>unverified.length?'Show unverified matches ('+unverified.length+' of '+unverifiedTotal+')':'Show unverified matches ('+unverifiedTotal+')'));details.append(el('div','These releases are excluded from episode ranking until identity and episode evidence are sufficient.','alert'));for(const x of unverified){const row=el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release');if(x.identity_verification_reason)row.append(el('div',(x.identity_verified?'Identity verified: ':'Identity not verified: ')+x.identity_verification_reason,'small-label'));if(x.episode_verification_reason)row.append(el('div','Episode mapping pending: '+x.episode_verification_reason,'alert'));details.append(row)}pending.append(details)}
-if(p.warnings?.length)list.append(el('div',p.warnings.join(' · '),'alert'))}
+if(p.warnings?.length){const details=el('details',null,'diagnostic-details global-diagnostics');details.append(el('summary','Other diagnostics and skipped releases ('+p.warnings.length+')'));details.append(el('div',p.warnings.join(' · '),'alert'));list.append(details)}}
 })();
