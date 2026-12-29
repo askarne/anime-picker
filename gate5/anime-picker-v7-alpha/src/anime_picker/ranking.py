@@ -6,7 +6,7 @@ import math
 import re
 from typing import Iterable
 
-from .deduplication import deduplicate_releases
+from .deduplication import canonical_btih, deduplicate_releases
 from .episode_choices import episode_choices
 from .domain import EpisodeKey, ProviderResult, Release, ReleaseKind, SeaDexState
 
@@ -21,10 +21,12 @@ def _public_magnet(release: Release) -> str:
         values = parse_qs(urlparse(magnet).query).get("xt", [])
     except ValueError:
         return ""
-    hashes = [value[9:] for value in values if value.lower().startswith("urn:btih:")]
+    hashes = [canonical_btih(value) for value in values if value.lower().startswith("urn:btih:")]
+    hashes = [value for value in hashes if value]
     if not hashes:
         return ""
-    if release.info_hash and any(value.casefold() != release.info_hash.casefold() for value in hashes):
+    expected = canonical_btih(release.info_hash) if release.info_hash else None
+    if expected and any(value != expected for value in hashes):
         return ""
     return magnet
 
