@@ -45,6 +45,6 @@ for(const category of categories){
  tabs.append(button);categoryPanels[category.kind]={panel,button};panels.append(panel);
 }
 choices.append(tabs,panels);list.append(choices);
-const pending=$('unverified');const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','No exact AniList ID was present; these releases are excluded from ranking.','alert'));for(const x of unverified)pending.append(el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release'))}
+const pending=$('unverified');pending.replaceChildren();const unverified=p.unverified_releases||[],unverifiedTotal=p.unverified_count??unverified.length;if(unverifiedTotal){pending.append(el('h3',unverifiedTotal>unverified.length?'Unverified matches ('+unverified.length+' shown of '+unverifiedTotal+')':'Unverified matches ('+unverifiedTotal+')'),el('div','No exact AniList ID was present; these releases are excluded from ranking.','alert'));for(const x of unverified)pending.append(el('div',x.provider+': '+x.title+' · '+x.size_bytes+' bytes','release'))}
 if(p.warnings?.length)list.append(el('div',p.warnings.join(' · '),'alert'))}
 })();
