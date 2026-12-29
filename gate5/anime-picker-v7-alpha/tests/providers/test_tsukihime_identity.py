@@ -30,3 +30,31 @@ async def test_resolve_anime_identity_rejects_crosswalk_id_conflicts():
     assert await provider.resolve_anime_identity(182255, 59978) is None
     await client.aclose()
 
+
+
+@pytest.mark.asyncio
+async def test_resolve_anime_id_accepts_data_envelope_and_validates_exact_anilist():
+    def handler(request):
+        assert request.url.path.endswith("/animes/anilist/189513")
+        return httpx.Response(200, json={"error": False, "data": {
+            "id": 912, "anilist": 189513, "mal": 55555, "anidb": 77777,
+        }})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = TsukiHimeProvider(client)
+    assert await provider.resolve_anime_id(189513) == "912"
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_resolve_anime_crosswalk_accepts_data_envelope_and_checks_mal():
+    def handler(request):
+        assert request.url.path.endswith("/animes/anilist/189513")
+        return httpx.Response(200, json={"data": {
+            "id": 912, "anilist": 189513, "mal": 55555, "anidb": 77777,
+        }})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    provider = TsukiHimeProvider(client)
+    result = await provider.resolve_anime_crosswalk(189513, expected_mal_id=55555)
+    assert result == TsukiHimeAnimeIdentity(912, 189513, 55555, 77777)
+    assert await provider.resolve_anime_crosswalk(189513, expected_mal_id=55556) is None
+    await client.aclose()
