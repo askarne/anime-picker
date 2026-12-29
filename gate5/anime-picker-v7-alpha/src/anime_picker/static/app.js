@@ -7,9 +7,9 @@ const seasonFromCandidate=c=>{
  const names=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
  const values=[...Object.values(c.title||{}),...(c.synonyms||[])].filter(x=>typeof x==='string');
  for(const value of values){
-  const patterns=[/\\bseason\\s*#?\\s*(\\d{1,2})\\b/i,/\\b(\\d{1,2})(?:st|nd|rd|th)\\s+season\\b/i,/\\bs(\\d{1,2})(?:e\\d{1,3}\\b|\\b)/i];
+  const patterns=[/\bseason\s*#?\s*(\d{1,2})\b/i,/\b(\d{1,2})(?:st|nd|rd|th)\s+season\b/i,/\bs(\d{1,2})(?:e\d{1,3}\b|\b)/i];
   for(const pattern of patterns){const match=value.match(pattern);if(match){const number=Number(match[1]||match[2]);if(number>=1&&number<=99)return number}}
-  const ordinal=value.match(/\\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\\s+season\\b/i);
+  const ordinal=value.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+season\b/i);
   if(ordinal)return names.indexOf(ordinal[1].toLowerCase())+1;
  }
  return null;
