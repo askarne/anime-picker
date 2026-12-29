@@ -87,7 +87,7 @@ def test_settings_api_updates_existing_env_keys_without_duplicates(tmp_path, mon
     import anime_picker.api as api_module
 
     env_path = tmp_path / ".env"
-    env_path.write_text('NEKOBT_API_KEY="old-secret"\\nANIME_PICKER_RATE_LIMIT="60"\\n',
+    env_path.write_text('NEKOBT_API_KEY="old-secret"\nANIME_PICKER_RATE_LIMIT="60"\n',
                         encoding="utf-8")
     monkeypatch.setattr(api_module, "ENV_PATH", env_path)
     monkeypatch.setattr(api_module, "PROJECT_ROOT", tmp_path)
