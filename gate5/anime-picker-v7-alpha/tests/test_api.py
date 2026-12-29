@@ -504,7 +504,7 @@ def test_anirena_exact_anilist_id_verifies_identity_but_not_missing_episode_mani
 def test_anirena_exact_mal_crosswalk_verifies_identity_without_inventing_episode_evidence():
     release = Release(
         "anirena", "Sousou no Frieren S02E01 [1080p WEB]", 900_000_000,
-        release_kind=ReleaseKind.WEB, season_number=2, episodes=[1],
+        release_kind=ReleaseKind.WEB, season_number=2, episodes=[],
         external_ids={"raw": {"mal_id": 59978}},
     )
     app = create_app(provider_bundle={
