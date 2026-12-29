@@ -154,13 +154,12 @@ def _provider_search_query(query: str, candidate: Any) -> str:
         "first", "final", "movie", "special", "tv", "ova", "ona",
         "s", "2nd", "3rd", "1st",
     }
-    titles = [
-        query,
-        getattr(getattr(candidate, "title", None), "romaji", ""),
-        getattr(getattr(candidate, "title", None), "english", ""),
-        getattr(getattr(candidate, "title", None), "native", ""),
-        *getattr(candidate, "synonyms", ()),
-    ]
+    # Search using the user's original query, not the longest token found
+    # across every AniList synonym. Synonym tokens can be shared by unrelated
+    # works (e.g. "Marumaru" also matches Hitoribocchi), contaminating every
+    # title-only provider. Exact provider IDs/metadata remain the verification
+    # boundary; this query is only a recall hint.
+    titles = [query]
     tokens: list[str] = []
     seen: set[str] = set()
     for title in titles:
@@ -502,30 +501,37 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         searchable_providers = []
         opts = {}
         provider_resolution_failures = {}
-        if nekobt_media_id:
+        # Both adapters document title search. If an exact native crosswalk is
+        # unavailable, still query with the user's title so releases carrying an
+        # exact AniList ID in their own metadata can be verified. Title-only hits
+        # remain unverified; this is not an identity fallback.
+        if bundle.get("nekobt") is not None:
             searchable_providers.append(bundle["nekobt"])
-            nekobt_options = {"media_id": nekobt_media_id}
+            nekobt_options = {}
+            if nekobt_media_id:
+                nekobt_options["media_id"] = nekobt_media_id
             ssid = (os.getenv("NEKOBT_API_KEY", "").strip()
                     or os.getenv("NEKOBT_SSID", "").strip())
             if ssid:
                 nekobt_options["ssid"] = ssid
             opts["nekobt"] = nekobt_options
-        else:
-            provider_resolution_failures["nekobt"] = ProviderResult(
-                "nekobt", ProviderStatus.UNAVAILABLE,
-                error="AniList-to-provider media mapping unavailable; unscoped search suppressed",
-                warnings=["No title-only fallback was attempted."],
-            )
+            if not nekobt_media_id:
+                provider_resolution_failures["nekobt"] = ProviderResult(
+                    "nekobt", ProviderStatus.PARTIAL,
+                    error="Exact NekoBT media mapping unavailable; title search used for candidate discovery only",
+                    warnings=["Only exact AniList metadata can verify a returned release."],
+                )
 
-        if tsukihime_anime_id:
+        if bundle.get("tsukihime") is not None:
             searchable_providers.append(bundle["tsukihime"])
-            opts["tsukihime"] = {"anime_id": tsukihime_anime_id}
-        else:
-            provider_resolution_failures["tsukihime"] = ProviderResult(
-                "tsukihime", ProviderStatus.UNAVAILABLE,
-                error="AniList-to-provider anime mapping unavailable; unscoped search suppressed",
-                warnings=["No title-only fallback was attempted."],
-            )
+            opts["tsukihime"] = ({"anime_id": tsukihime_anime_id}
+                                 if tsukihime_anime_id else {})
+            if not tsukihime_anime_id:
+                provider_resolution_failures["tsukihime"] = ProviderResult(
+                    "tsukihime", ProviderStatus.PARTIAL,
+                    error="Exact TsukiHime anime mapping unavailable; title search used for candidate discovery only",
+                    warnings=["Only exact AniList metadata can verify a returned release."],
+                )
 
         # These title-search-only sources cannot establish an identity join.
         # Keep their results in the unverified section until a native crosswalk exists.
