@@ -60,7 +60,17 @@ const describe=(x)=>{
  n.append(title);
  const kind=x.is_batch?'Batch pack':'Individual release';
  n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
- if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
+ if(x.file_path){
+  const file=el('div',null,'meta');
+  file.append(document.createTextNode('File: '));
+  if(page){
+   const fileLink=el('a',x.file_path,'release-title-link file-source-link');
+   fileLink.href=page;fileLink.target='_blank';fileLink.rel='noopener noreferrer';
+   fileLink.title='Open original release page';
+   file.append(fileLink);
+  }else file.append(document.createTextNode(x.file_path));
+  n.append(file);
+ }
  const actions=el('div',null,'release-link-actions');
  if(typeof x.magnet==='string'&&x.magnet.startsWith('magnet:?')){const copy=el('button','Copy magnet','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(x.magnet)?'Magnet copied':'Copy failed'});actions.append(copy)}
  if(torrentUrl){const a=el('a','Download torrent','mini-button torrent-download');a.href=torrentUrl;a.target='_blank';a.rel='noopener noreferrer';a.title='Download the .torrent file';actions.append(a)}
