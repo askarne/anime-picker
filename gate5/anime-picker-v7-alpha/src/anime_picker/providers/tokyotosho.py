@@ -2,7 +2,7 @@
 import asyncio
 from html.parser import HTMLParser
 from html import unescape
-from urllib.parse import quote, urljoin, urlparse, parse_qs
+from urllib.parse import quote, urljoin, urlparse, parse_qs, urlencode, urlunparse
 import re
 import httpx
 from ..domain import ProviderStatus, ProviderResult, Release
@@ -54,6 +54,15 @@ class TokyoToshoProvider(HttpProvider):
                     discovered = re.findall(r"<link\b(?=[^>]*(?:rss|atom))[^>]*href=['\"]([^'\"]+)", home.text, re.I)
                     for feed_url in discovered:
                         feed_url = urljoin(base + "/", unescape(feed_url))
+                        # A homepage feed is usually global, not a search result.
+                        # Add the same query parameter used by the search routes;
+                        # never return the unfiltered feed as this query's results.
+                        parsed_feed = urlparse(feed_url)
+                        if parsed_feed.hostname not in {urlparse(h).hostname for h in self.HOSTS}:
+                            continue
+                        params = parse_qs(parsed_feed.query, keep_blank_values=True)
+                        params["terms"] = [query[:160]]
+                        feed_url = urlunparse(parsed_feed._replace(query=urlencode(params, doseq=True)))
                         attempts.append(feed_url)
                         try:
                             feed = await self.client.get(feed_url)
