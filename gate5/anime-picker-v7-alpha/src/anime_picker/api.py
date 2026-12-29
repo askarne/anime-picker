@@ -5,6 +5,7 @@ import re
 import time
 from collections import deque
 from pathlib import Path
+from dotenv import load_dotenv
 from threading import BoundedSemaphore, Lock
 from typing import Any
 from fastapi import FastAPI, HTTPException, Request
@@ -12,6 +13,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
+# Load the project-local .env before any provider configuration reads os.environ.
+load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+
 from .domain import EpisodeType, ExternalId, ProviderResult, ProviderStatus
 from .episode_resolver import EpisodeBinding, EpisodeQuery, EpisodeResolver
 from .identity import IdentityQuery, IdentityResolver
