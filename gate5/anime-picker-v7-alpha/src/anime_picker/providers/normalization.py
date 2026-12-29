@@ -143,7 +143,7 @@ def normalize_release(provider: str, row: dict) -> Release | None:
     )
     raw_info_hash = str(row.get("btih") or row.get("infohash") or row.get("info_hash") or "").strip()
     info_hash = canonical_btih(raw_info_hash) or ""
-    magnet = str(row.get("magnet") or "")
+    magnet = str(row.get("magnet") or row.get("magnet_uri") or row.get("magnet_link") or "")
     magnet_hash = None
     if magnet:
         for xt in parse_qs(urlparse(magnet).query).get("xt", []):
