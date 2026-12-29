@@ -124,8 +124,8 @@ def test_search_uses_documented_title_discovery_when_native_crosswalk_is_unavail
         "query": "Example Anime", "selected_anilist_id": 101
     })
     assert response.status_code == 200
-    assert nekobt.calls == [("Example", {})]
-    assert tsukihime.calls == [("Example", {})]
+    assert nekobt.calls == [("Example", {"limit": 30})]
+    assert tsukihime.calls == [("Example", {"limit": 30})]
     statuses = {item["provider"]: item for item in response.json()["provider_status"]}
     assert statuses["nekobt"]["status"] == "EMPTY"
     assert statuses["tsukihime"]["status"] == "EMPTY"
