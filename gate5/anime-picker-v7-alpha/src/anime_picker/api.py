@@ -260,6 +260,44 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
     async def close_client():
         if bundle.get("client") is not None: await bundle["client"].aclose()
 
+    class ProviderTestRequest(BaseModel):
+        query: str = Field(default="Frieren", min_length=2, max_length=80)
+
+    @app.post("/api/providers/test")
+    async def test_providers(request: ProviderTestRequest):
+        """Run small read-only live searches against configured provider adapters."""
+        query = request.query.strip()
+        excluded = {"client", "anidb"}
+        providers = [(name, provider) for name, provider in bundle.items()
+                     if name not in excluded and provider is not None]
+        async def probe(name: str, provider: Any) -> dict:
+            search_method = getattr(provider, "search", None)
+            if not callable(search_method):
+                return {"provider": name, "status": "SKIPPED",
+                        "message": "This source requires an anime ID; test it from an anime search."}
+            try:
+                result = await asyncio.wait_for(search_method(query, limit=1), timeout=12.0)
+                status = getattr(getattr(result, "status", None), "value",
+                                 str(getattr(result, "status", "UNKNOWN")))
+                received = len(getattr(result, "items", None)
+                               or getattr(result, "candidates", None) or [])
+                error = getattr(result, "error", None)
+                ok = status in {"OK", "PARTIAL", "EMPTY"}
+                return {"provider": name, "status": "CONNECTED" if ok else status.upper(),
+                        "received": received,
+                        "message": ("Connection successful" if ok else
+                                    str(error or "Provider did not return a successful response"))[:240]}
+            except asyncio.TimeoutError:
+                return {"provider": name, "status": "TIMEOUT",
+                        "received": 0, "message": "No response within 12 seconds"}
+            except Exception as exc:
+                return {"provider": name, "status": "ERROR", "received": 0,
+                        "message": type(exc).__name__}
+        results = await asyncio.gather(*(probe(name, provider) for name, provider in providers))
+        return {"query": query, "results": results,
+                "connected": sum(item["status"] == "CONNECTED" for item in results),
+                "tested": sum(item["status"] != "SKIPPED" for item in results)}
+
     @app.get("/healthz")
     async def health():
         return {"status": "ok", "service": "anime-picker-api", "version": "7.0.0-alpha"}
