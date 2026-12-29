@@ -32,11 +32,11 @@ const list=$('ranked');list.replaceChildren();
 const choices=el('section');choices.className='episode-browser';choices.append(el('h3','Episode releases'));
 const tabs=el('div',null,'release-tabs');
 const actionBar=el('div',null,'bulk-actions');
-const megaButton=el('button','Copy selected Mega links','bulk-button');const directButton=el('button','Copy selected source links','bulk-button secondary');const count=el('span','0 selected','meta');
+const magnetButton=el('button','Copy selected magnets','bulk-button');const torrentButton=el('button','Copy selected .torrent links','bulk-button secondary');const count=el('span','0 selected','meta');
 const updateCopyButtons=()=>{const values=[...selectedReleases.values()];count.textContent=values.length+' selected';megaButton.disabled=!values.some(v=>(v.release.mega_urls||[]).length);directButton.disabled=!values.some(v=>v.release.page_url||(v.release.source_urls||[]).length)};
 megaButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>v.release.mega_urls||[]))];if(urls.length)megaButton.textContent=await copyText(urls.join('\n'))?'Mega links copied ('+urls.length+')':'Copy failed'});
 directButton.addEventListener('click',async()=>{const urls=[...new Set([...selectedReleases.values()].flatMap(v=>[v.release.page_url,...(v.release.source_urls||[])].filter(Boolean)))];if(urls.length)directButton.textContent=await copyText(urls.join('\n'))?'Source links copied ('+urls.length+')':'Copy failed'});
-actionBar.append(megaButton,directButton,count);updateCopyButtons();choices.append(actionBar);
+actionBar.append(magnetButton,torrentButton,count);updateCopyButtons();choices.append(actionBar);
 const panels=el('div',null,'release-panels');
 const allChoices=r.episode_choices||[];
 const categories=[{kind:'WEB',label:'WEB',description:'Web releases, sorted by episode.'},{kind:'BLURAY',label:'BLU-RAY',description:'Blu-ray releases, sorted by episode.'}];
@@ -51,14 +51,15 @@ const formatSize=(raw)=>{
 };
 const describe=(x)=>{
  const n=el('div',null,'release version');
- n.append(el('strong',x.title||'Untitled release'));
+ const page=[x.page_url,...(x.source_urls||[])].find(link=>{try{const u=new URL(link);return ['http:','https:'].includes(u.protocol)&&!!u.hostname}catch(_){return false}});
+ const title=el(page?'a':'strong',x.title||'Untitled release','release-title-link');
+ if(page){title.href=page;title.target='_blank';title.rel='noopener noreferrer'}
+ n.append(title);
  const kind=x.is_batch?'Batch pack':'Individual release';
  n.append(el('div',x.provider+' · '+(x.resolution?x.resolution+'p':'Resolution unknown')+' · '+formatSize(x.size_bytes)+' · '+kind,'meta'));
  if(x.file_path)n.append(el('div','File: '+x.file_path,'meta'));
- const direct=[...new Set([x.page_url,...(x.source_urls||[])].filter(Boolean))];
- for(const link of direct){try{const u=new URL(link);if(u.protocol==='https:'){const a=el('a',direct.length>1?'Open source':'Open source page');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.className='direct-link';n.append(a)}}catch(_){}}
- const mega=(x.mega_urls||[]).filter(Boolean);
- for(const link of mega){try{const u=new URL(link);if(!['mega.nz','www.mega.nz','mega.co.nz','www.mega.co.nz'].includes(u.hostname))continue;const row=el('div',null,'link-row');const a=el('a','Open Mega');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';const copy=el('button','Copy Mega','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(u.href)?'Copied':'Copy failed'});row.append(a,copy);n.append(row)}catch(_){}}
+ if(typeof x.magnet==='string'&&x.magnet.startsWith('magnet:?')){const copy=el('button','Copy magnet','mini-button');copy.type='button';copy.addEventListener('click',async()=>{copy.textContent=await copyText(x.magnet)?'Magnet copied':'Copy failed'});n.append(copy)}
+ if(typeof x.torrent_file_url==='string'&&/^https?:\\/\\//i.test(x.torrent_file_url)){try{const u=new URL(x.torrent_file_url);if(u.hostname&&!u.username&&!u.password){const a=el('a','Download .torrent','direct-link');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a)}}catch(_){}}
  return n;
 };
 const allVersions=ep=>[ep.smallest,...(ep.alternatives||[])].filter(Boolean);
