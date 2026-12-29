@@ -42,7 +42,9 @@ def _mega_urls(value) -> list[str]:
     def visit(item, depth=0):
         if depth > 8 or len(found) >= 20: return
         if isinstance(item, str):
-            found.update(match.rstrip(".,);]\\\"'}") for match in pattern.findall(item))
+            for match in pattern.findall(item):
+                clean = match.split(chr(34), 1)[0].split(chr(39), 1)[0].rstrip(".,);]")
+                found.add(clean)
         elif isinstance(item, dict):
             for child in item.values(): visit(child, depth + 1)
         elif isinstance(item, (list, tuple)):
