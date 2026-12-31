@@ -1,3 +1,15 @@
+CURRENT WORKING REFERENCE — 2026-12-31
+=======================================
+Branch: fix/provider-recovery-2026
+Engineering history: docs/ANIME_PICKER_ENGINEERING_HISTORY_AR.md
+Code snapshot documented: 2c5c25b1872ddb2b60c850945886e8d0de8112c6
+CI: https://github.com/askarne/anime-picker/actions/runs/52618269050
+317 tests passed; test and optional source health jobs succeeded.
+Important: the history below is historical; its branch, HEAD and gate status are not the current branch status.
+Known issue discovered during documentation: /names identity_states is populated only for unverified releases; see engineering history section 10. Batch verification label also needs review. Not fixed by this documentation commit.
+Read the engineering history and current code before continuing. Do not treat live health probes as proof of complete search results. Do not merge or close PRs without user approval.
+
+--- HISTORICAL PROCESS LOG ---
 ANIME PICKER — PROCESS LOG
 ==========================
 
