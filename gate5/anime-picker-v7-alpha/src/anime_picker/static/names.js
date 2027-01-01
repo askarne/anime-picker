@@ -36,7 +36,7 @@ $('search').addEventListener('click',async()=>{
    const url=safePage(item.page_url),heading=url?el('a',item.title||'Untitled release','release-title-link'):el('strong',item.title||'Untitled release','release-title-link');
    if(url){heading.href=url;heading.target='_blank';heading.rel='noopener noreferrer';heading.title='Open original source page'}
    card.append(heading);
-   const seasonLabel=item.season?'Season '+item.season:'Season unknown';
+   const seasonLabel=item.season?'Season '+item.season:(item.season_context?'Season unknown · searched in S'+item.season_context:'Season unknown');
    card.append(el('div',[item.provider,item.release_kind,seasonLabel,item.is_batch?'Batch':'Single',formatSize(item.size_bytes)].join(' · '),'meta'));
    let statusText='Identity not verified';
    let statusClass='verification-unverified';
