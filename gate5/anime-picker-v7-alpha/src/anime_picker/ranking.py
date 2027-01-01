@@ -55,13 +55,23 @@ def _public_provider_ids(release: Release) -> dict:
 
 
 
+def _release_season(release: Release) -> int | None:
+    """Return source season when present, otherwise the explicit search context."""
+    return (
+        release.season_number
+        if release.season_number is not None
+        else release.effective_season_number
+    )
+
+
 def _public(release: Release, *, explanation: str | None = None) -> dict:
     result = {
         "provider": release.provider,
         "source_providers": list(release.source_providers or [release.provider]),
         "title": release.title,
         "release_kind": release.release_kind.value,
-        "season": release.season_number,
+        "season": _release_season(release),
+        "provider_season": release.season_number,
         "episode_type": release.episode_type.value,
         "episodes": list(release.episodes),
         "size_bytes": release.size_bytes,
@@ -114,6 +124,8 @@ def _valid_target_release(release: Release, anime_identity: str) -> tuple[bool, 
         return False, "invalid_size"
     if release.season_number is not None and not _positive_int(release.season_number):
         return False, "invalid_season_number"
+    if release.effective_season_number is not None and not _positive_int(release.effective_season_number):
+        return False, "invalid_effective_season_number"
     if any(not _positive_int(ep) for ep in release.episodes):
         return False, "invalid_episode_number"
     for key in release.resolved_episode_keys:
@@ -180,7 +192,8 @@ def _manifest_integrity_status(release: Release) -> str | None:
 def _batch_season_status(release: Release) -> tuple[bool, str]:
     if not release.is_batch:
         return False, "not_batch"
-    if release.season_number is None:
+    season_number = _release_season(release)
+    if season_number is None:
         return False, "unknown_batch_season"
     if not release.files:
         return False, "missing_batch_file_manifest"
@@ -196,7 +209,7 @@ def _batch_season_status(release: Release) -> tuple[bool, str]:
     seasons = {item.season_number for item in episode_files}
     if None in seasons:
         return False, "unresolved_batch_file_season"
-    if seasons != {release.season_number}:
+    if seasons != {season_number}:
         return False, "multi_season_or_mismatched_batch"
     if any(item.episode_type.value == "UNKNOWN" or
            (item.episode_number is None and item.absolute_number is None) for item in episode_files):
@@ -336,7 +349,7 @@ def build_ranked_report(
     for release in eligible:
         if release.release_kind != ReleaseKind.BLURAY or not release.is_batch:
             continue
-        if season_number is not None and release.season_number != season_number:
+        if season_number is not None and _release_season(release) != season_number:
             batch_rejections["season_mismatch"] += 1
             continue
         valid_batch, reason = _batch_season_status(release)
@@ -347,7 +360,9 @@ def build_ranked_report(
 
     bd_by_season: dict[int, list[Release]] = defaultdict(list)
     for release in eligible_bd_batches:
-        bd_by_season[release.season_number].append(release)
+        release_season = _release_season(release)
+        if release_season is not None:
+            bd_by_season[release_season].append(release)
     smallest_bd_by_season = {
         str(season): _public(min(items, key=lambda release: (
             release.size_bytes, release.title.casefold(), release.provider.casefold()
@@ -413,7 +428,7 @@ def build_ranked_report(
         "bluray_batches": [_public(item) for item in sorted(
             eligible_bd_batches,
             key=lambda release: (
-                release.season_number or 0,
+                _release_season(release) or 0,
                 release.size_bytes,
                 release.title.casefold(),
                 release.provider.casefold(),
