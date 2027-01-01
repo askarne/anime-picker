@@ -5,6 +5,7 @@ archives/documentation/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploade
 
 ## Main entry points
 
+- REPOSITORY_CONSOLIDATION.md — canonical repository layout, branch audit, and preservation rules.
 - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/00_MASTER_INDEX.md — documentation master index.
 - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/README.md — archive documentation overview.
 - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/SOURCE_REGISTER.md — source register.
