@@ -18,12 +18,12 @@ jobs:
           fetch-depth: 0
       - name: Extract the existing Gate 5 archive
         run: |
-          test -f ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip
+          test -f archives/releases/ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip
           mkdir -p gate5
           python - <<'PY'
           from zipfile import ZipFile
           from pathlib import PurePosixPath
-          archive = "ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip"
+          archive = "archives/releases/ANIME_PICKER_V7_EPISODE_RESOLVER_GATE5.zip"
           with ZipFile(archive) as z:
               for item in z.infolist():
                   p = PurePosixPath(item.filename)
