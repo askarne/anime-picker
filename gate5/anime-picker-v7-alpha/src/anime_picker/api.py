@@ -185,7 +185,6 @@ def _public_release(r: Any, *, identity_verified: bool = False,
                     identity_reason: str = "", episode_reason: str = "") -> dict:
     return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
         "season": r.season_number,
-        "season_source": "provider" if r.season_number is not None else "unknown",
         "episode_type": r.episode_type.value, "episodes": list(r.episodes),
         "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
         "page_url": r.page_url if r.page_url.startswith("https://") else "",
