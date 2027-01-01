@@ -363,7 +363,7 @@ def test_search_connects_exact_tsukihime_anidb_crosswalk_to_live_batch_episode_r
     files.insert(0, FileEntry("[Group] OP3.mkv", 20))
     batch = Release(
         "nekobt", "[Group] Sousou no Frieren S02 Blu-ray batch", 1020,
-        release_kind=ReleaseKind.BLURAY, season_number=2, episode_type=EpisodeType.TV,
+        release_kind=ReleaseKind.BLURAY, season_number=None, episode_type=EpisodeType.TV,
         is_batch=True, files=files,
         external_ids={"raw": {"anilist_id": 182255}},
     )
@@ -378,6 +378,9 @@ def test_search_connects_exact_tsukihime_anidb_crosswalk_to_live_batch_episode_r
         "selected_anilist_id": 182255, "season_number": 2,
     })
     assert response.status_code == 200, response.text
+    assert batch.season_number is None
+    assert batch.effective_season_number == 2
+    assert any(item["title"] == batch.title for item in response.json()["report"]["bluray_batches"])
     assert [item.episode_number for item in batch.files[1:]] == list(range(1, 11))
     assert all(item.season_number == 2 and item.confidence == 1.0 for item in batch.files[1:])
     assert batch.files[0].episode_number is None
