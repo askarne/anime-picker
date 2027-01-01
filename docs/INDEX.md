@@ -1,7 +1,7 @@
 # Anime Picker Documentation
 
 This directory contains the technical documentation archive expanded from the original
-ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
+archives/documentation/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
 
 ## Main entry points
 
@@ -11,4 +11,4 @@ ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
 - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/schemas-and-design/ — schemas and design notes.
 - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/sources/ — provider/source documentation.
 
-The original ZIP is retained at the repository root as the unmodified source archive.
+The original ZIP is retained in archives/documentation/ as the unmodified source archive.
