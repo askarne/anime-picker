@@ -600,3 +600,103 @@ def test_name_browser_page_and_script_are_served():
     assert script.status_code == 200
     assert "name_sorted_releases" in script.text
 
+
+
+def test_names_browser_does_not_promote_partial_batches_and_ignores_non_episode_extras():
+    partial = Release(
+        "nekobt", "Example Anime S01 Batch partial [BD 1080p]", 900_000_000,
+        release_kind=ReleaseKind.BLURAY, season_number=1, is_batch=True,
+        files=[
+            FileEntry("Example Anime S01E01.mkv", 400_000_000),
+            FileEntry("Example Anime S01E02.mkv", 400_000_000),
+            FileEntry("OP3.mkv", 100_000_000),
+        ],
+        external_ids={
+            "raw": {"anilist_id": 101},
+            "episode_resolution_outcomes": [
+                {"file_index": 0, "status": "RESOLVED", "episode": 1},
+                {"file_index": 1, "status": "UNRESOLVED"},
+                {"file_index": 2, "status": "NON_EPISODE_EXTRA"},
+            ],
+        },
+    )
+    complete = Release(
+        "nekobt", "Example Anime S01 Batch complete [BD 1080p]", 900_000_000,
+        release_kind=ReleaseKind.BLURAY, season_number=1, is_batch=True,
+        files=[
+            FileEntry("Example Anime S01E01.mkv", 400_000_000),
+            FileEntry("Example Anime S01E02.mkv", 400_000_000),
+            FileEntry("OP3.mkv", 100_000_000),
+        ],
+        external_ids={
+            "raw": {"anilist_id": 101},
+            "episode_resolution_outcomes": [
+                {"file_index": 0, "status": "RESOLVED", "episode": 1},
+                {"file_index": 1, "status": "RESOLVED", "episode": 2},
+                {"file_index": 2, "status": "NON_EPISODE_EXTRA"},
+            ],
+        },
+    )
+    app = create_app(provider_bundle={
+        "anilist": FakeAniList(),
+        "nekobt": FakeProvider("nekobt", [partial, complete]),
+        "tsukihime": FakeProvider("tsukihime", []),
+        "seadex": FakeSeaDex(),
+    })
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101, "season_number": 1,
+    })
+    assert response.status_code == 200, response.text
+    rows = {item["title"]: item for item in response.json()["name_sorted_releases"]}
+
+    partial_row = rows[partial.title]
+    assert partial_row["identity_verified"] is True
+    assert partial_row["episode_verified"] is False
+    assert partial_row["verification_status"] == "IDENTITY_VERIFIED_BATCH_PARTIAL"
+    assert partial_row["episode_verification_reason"] == (
+        "Resolved 1 of 2 batch episodes (1 non-episode extra ignored)."
+    )
+
+    complete_row = rows[complete.title]
+    assert complete_row["identity_verified"] is True
+    assert complete_row["episode_verified"] is True
+    assert complete_row["verification_status"] == "IDENTITY_AND_EPISODE_VERIFIED"
+    assert complete_row["episode_verification_reason"] == (
+        "All 2 batch episodes resolved (1 non-episode extra ignored)."
+    )
+
+
+def test_names_browser_reports_exact_anirena_mal_crosswalk_reason():
+    release = Release(
+        "anirena", "Example Anime S01E01 [1080p WEB]", 0,
+        release_kind=ReleaseKind.WEB, season_number=1,
+        external_ids={"raw": {"mal_id": 59978}},
+    )
+    class AniListWithMal:
+        async def search(self, query):
+            return AniListLookup(ProviderStatus.OK, query, candidates=[
+                AniListCandidate(
+                    101,
+                    (ExternalId("anilist", "101"), ExternalId("mal", "59978")),
+                    AniListTitle(romaji="Example Anime", english="Example Anime"),
+                    format="TV", season_year=2024, episodes=12,
+                ),
+            ])
+    app = create_app(provider_bundle={
+        "anilist": AniListWithMal(),
+        "nekobt": FakeProvider("nekobt", []),
+        "tsukihime": FakeProvider("tsukihime", []),
+        "anirena": FakeProvider("anirena", [release]),
+        "seadex": FakeSeaDex(),
+    })
+    response = TestClient(app, base_url="http://localhost").post("/api/search", json={
+        "query": "Example Anime", "selected_anilist_id": 101, "season_number": 1,
+    })
+    assert response.status_code == 200, response.text
+    row = next(item for item in response.json()["name_sorted_releases"]
+               if item["provider"] == "anirena")
+    assert row["identity_verified"] is True
+    assert row["verification_status"] == "IDENTITY_VERIFIED_EPISODE_UNRESOLVED"
+    assert row["identity_verification_reason"] == (
+        "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."
+    )
