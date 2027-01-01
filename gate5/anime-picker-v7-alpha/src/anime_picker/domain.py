@@ -99,6 +99,9 @@ class Release:
     provider_ids: dict[str, Any] = field(default_factory=dict)
     resolved_episode_keys: list[EpisodeKey] = field(default_factory=list)
     torrent_file_url: str = ""
+    # Search context is separate from the season asserted by the provider.
+    # It may scope batch resolution without rewriting unknown source metadata.
+    effective_season_number: int | None = None
 
     def episode_key(self, episode_number: int, *, absolute_number: int | None = None) -> EpisodeKey | None:
         if not self.anime_identity:

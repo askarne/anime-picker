@@ -36,10 +36,12 @@ $('search').addEventListener('click',async()=>{
    const url=safePage(item.page_url),heading=url?el('a',item.title||'Untitled release','release-title-link'):el('strong',item.title||'Untitled release','release-title-link');
    if(url){heading.href=url;heading.target='_blank';heading.rel='noopener noreferrer';heading.title='Open original source page'}
    card.append(heading);
-   card.append(el('div',[item.provider,item.release_kind,item.season?'Season '+item.season:'Season unknown',item.is_batch?'Batch':'Single',formatSize(item.size_bytes)].join(' · '),'meta'));
+   const seasonLabel=item.season?'Season '+item.season:(item.season_context?'Season unknown · searched in S'+item.season_context:'Season unknown');
+   card.append(el('div',[item.provider,item.release_kind,seasonLabel,item.is_batch?'Batch':'Single',formatSize(item.size_bytes)].join(' · '),'meta'));
    let statusText='Identity not verified';
    let statusClass='verification-unverified';
    if(item.verification_status==='IDENTITY_AND_EPISODE_VERIFIED'){statusText='Identity and episode verified';statusClass='verification-verified'}
+   else if(item.verification_status==='IDENTITY_VERIFIED_BATCH_PARTIAL'){statusText='Identity verified · batch partially resolved';statusClass='verification-pending'}
    else if(item.verification_status==='IDENTITY_VERIFIED_EPISODE_UNRESOLVED'){statusText='Identity verified · episode unresolved';statusClass='verification-pending'}
    card.append(el('div',statusText,'verification-label '+statusClass));
    if(item.identity_verification_reason)card.append(el('p',item.identity_verification_reason,'meta'));

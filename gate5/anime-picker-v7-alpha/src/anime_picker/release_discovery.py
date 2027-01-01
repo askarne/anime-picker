@@ -86,6 +86,7 @@ def resolve_batch_manifest(
     resolver: object,
     *,
     bindings: tuple[object, ...] = (),
+    season_number: int | None = None,
 ) -> list[dict[str, object]]:
     """Resolve episode-bearing batch filenames through the Gate 5 resolver.
 
@@ -105,6 +106,9 @@ def resolve_batch_manifest(
     if not isinstance(bindings, tuple) or any(not isinstance(item, EpisodeBinding) for item in bindings):
         raise TypeError("bindings must be a tuple of EpisodeBinding values")
 
+    effective_season = (
+        release.season_number if release.season_number is not None else season_number
+    )
     outcomes: list[dict[str, object]] = []
 
     for index, item in enumerate(release.files):
@@ -113,7 +117,7 @@ def resolve_batch_manifest(
             outcomes.append({"file_index": index, "status": "NON_EPISODE_EXTRA"})
             continue
         episode_number, parse_status = _parse_manifest_episode(
-            basename, expected_season=release.season_number
+            basename, expected_season=effective_season
         )
         if parse_status:
             outcomes.append({"file_index": index, "status": parse_status})
@@ -121,7 +125,7 @@ def resolve_batch_manifest(
         if episode_number is None:
             outcomes.append({"file_index": index, "status": "UNPARSEABLE_OR_AMBIGUOUS_FILENAME"})
             continue
-        season_number = release.season_number
+        season_number = effective_season
 
         result = resolver.resolve(
             identity,
