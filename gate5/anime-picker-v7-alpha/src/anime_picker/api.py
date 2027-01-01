@@ -185,6 +185,7 @@ def _public_release(r: Any, *, identity_verified: bool = False,
                     identity_reason: str = "", episode_reason: str = "") -> dict:
     return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
         "season": r.season_number,
+        "season_context": r.effective_season_number,
         "episode_type": r.episode_type.value, "episodes": list(r.episodes),
         "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
         "page_url": r.page_url if r.page_url.startswith("https://") else "",
@@ -676,6 +677,8 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                     "identity_reason": identity_reason,
                 }
                 release.anime_identity = identity.identity_key
+                if release.is_batch and release.season_number is None:
+                    release.effective_season_number = request.season_number
                 # An AniRena record can prove anime identity without proving an
                 # episode. Keep title-only batches out of episode ranking until
                 # a real file manifest or explicit episode number is available.
@@ -835,7 +838,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         effective_season = (
                             release.season_number
                             if release.season_number is not None
-                            else request.season_number
+                            else release.effective_season_number
                         )
                         if effective_season != request.season_number:
                             anidb_warnings.append(
