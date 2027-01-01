@@ -37,7 +37,13 @@ def main() -> None:
             page.set_default_timeout(30_000)
             page_errors: list[str] = []
             api_responses: list[str] = []
+            search_requests: list[str] = []
+            search_finished: list[str] = []
             request_failures: list[str] = []
+            page.on("request", lambda request: search_requests.append(request.url)
+                    if "/api/search" in request.url else None)
+            page.on("requestfinished", lambda request: search_finished.append(request.url)
+                    if "/api/search" in request.url else None)
             page.on("pageerror", lambda error: page_errors.append(str(error)))
             page.on("response", lambda response: api_responses.append(
                 f"{response.status} {response.url}") if "/api/search" in response.url else None)
@@ -51,8 +57,11 @@ def main() -> None:
             page.get_by_role("button", name="Select").first.click()
             page.get_by_role("button", name="Search providers").click()
             try:
-                page.locator("#results").wait_for(state="visible", timeout=30_000)
+                # Provider orchestration allows 90 seconds, plus metadata lookups.
+                page.locator("#results").wait_for(state="visible", timeout=180_000)
             except Exception:
+                print("Live search requests:", search_requests)
+                print("Live search finished:", search_finished)
                 print("Live search API responses:", api_responses)
                 print("Live search request failures:", request_failures)
                 print("Live search UI error:", page.locator("#search-error").inner_text())
