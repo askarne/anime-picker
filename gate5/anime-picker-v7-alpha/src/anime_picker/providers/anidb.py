@@ -69,6 +69,7 @@ class AniDBLookup:
     retry_after_seconds: float | None = None
     warnings: tuple[str, ...] = ()
     cache_hit: bool = False
+    mapping: AniDBIdentityMapping | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,3 +338,31 @@ class AniDBProvider(HttpProvider):
             oldest = min(self._cache, key=lambda key: self._cache[key][0])
             self._cache.pop(oldest, None)
         return AniDBLookup(ProviderStatus.OK, anidb_id, anime=anime)
+
+    async def get_anime_for_candidate(self, candidate: AniListCandidate, anidb_id: int) -> AniDBLookup:
+        """Fetch AniDB metadata and bind it only through an exact MAL resource ID."""
+        lookup = await self.get_anime(anidb_id)
+        if lookup.status != ProviderStatus.OK or lookup.anime is None:
+            return lookup
+        cached = self._cache.get(anidb_id)
+        if cached is None:
+            return AniDBLookup(
+                ProviderStatus.INVALID_SCHEMA, anidb_id, anime=lookup.anime,
+                error="AniDB XML payload is unavailable for identity verification.",
+            )
+        mapping = map_from_anidb_xml(candidate, cached[1])
+        if mapping is None:
+            return AniDBLookup(
+                ProviderStatus.OK, anidb_id, anime=lookup.anime,
+                warnings=("AniDB XML has no exact MAL resource mapping for the selected AniList candidate.",),
+                cache_hit=lookup.cache_hit,
+            )
+        if mapping.anilist_id != candidate.anilist_id or mapping.anidb_id != anidb_id:
+            return AniDBLookup(
+                ProviderStatus.INVALID_SCHEMA, anidb_id, anime=lookup.anime,
+                error="AniDB identity mapping does not match the requested candidate or anime ID.",
+            )
+        return AniDBLookup(
+            ProviderStatus.OK, anidb_id, anime=lookup.anime,
+            cache_hit=lookup.cache_hit, mapping=mapping,
+        )

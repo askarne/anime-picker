@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Provider Settings · Anime Picker</title><link rel="stylesheet" href="/static/app.css"></head><body><main>
+<header><div class="eyebrow">ANIME PICKER · CONFIGURATION</div><h1>Provider Settings</h1><p>Configure providers here. Changes are saved directly to the local .env file on this machine, never to GitHub.</p><nav><a href="/">← Back to anime search</a></nav></header>
+<form id="settings-form" class="panel" autocomplete="off">
+<h2>01 / Metadata providers</h2>
+<div class="settings-grid">
+<div><label for="anidb-name">AniDB client name</label><input id="anidb-name" name="ANIDB_CLIENT_NAME" value="animepickerhttp" autocomplete="off"><small>Registered AniDB HTTP API client name.</small></div>
+<div><label for="anidb-version">AniDB client version</label><input id="anidb-version" name="ANIDB_CLIENT_VERSION" type="number" min="1" value="1"></div>
+<div><label for="nekobt-key">nekoBT API key / SSID</label><input id="nekobt-key" name="NEKOBT_API_KEY" type="password" autocomplete="new-password" placeholder="Paste your key"></div>
+<div><label for="mal-id">MyAnimeList Client ID</label><input id="mal-id" name="MAL_CLIENT_ID" type="password" autocomplete="new-password" placeholder="Paste Client ID"></div>
+<div><label for="anirena-key">AniRena API key</label><input id="anirena-key" name="ANIRENA_API_KEY" type="password" autocomplete="new-password" placeholder="Paste API key"></div>
+</div>
+<section class="provider-test" aria-labelledby="provider-test-title">
+<h2 id="provider-test-title">Live connection test</h2>
+<p>Send a small read-only search to each configured provider and see whether it responds.</p>
+<div class="test-controls"><label for="test-query">Test anime title</label><input id="test-query" value="Frieren" maxlength="80"><button id="test-providers" type="button">Test provider connections</button></div>
+<p id="provider-test-summary" class="notice" role="status" aria-live="polite">Not tested yet.</p>
+<div id="provider-test-results" class="provider-results" aria-live="polite"></div>
+</section>
+<h2>02 / Optional metadata sources</h2>
+<div class="settings-toggles">
+<label><input type="checkbox" name="JIKAN_EPISODE_METADATA"> Enable Jikan episode metadata</label>
+<label><input type="checkbox" name="TENRAI_EPISODE_METADATA"> Enable Tenrai episode metadata</label>
+<label><input type="checkbox" name="ANIME_METADATA_CROSSWALKS"> Enable Kitsu and Aniworks crosswalks</label>
+</div>
+<h2>03 / Local API settings</h2>
+<div class="settings-grid">
+<div><label for="hosts">Allowed hosts</label><input id="hosts" name="ANIME_PICKER_ALLOWED_HOSTS" value="localhost,127.0.0.1"></div>
+<div><label for="rate">API requests per window</label><input id="rate" name="ANIME_PICKER_RATE_LIMIT" type="number" min="1" value="60"></div>
+<div><label for="window">Rate window (seconds)</label><input id="window" name="ANIME_PICKER_RATE_WINDOW_SECONDS" type="number" min="1" value="60"></div>
+<div><label for="clients">Maximum rate-limit clients</label><input id="clients" name="ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS" type="number" min="1" value="4096"></div>
+<div><label for="concurrency">Maximum concurrent searches</label><input id="concurrency" name="ANIME_PICKER_SEARCH_MAX_CONCURRENCY" type="number" min="1" value="4"></div>
+</div>
+<div class="actions"><button type="submit">Save settings to .env</button><a href="/">Cancel</a></div>
+<p id="settings-message" class="notice" role="status" aria-live="polite">Changes are written to .env when you click Save. Leave password fields blank to preserve their existing saved values.</p>
+</form>
+<footer class="muted">Security: credentials are sent only to this local Anime Picker instance and stored in its ignored .env file with owner-only permissions. Never commit .env.</footer>
+</main><script src="/static/settings.js" defer></script></body></html>

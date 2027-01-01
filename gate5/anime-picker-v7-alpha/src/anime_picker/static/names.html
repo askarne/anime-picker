@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Anime Picker · Browse by name</title><link rel="stylesheet" href="/static/app.css"></head><body><main>
+<header><div class="eyebrow">ANIME PICKER · V7 ALPHA</div><h1>Browse releases by name.</h1><p>A separate alphabetical view of every candidate returned by the providers. It does not change strict episode ranking or identity verification.</p><nav><a href="/">← Episode search</a> · <a href="/settings">Provider Settings →</a></nav></header>
+<section class="panel"><h2>01 / Identify anime</h2><div class="name-controls">
+<div><label for="query">Anime title</label><input id="query" minlength="2" maxlength="100" placeholder="Frieren: Beyond Journey's End"></div>
+<div><label for="year">Season year</label><input id="year" type="number" min="1900" max="2200" placeholder="Optional"></div>
+<div><label for="format">Format</label><select id="format"><option value="">Any format</option><option>TV</option><option>MOVIE</option><option>OVA</option><option>ONA</option><option>SPECIAL</option></select></div></div>
+<div class="actions"><button id="find">Find candidates</button><span id="note" class="muted">No identity selected.</span></div><div id="candidate-error" class="error hidden" role="alert"></div><div id="candidates" aria-live="polite"></div></section>
+<section id="search-panel" class="panel hidden"><h2>02 / Browse provider results</h2><p id="selected"></p><div class="name-controls"><div><label for="season">Selected season for episode resolution</label><input id="season" type="number" min="1" max="99" placeholder="All seasons"></div><div><label for="limit">Per provider</label><select id="limit"><option>10</option><option selected>30</option><option>50</option><option>100</option></select></div></div><div class="actions"><button id="search">Search and sort by name</button></div><div id="search-error" class="error hidden" role="alert"></div></section>
+<section id="results" class="panel hidden" aria-live="polite"><h2>03 / Alphabetical releases</h2><p id="result-summary" class="meta"></p><div id="name-results" class="name-results"></div></section>
+<footer class="muted">Alphabetical order uses the release title only. Verification labels are informational; unverified candidates never become eligible for the strict episode ranking.</footer></main>
+<script src="/static/names.js" defer></script></body></html>

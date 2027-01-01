@@ -1,0 +1,226 @@
+name: Anime Picker Gate 7
+
+on:
+  push:
+    branches:
+      - feat/source-metadata-expansion
+      - fix/provider-recovery-2026
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/anime-picker-gate7.yml"
+      - "docs/SOURCE_INTEGRATION_INVENTORY.md"
+      - "docs/anime-picker-sources.txt"
+  pull_request:
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - ".github/workflows/anime-picker-gate7.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gate5/anime-picker-v7-alpha/pyproject.toml
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run regression suite
+        run: python -m pytest -q
+
+  live-optional-source-health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install health-probe HTTP client
+        run: python -m pip install httpx
+      - name: Probe optional source availability without blocking the suite
+        run: |
+          python - <<'PY'
+          import json
+          import httpx
+          from pathlib import Path
+
+          probes = [
+              ("animetosho_new", "https://feed.animetosho.net/json/v1/search?q=Frieren&limit=1"),
+              ("tokyotosho", "https://www.tokyo-tosho.net/search.php?terms=Frieren"),
+              ("tokyoinsider", "https://tokyoinsider.com/"),
+              ("animap", "https://animap.id/api/v1/map/anilist/182255"),
+              ("kitsu", "https://kitsu.io/api/edge/mappings?filter%5BexternalSite%5D=anilist%2Fanime&filter%5BexternalId%5D=182255&include=item&page%5Blimit%5D=1"),
+              ("aniworks", "https://api.aniworks.net/records/api/mapping/anime.json"),
+              ("tenrai_episodes", "https://api.tenrai.org/v1/anime/52991/episodes?page=1"),
+              ("jikan_public", "https://api.jikan.moe/v4/anime/52991/episodes?page=1"),
+          ]
+          evidence = []
+          with httpx.Client(timeout=8.0, follow_redirects=True,
+                            headers={"User-Agent": "AnimePicker-OptionalHealth/7.0"}) as client:
+              for name, url in probes:
+                  try:
+                      response = client.get(url)
+                      code = response.status_code
+                      if code == 429:
+                          state = "RATE_LIMITED"
+                      elif name == "tokyoinsider" and 200 <= code < 300:
+                          state = "DISABLED"  # homepage responds; supported download/search contract remains unavailable
+                      elif 200 <= code < 300:
+                          state = "AVAILABLE"
+                      elif code in (401, 403, 404, 410) or code >= 500:
+                          state = "DISABLED"
+                      else:
+                          state = "UNAVAILABLE"
+                      evidence.append({"source": name, "state": state,
+                          "http_status": code, "content_type": response.headers.get("content-type", "")[:80]})
+                  except httpx.HTTPError as exc:
+                      evidence.append({"source": name, "state": "DISABLED",
+                          "error_type": type(exc).__name__})
+          # Live identity-first chain: AniMap AniList -> MAL/AniDB crosswalk,
+          # then AnimeTosho NEW series -> torrent manifest. Only sanitized IDs/counts
+          # are written; no torrent hashes, magnets, or response payloads are logged.
+          chain_client = httpx.Client(timeout=8.0, follow_redirects=True,
+              headers={"User-Agent": "AnimePicker-OptionalHealth/7.0"})
+          try:
+              mapped = chain_client.get("https://animap.id/api/v1/map/anilist/154587")
+              sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
+              import re
+              aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                  and (m := re.search(r"anidb.net/anime/(\d+)", u))), None)
+              mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                  and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
+              if aid is None or mal != 52991:
+                  mapped = chain_client.get("https://animap.id/api/v1/map/mal/52991")
+                  sources = mapped.json().get("sources", []) if mapped.status_code == 200 else []
+                  aid = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                      and (m := re.search(r"anidb.net/anime/(\d+)", u))), None)
+                  mal = next((int(m.group(1)) for u in sources if isinstance(u, str)
+                      and (m := re.search(r"myanimelist.net/anime/(\d+)", u))), None)
+              if aid is None or mal != 52991:
+                  fribb_response = chain_client.get("https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json")
+                  fribb_rows = fribb_response.json() if fribb_response.status_code == 200 else []
+                  match = next((row for row in fribb_rows if isinstance(row, dict)
+                      and row.get("anilist_id") == 154587 and row.get("mal_id") == 52991), None)
+                  if match and isinstance(match.get("anidb_id"), int):
+                      aid, mal = match["anidb_id"], match["mal_id"]
+                      evidence.append({"source": "fribb_crosswalk", "state": "AVAILABLE",
+                          "anilist_id": 154587, "mal_id": mal, "anidb_id": aid})
+              if aid and mal == 52991:
+                  series = chain_client.get(f"https://feed.animetosho.net/json/v1/series/anidb/{aid}",
+                      params={"limit": 1, "offset": 0})
+                  series_data = series.json().get("data", {}) if series.status_code == 200 else {}
+                  releases = series_data.get("releases", []) if isinstance(series_data, dict) else []
+                  evidence.append({"source": "animetosho_new_exact_series",
+                      "state": "AVAILABLE" if series.status_code == 200 else "DISABLED",
+                      "http_status": series.status_code, "anidb_id": aid, "mal_id": mal,
+                      "sample_releases": len(releases) if isinstance(releases, list) else 0})
+                  if series.status_code == 200 and releases and isinstance(releases[0], dict) and releases[0].get("id"):
+                      release = releases[0]
+                      detail_params = ({"show": "torrent", "btih": release.get("info_hash")}
+                          if release.get("info_hash") else {"show": "torrent", "id": release["id"]})
+                      detail = chain_client.get("https://feed.animetosho.net/json", params=detail_params)
+                      detail_payload = detail.json() if detail.status_code == 200 else {}
+                      detail_data = detail_payload.get("data", detail_payload) if isinstance(detail_payload, dict) else {}
+                      files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
+                      if detail.status_code == 200 and not files and "btih" in detail_params:
+                          detail = chain_client.get("https://feed.animetosho.net/json",
+                              params={"show": "torrent", "id": release["id"]})
+                          detail_payload = detail.json() if detail.status_code == 200 else {}
+                          detail_data = detail_payload.get("data", detail_payload) if isinstance(detail_payload, dict) else {}
+                          files = detail_data.get("files", []) if isinstance(detail_data, dict) else []
+                      evidence.append({"source": "animetosho_new_manifest",
+                          "state": "AVAILABLE" if detail.status_code == 200 and isinstance(files, list) else "DISABLED",
+                          "http_status": detail.status_code, "manifest_files": len(files) if isinstance(files, list) else 0})
+              else:
+                  evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
+                      "note": "AniMap did not return the expected exact AniList/MAL crosswalk."})
+          except Exception as exc:
+              evidence.append({"source": "animetosho_new_exact_series", "state": "DISABLED",
+                  "error_type": type(exc).__name__, "error": str(exc)[:160]})
+          finally:
+              chain_client.close()
+
+          # Live ID-first checks for the two primary torrent metadata sources.
+          # Verify each returned crosswalk before issuing the provider-native search.
+          primary_client = httpx.Client(timeout=8.0, follow_redirects=True,
+              headers={"User-Agent": "AnimePicker-PrimarySourceHealth/7.0"})
+          try:
+              tsuki = primary_client.get("https://api.tsukihime.org/v1/animes/mal/59978")
+              tsuki_data = tsuki.json() if tsuki.status_code == 200 else {}
+              if isinstance(tsuki_data, dict) and str(tsuki_data.get("anilist")) == "182255" and str(tsuki_data.get("mal")) == "59978":
+                  tsuki_id = tsuki_data.get("id")
+                  tsuki_search = primary_client.get("https://api.tsukihime.org/v1/torrents",
+                      params={"anime_id": tsuki_id, "limit": 1})
+                  tsuki_payload = tsuki_search.json() if tsuki_search.status_code == 200 else {}
+                  tsuki_rows = (tsuki_payload.get("data", {}).get("results", [])
+                      if isinstance(tsuki_payload, dict) and isinstance(tsuki_payload.get("data"), dict) else [])
+                  if not isinstance(tsuki_rows, list):
+                      tsuki_rows = tsuki_payload.get("results", []) if isinstance(tsuki_payload, dict) else []
+                  evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                      "state": "AVAILABLE" if tsuki_search.status_code == 200 else "DISABLED",
+                      "http_status": tsuki_search.status_code, "crosswalk_verified": True,
+                      "sample_releases": len(tsuki_rows) if isinstance(tsuki_rows, list) else 0})
+              else:
+                  evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                      "state": "DISABLED", "http_status": tsuki.status_code,
+                      "crosswalk_verified": False})
+          except Exception as exc:
+              evidence.append({"source": "tsukihime_exact_anilist_mal_search",
+                  "state": "DISABLED", "error_type": type(exc).__name__})
+          try:
+              neko = primary_client.get("https://nekobt.to/api/v1/media/resolve",
+                  params={"id": "anilist-182255"})
+              neko_data = neko.json().get("data", {}) if neko.status_code == 200 else {}
+              if isinstance(neko_data, dict) and str(neko_data.get("anilist_id")) == "182255" and isinstance(neko_data.get("media_id"), str) and neko_data["media_id"].strip():
+                  neko_search = primary_client.get("https://nekobt.to/api/v1/torrents/search",
+                      params={"media_id": neko_data["media_id"], "limit": 1,
+                              "group_secondary": "true", "group_parents": "true"})
+                  neko_payload = neko_search.json() if neko_search.status_code == 200 else {}
+                  neko_rows = neko_payload.get("data", []) if isinstance(neko_payload, dict) else []
+                  if isinstance(neko_rows, dict):
+                      neko_rows = next((neko_rows.get(key) for key in ("results", "items", "torrents")
+                          if isinstance(neko_rows.get(key), list)), [])
+                  evidence.append({"source": "nekobt_exact_anilist_media_search",
+                      "state": "AVAILABLE" if neko_search.status_code == 200 else "DISABLED",
+                      "http_status": neko_search.status_code, "crosswalk_verified": True,
+                      "sample_releases": len(neko_rows) if isinstance(neko_rows, list) else 0})
+              else:
+                  evidence.append({"source": "nekobt_exact_anilist_media_search",
+                      "state": "DISABLED", "http_status": neko.status_code,
+                      "crosswalk_verified": False})
+          except Exception as exc:
+              evidence.append({"source": "nekobt_exact_anilist_media_search",
+                  "state": "DISABLED", "error_type": type(exc).__name__})
+          finally:
+              primary_client.close()
+
+          evidence.extend([
+              {"source": "anirena", "state": "AUTH_REQUIRED",
+               "note": "No bearer token supplied to this public health probe."},
+              {"source": "mal_official", "state": "AUTH_REQUIRED",
+               "note": "MAL client ID is intentionally not exposed in this public probe."},
+          ])
+          Path("optional-source-health.json").write_text(
+              json.dumps({"schema_version": 1, "sources": evidence}, indent=2),
+              encoding="utf-8")
+          for item in evidence:
+              print(f"{item['source']}: {item['state']}" +
+                    (f" HTTP {item['http_status']}" if "http_status" in item else ""))
+          PY
+      - name: Upload optional source health evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate7-optional-source-health
+          path: optional-source-health.json
+          retention-days: 7

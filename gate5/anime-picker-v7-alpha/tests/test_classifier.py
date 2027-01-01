@@ -30,3 +30,26 @@ def test_range_requires_batch_context():
     assert p.episodes == ()
     p2 = parse_release_title("Example Batch 01-12 WEB-DL")
     assert p2.episodes == tuple(range(1, 13))
+
+
+def test_subsplease_and_erai_raw_are_classified_as_web():
+    from anime_picker.classifier import classify_release
+    assert classify_release("[SubsPlease] Example - 01 [1080p].mkv") == ReleaseKind.WEB
+    assert classify_release("[Erai-raws] Example - 02 [1080p].mkv") == ReleaseKind.WEB
+
+def test_dash_episode_number_is_parsed_without_capturing_year():
+    p = parse_release_title("[Group] Example Anime - 01 [1080p].mkv")
+    assert p.episodes == (1,)
+    assert p.evidence == "explicit dash episode"
+    year = parse_release_title("Example Anime 2026 WEB-DL")
+    assert year.episodes == ()
+
+def test_explicit_dash_pack_range_is_detected_without_batch_keyword():
+    p = parse_release_title("[Group] Example Anime - 01 - 12 [BD 1080p]")
+    assert p.episodes == tuple(range(1, 13))
+    assert p.is_batch
+    assert p.release_kind == ReleaseKind.BLURAY
+
+def test_bluray_precedence_is_preserved_for_web_group_titles():
+    from anime_picker.classifier import classify_release
+    assert classify_release("[SubsPlease] Example [BD]") == ReleaseKind.BLURAY

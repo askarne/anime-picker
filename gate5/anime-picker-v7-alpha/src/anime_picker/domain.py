@@ -33,6 +33,7 @@ class ProviderStatus(StrEnum):
     RATE_LIMITED = "RATE_LIMITED"
     AUTH_REQUIRED = "AUTH_REQUIRED"
     UNAVAILABLE = "UNAVAILABLE"
+    DISABLED = "DISABLED"
     INVALID_SCHEMA = "INVALID_SCHEMA"
     ERROR = "ERROR"
 
@@ -57,7 +58,7 @@ class EpisodeKey:
 
     @property
     def resolved(self) -> bool:
-        return bool(self.anime_identity) and self.episode_number is not None
+        return bool(self.anime_identity) and (self.episode_number is not None or self.absolute_number is not None)
 
 
 @dataclass(slots=True)
@@ -70,6 +71,7 @@ class FileEntry:
     absolute_number: int | None = None
     confidence: float = 0.0
     evidence: str = ""
+    offset_bytes: int | None = None
 
 
 @dataclass(slots=True)
@@ -92,12 +94,20 @@ class Release:
     seadex_state: SeaDexState = SeaDexState.NONE
     files: list[FileEntry] = field(default_factory=list)
     external_ids: dict[str, Any] = field(default_factory=dict)
+    source_providers: list[str] = field(default_factory=list)
+    source_urls: list[str] = field(default_factory=list)
+    provider_ids: dict[str, Any] = field(default_factory=dict)
+    resolved_episode_keys: list[EpisodeKey] = field(default_factory=list)
+    torrent_file_url: str = ""
+    # Search context is separate from the season asserted by the provider.
+    # It may scope batch resolution without rewriting unknown source metadata.
+    effective_season_number: int | None = None
 
-    def episode_key(self, episode_number: int) -> EpisodeKey | None:
+    def episode_key(self, episode_number: int, *, absolute_number: int | None = None) -> EpisodeKey | None:
         if not self.anime_identity:
             return None
         return EpisodeKey(self.anime_identity, self.season_number,
-                          self.episode_type, episode_number)
+                          self.episode_type, episode_number, absolute_number)
 
 
 @dataclass(slots=True)

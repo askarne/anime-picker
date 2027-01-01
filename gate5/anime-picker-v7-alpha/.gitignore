@@ -1,0 +1,9 @@
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.run/
+*.py[cod]

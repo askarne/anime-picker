@@ -1,0 +1,754 @@
+name: Gate 6 regression
+# Regression suite plus read-only live provider probes. Artifacts contain schema metadata only.
+
+on:
+  push:
+    branches:
+      - "gate6/**"
+      - "gate7/**"
+      - "fix/episode-quality-size-selection"
+      - "feat/source-metadata-expansion"
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - "docs/**"
+      - ".github/workflows/gate6-tests.yml"
+  pull_request:
+    paths:
+      - "gate5/anime-picker-v7-alpha/**"
+      - "docs/**"
+      - ".github/workflows/gate6-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+          cache: pip
+          cache-dependency-path: gate5/anime-picker-v7-alpha/pyproject.toml
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Verify exact Python version
+        run: python -c "import sys; assert sys.version_info[:3] == (3, 14, 10), sys.version"
+      - name: Build wheel and verify packaged UI assets
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir /tmp/anime-picker-wheel
+          python - <<'PY'
+          import glob
+          import zipfile
+          wheels = glob.glob("/tmp/anime-picker-wheel/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = set(archive.namelist())
+          required = {
+              "anime_picker/static/index.html",
+              "anime_picker/static/app.css",
+              "anime_picker/static/app.js",
+          }
+          missing = sorted(required - names)
+          assert not missing, f"wheel is missing UI assets: {missing}"
+          print("PASS wheel package contains index.html, app.css, and app.js")
+          PY
+      - name: Run full regression suite
+        run: python -m pytest -q --junitxml=gate6-junit.xml
+      - name: Upload regression result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-regression-junit
+          path: gate5/anime-picker-v7-alpha/gate6-junit.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install browser test dependencies
+        run: python -m pip install -e . playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run FastAPI browser integration smoke
+        run: python scripts/browser_smoke.py
+
+  live-browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: gate5/anime-picker-v7-alpha
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install app and browser dependencies
+        run: python -m pip install -e . playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run live upstream browser journey
+        run: python scripts/live_browser_smoke.py
+
+  live-provider-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Probe public provider APIs (read-only)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          import time
+          from pathlib import Path
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          SEARCH_TARGETS = [
+              ("nekobt", "https://nekobt.to/api/v1/torrents/search?query=Frieren&limit=2"),
+              ("tsukihime", "https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=2&offset=0"),
+          ]
+          SEADEX_URL = "https://seadex.moe/api/collections/entries/records?page=1&perPage=20&filter=alID%3D182255&expand=trs&skipTotal=true"
+          SECRET_KEYS = {"magnet", "private_magnet", "download_url", "token", "ssid", "api_key", "apikey"}
+
+          def request_json(url):
+              for attempt in range(2):
+                  req = Request(url, headers={
+                      "Accept": "application/json",
+                      "User-Agent": "AnimePicker-Gate6-LiveSmoke/1.2",
+                  })
+                  try:
+                      with urlopen(req, timeout=20) as response:
+                          status = response.status
+                          content_type = response.headers.get("Content-Type", "")
+                          body = response.read(2_000_000)
+                      if status != 200:
+                          raise RuntimeError(f"HTTP {status}")
+                      if "json" not in content_type.lower():
+                          raise RuntimeError(f"unexpected content type: {content_type[:80]}")
+                      return status, content_type.split(";")[0], json.loads(body.decode("utf-8")), len(body)
+                  except HTTPError as exc:
+                      if exc.code == 429 and attempt == 0:
+                          delay = min(int(exc.headers.get("Retry-After", "3")), 10)
+                          time.sleep(max(delay, 1))
+                          continue
+                      if exc.code in (500, 502, 503, 504) and attempt == 0:
+                          time.sleep(2)
+                          continue
+                      raise RuntimeError(f"HTTP {exc.code}") from None
+                  except (URLError, TimeoutError) as exc:
+                      raise RuntimeError(f"network error: {type(exc).__name__}") from None
+                  except (UnicodeDecodeError, json.JSONDecodeError):
+                      raise RuntimeError("response is not valid UTF-8 JSON") from None
+              raise RuntimeError("retry exhausted")
+
+          def search_rows(payload):
+              if isinstance(payload, list):
+                  return payload
+              if not isinstance(payload, dict):
+                  return None
+              data = payload.get("data")
+              if isinstance(data, dict) and isinstance(data.get("results"), list):
+                  return data["results"]
+              if isinstance(data, list):
+                  return data
+              if isinstance(payload.get("results"), list):
+                  return payload["results"]
+              return None
+
+          def safe_keys(value):
+              if not isinstance(value, dict):
+                  return []
+              return sorted(str(key) for key in value if str(key).lower() not in SECRET_KEYS)
+
+          def positive_int(value, label):
+              if isinstance(value, bool):
+                  raise RuntimeError(f"{label} must be a positive integer")
+              if isinstance(value, int):
+                  number = value
+              elif isinstance(value, str) and value.strip().isdigit():
+                  number = int(value.strip())
+              else:
+                  raise RuntimeError(f"{label} must be a positive integer")
+              if number <= 0:
+                  raise RuntimeError(f"{label} must be a positive integer")
+              return number
+
+          def nonnegative_int(value, label):
+              if isinstance(value, bool):
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              if isinstance(value, int):
+                  number = value
+              elif isinstance(value, str) and value.strip().isdigit():
+                  number = int(value.strip())
+              else:
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              if number < 0:
+                  raise RuntimeError(f"{label} must be a non-negative integer")
+              return number
+
+          evidence = []
+          failures = 0
+          search_rows_by_provider = {}
+
+          for name, url in SEARCH_TARGETS:
+              try:
+                  status, content_type, payload, byte_count = request_json(url)
+                  rows = search_rows(payload)
+                  if rows is None or any(not isinstance(row, dict) for row in rows):
+                      raise RuntimeError("JSON schema mismatch: results must be an array of objects")
+                  if isinstance(payload, dict) and payload.get("error") is True:
+                      raise RuntimeError("provider returned error=true")
+                  for row_index, row in enumerate(rows):
+                      if name == "nekobt":
+                          if "batch" in row and row["batch"] is not None and not isinstance(row["batch"], bool):
+                              raise RuntimeError(f"NekoBT row {row_index} batch must be boolean")
+                          if "media_id" in row and row["media_id"] is not None and not (
+                              isinstance(row["media_id"], str) and row["media_id"].strip()
+                              or isinstance(row["media_id"], int) and not isinstance(row["media_id"], bool) and row["media_id"] > 0
+                          ):
+                              raise RuntimeError(f"NekoBT row {row_index} media_id has an invalid type")
+                          if "media_episode_ids" in row and row["media_episode_ids"] is not None:
+                              values = row["media_episode_ids"]
+                              if not isinstance(values, list):
+                                  raise RuntimeError(f"NekoBT row {row_index} media_episode_ids must be an array")
+                              for episode_id in values:
+                                  positive_int(episode_id, f"NekoBT row {row_index} media episode ID")
+                          for field in ("filesize", "seeders", "leechers", "completed", "video_codec", "video_type"):
+                              if field in row and row[field] is not None:
+                                  (positive_int if field == "filesize" else nonnegative_int)(
+                                      row[field], f"NekoBT row {row_index} {field}"
+                                  )
+                          if "btih" in row and row["btih"] is not None and not isinstance(row["btih"], str):
+                              raise RuntimeError(f"NekoBT row {row_index} btih must be a string")
+                          for field in ("audio", "subtitles"):
+                              if field in row and row[field] is not None and not (
+                                  isinstance(row[field], str)
+                                  or isinstance(row[field], list) and all(isinstance(value, str) for value in row[field])
+                              ):
+                                  raise RuntimeError(f"NekoBT row {row_index} {field} has an invalid type")
+                      else:
+                          for field in ("totalsize", "filecount"):
+                              if field in row and row[field] is not None:
+                                  positive_int(row[field], f"TsukiHime row {row_index} {field}")
+                          for field in ("seeders", "leechers"):
+                              if field in row and row[field] is not None:
+                                  nonnegative_int(row[field], f"TsukiHime row {row_index} {field}")
+                          for field in ("btih", "infohash"):
+                              if field in row and row[field] is not None and not isinstance(row[field], str):
+                                  raise RuntimeError(f"TsukiHime row {row_index} {field} must be a string")
+                          if "group" in row and row["group"] is not None and not (
+                              isinstance(row["group"], str) or isinstance(row["group"], dict)
+                          ):
+                              raise RuntimeError(f"TsukiHime row {row_index} group has an invalid type")
+                  search_rows_by_provider[name] = rows
+                  record = {
+                      "provider": name,
+                      "operation": "search",
+                      "status": status,
+                      "content_type": content_type,
+                      "response_bytes": byte_count,
+                      "row_count": len(rows),
+                      "envelope_keys": safe_keys(payload),
+                      "sample_row_keys": [safe_keys(row) for row in rows[:2]],
+                  }
+                  evidence.append(record)
+                  print(f"PASS {name} search: HTTP {status}; rows={len(rows)}")
+              except Exception as exc:
+                  failures += 1
+                  evidence.append({"provider": name, "operation": "search", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+                  print(f"FAIL {name} search: {exc}")
+
+          detail_specs = [
+              ("nekobt", "https://nekobt.to/api/v1/torrents/", "data"),
+              ("tsukihime", "https://api.tsukihime.org/v1/torrents/", "data"),
+          ]
+          for name, base, data_key in detail_specs:
+              try:
+                  rows = search_rows_by_provider.get(name, [])
+                  candidates = [row for row in rows if row.get("batch") is True]
+                  candidate = (candidates or rows)[0] if (candidates or rows) else None
+                  if not isinstance(candidate, dict):
+                      raise RuntimeError("search returned no candidate for detail probe")
+                  provider_id = candidate.get("id")
+                  if not isinstance(provider_id, (str, int)) or not str(provider_id).isdigit():
+                      raise RuntimeError("search candidate has no numeric provider ID")
+                  if name == "nekobt":
+                      if not isinstance(candidate.get("title"), str) or not candidate["title"].strip():
+                          raise RuntimeError("NekoBT search candidate has no title")
+                      expected_total = positive_int(candidate.get("filesize"), "NekoBT filesize")
+                  else:
+                      if not isinstance(candidate.get("name"), str) or not candidate["name"].strip():
+                          raise RuntimeError("TsukiHime search candidate has no name")
+                      expected_total = positive_int(candidate.get("totalsize"), "TsukiHime totalsize")
+                      expected_count = positive_int(candidate.get("filecount"), "TsukiHime filecount")
+                  status, content_type, payload, byte_count = request_json(base + str(provider_id))
+                  detail = payload.get(data_key) if isinstance(payload, dict) else None
+                  if not isinstance(detail, dict):
+                      if isinstance(payload, dict) and isinstance(payload.get("files"), list):
+                          detail = payload
+                      else:
+                          detail_rows = search_rows(payload)
+                          detail = detail_rows[0] if detail_rows else None
+                  if not isinstance(detail, dict):
+                      data_value = payload.get(data_key) if isinstance(payload, dict) else None
+                      data_shape = type(data_value).__name__
+                      data_keys = safe_keys(data_value)
+                      raise RuntimeError(f"detail payload has no torrent object; data_type={data_shape}; data_keys={data_keys}")
+                  files = detail.get("files")
+                  if not isinstance(files, list) or any(not isinstance(item, dict) for item in files):
+                      raise RuntimeError("detail payload has no files array of objects")
+                  if not files:
+                      raise RuntimeError("detail payload files array is empty")
+                  if name == "nekobt":
+                      cursor = 0
+                      for index, item in enumerate(files):
+                          if not (item.get("path") or item.get("name")):
+                              raise RuntimeError(f"NekoBT file {index} has no path/name")
+                          length = positive_int(item.get("length"), f"NekoBT file {index} length")
+                          offset = nonnegative_int(item.get("offset"), f"NekoBT file {index} offset")
+                          if offset != cursor:
+                              raise RuntimeError(f"NekoBT file {index} offset is not contiguous")
+                          cursor += length
+                      declared_total = positive_int(detail.get("filesize", candidate.get("filesize")), "NekoBT detail filesize")
+                      if cursor != declared_total or cursor != expected_total:
+                          raise RuntimeError("NekoBT manifest byte sum does not match declared filesize")
+                      verified_total = cursor
+                  else:
+                      if len(files) != expected_count:
+                          raise RuntimeError("TsukiHime detail file count differs from declared filecount")
+                      total = 0
+                      for index, item in enumerate(files):
+                          if not (item.get("filename") or item.get("name") or item.get("path")):
+                              raise RuntimeError(f"TsukiHime file {index} has no filename")
+                          total += positive_int(item.get("size", item.get("length")), f"TsukiHime file {index} size")
+                      declared_total = positive_int(detail.get("totalsize", candidate.get("totalsize")), "TsukiHime detail totalsize")
+                      if total != declared_total or total != expected_total:
+                          raise RuntimeError("TsukiHime manifest byte sum does not match declared totalsize")
+                      verified_total = total
+                  record = {
+                      "provider": name,
+                      "operation": "detail",
+                      "status": status,
+                      "content_type": content_type,
+                      "response_bytes": byte_count,
+                      "candidate_id_present": True,
+                      "detail_keys": safe_keys(detail),
+                      "file_count": len(files),
+                      "manifest_total_bytes": verified_total,
+                      "manifest_files": [
+                  {
+                      "path": item.get("path") or item.get("filename") or item.get("name"),
+                      "size_bytes": positive_int(
+                          item.get("length") if name == "nekobt" else item.get("size", item.get("length")),
+                          f"{name} manifest file size",
+                      ),
+                      "offset_bytes": item.get("offset") if name == "nekobt" else None,
+                  }
+                  for item in files
+              ],
+              "sample_file_keys": [safe_keys(item) for item in files[:3]],
+                  }
+                  evidence.append(record)
+                  print(f"PASS {name} detail: HTTP {status}; files={len(files)}")
+              except Exception as exc:
+                  failures += 1
+                  evidence.append({"provider": name, "operation": "detail", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+                  print(f"FAIL {name} detail: {exc}")
+
+          # Explicit second-season detail probe: selected by provider ID, not title/order.
+          try:
+              status, content_type, payload, byte_count = request_json(
+                  "https://api.tsukihime.org/v1/torrents/26062"
+              )
+              detail = payload.get("data") if isinstance(payload, dict) else None
+              if not isinstance(detail, dict) and isinstance(payload, dict) and isinstance(payload.get("files"), list):
+                  detail = payload
+              if not isinstance(detail, dict):
+                  rows = search_rows(payload)
+                  detail = rows[0] if rows else None
+              if not isinstance(detail, dict):
+                  raise RuntimeError("TsukiHime S02 detail has no torrent object")
+              if str(detail.get("id")) != "26062":
+                  raise RuntimeError("TsukiHime S02 detail returned an unexpected torrent ID")
+              files = detail.get("files")
+              if not isinstance(files, list) or len(files) != 10:
+                  raise RuntimeError("TsukiHime S02 detail must contain exactly 10 files")
+              total = 0
+              episode_tokens = []
+              import re
+              for index, item in enumerate(files):
+                  if not isinstance(item, dict):
+                      raise RuntimeError(f"TsukiHime S02 file {index} is not an object")
+                  filename = item.get("filename") or item.get("name") or item.get("path")
+                  if not isinstance(filename, str) or not filename.strip():
+                      raise RuntimeError(f"TsukiHime S02 file {index} has no filename")
+                  tokens = re.findall(r"(?i)(?<![A-Z0-9])S02E([0-9]{1,3})(?![0-9])", filename)
+                  if len(tokens) != 1:
+                      raise RuntimeError(f"TsukiHime S02 file {index} does not have one explicit S02E token")
+                  episode_tokens.append(int(tokens[0]))
+                  total += positive_int(item.get("size", item.get("length")), f"TsukiHime S02 file {index} size")
+              if sorted(episode_tokens) != list(range(1, 11)):
+                  raise RuntimeError("TsukiHime S02 detail episode filenames are not exactly S02E01..S02E10")
+              declared_total = positive_int(detail.get("totalsize"), "TsukiHime S02 totalsize")
+              if total != declared_total or total != 3206420611:
+                  raise RuntimeError("TsukiHime S02 manifest byte sum differs from expected totalsize")
+              evidence.append({
+                  "provider": "tsukihime",
+                  "operation": "detail_s02",
+                  "status": status,
+                  "content_type": content_type,
+                  "response_bytes": byte_count,
+                  "candidate_id_present": True,
+                  "detail_keys": safe_keys(detail),
+                  "file_count": len(files),
+                  "manifest_total_bytes": total,
+                  "episode_numbers": sorted(episode_tokens),
+                  "anime_metadata_keys": safe_keys(detail.get("anime")),
+                  "manifest_files": [
+                  {
+                      "path": item.get("filename") or item.get("name") or item.get("path"),
+                      "size_bytes": positive_int(item.get("size", item.get("length")), "TsukiHime S02 manifest file size"),
+                      "offset_bytes": None,
+                  }
+                  for item in files
+              ],
+              "sample_file_keys": [safe_keys(item) for item in files[:3]],
+              })
+              print(f"PASS tsukihime S02 detail: HTTP {status}; files={len(files)}")
+          except Exception as exc:
+              failures += 1
+              evidence.append({"provider": "tsukihime", "operation": "detail_s02", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+              print(f"FAIL tsukihime S02 detail: {exc}")
+
+          try:
+              status, content_type, payload, byte_count = request_json(SEADEX_URL)
+              if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+                  raise RuntimeError("JSON schema mismatch: no PocketBase items array")
+              items = payload["items"]
+              if any(not isinstance(item, dict) for item in items):
+                  raise RuntimeError("PocketBase items must be objects")
+              for entry_index, item in enumerate(items):
+                  record_id = item.get("id")
+                  if isinstance(record_id, bool) or not isinstance(record_id, (str, int)) or not str(record_id).strip():
+                      raise RuntimeError(f"SeaDex entry {entry_index} has an invalid record ID")
+                  raw_alid = item.get("alID")
+                  if isinstance(raw_alid, bool) or not (
+                      isinstance(raw_alid, int) and raw_alid > 0
+                      or isinstance(raw_alid, str) and raw_alid.strip().isdigit() and int(raw_alid.strip()) > 0
+                  ):
+                      raise RuntimeError(f"SeaDex entry {entry_index} has an invalid AniList ID")
+                  if int(raw_alid) != 182255:
+                      raise RuntimeError("filter returned records with a different AniList ID")
+              expanded_rows = []
+              for item in items:
+                  if "theoreticalBest" in item and not isinstance(item["theoreticalBest"], str):
+                      raise RuntimeError("SeaDex theoreticalBest must be a string when present")
+                  if "incomplete" in item and not isinstance(item["incomplete"], bool):
+                      raise RuntimeError("SeaDex incomplete must be boolean when present")
+                  if "notes" in item and not isinstance(item["notes"], str):
+                      raise RuntimeError("SeaDex notes must be a string when present")
+                  expanded = item.get("expand")
+                  if not isinstance(expanded, dict) or "trs" not in expanded:
+                      raise RuntimeError("SeaDex expanded trs relation is missing")
+                  torrents = expanded.get("trs")
+                  if isinstance(torrents, dict):
+                      torrents = [torrents]
+                  if not isinstance(torrents, list) or any(not isinstance(t, dict) for t in torrents):
+                      raise RuntimeError("SeaDex expanded trs has an unexpected shape")
+                  torrent_rows = []
+                  for torrent_index, torrent in enumerate(torrents):
+                      for field in ("releaseGroup", "tracker", "url", "infoHash"):
+                          if field in torrent and torrent[field] is not None and not isinstance(torrent[field], str):
+                              raise RuntimeError(f"SeaDex torrent {field} must be a string when present")
+                      if "size" in torrent and torrent["size"] is not None:
+                          nonnegative_int(torrent["size"], "SeaDex torrent size")
+                      files = torrent.get("files", [])
+                      if files is not None and (not isinstance(files, list) or any(not isinstance(f, dict) for f in files)):
+                          raise RuntimeError("SeaDex torrent files has an unexpected shape")
+                      if "isBest" in torrent and not isinstance(torrent["isBest"], bool):
+                          raise RuntimeError("SeaDex isBest must be boolean when present")
+                      if "dualAudio" in torrent and not isinstance(torrent["dualAudio"], bool):
+                          raise RuntimeError("SeaDex dualAudio must be boolean when present")
+                      for index, file_row in enumerate(files or []):
+                          filename = file_row.get("name") or file_row.get("filename") or file_row.get("path")
+                          if not isinstance(filename, str) or not filename.strip():
+                              raise RuntimeError(f"SeaDex file {index} has no valid name")
+                          positive_int(file_row.get("length"), f"SeaDex file {index} length")
+                      if torrent_index < 3:
+                          torrent_rows.append({
+                              "torrent_keys": safe_keys(torrent),
+                              "file_count": len(files or []),
+                              "sample_file_keys": [safe_keys(f) for f in (files or [])[:3]],
+                          })
+                  expanded_rows.append({"torrent_count": len(torrents), "torrents": torrent_rows})
+              evidence.append({
+                  "provider": "seadex",
+                  "operation": "lookup",
+                  "status": status,
+                  "content_type": content_type,
+                  "response_bytes": byte_count,
+                  "entry_count": len(items),
+                  "envelope_keys": safe_keys(payload),
+                  "sample_entry_keys": [safe_keys(item) for item in items[:3]],
+                  "expanded_torrents": expanded_rows[:3],
+              })
+              print(f"PASS seadex lookup: HTTP {status}; entries={len(items)}")
+          except Exception as exc:
+              failures += 1
+              evidence.append({"provider": "seadex", "operation": "lookup", "status": "failed", "error_type": type(exc).__name__, "error": str(exc)[:160]})
+              print(f"FAIL seadex lookup: {exc}")
+
+          Path("gate6-live-provider-evidence.json").write_text(
+              json.dumps({"schema_version": 2, "checks": evidence}, indent=2),
+              encoding="utf-8",
+          )
+          if failures:
+              print(f"Live provider smoke failed: {failures}/6 operations")
+              sys.exit(1)
+          print("Live provider smoke passed: 6/6 operations")
+          PY
+      - name: Upload sanitized live evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-live-provider-evidence
+          path: gate6-live-provider-evidence.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  live-anidb-crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify official AniDB season crosswalks (read-only)
+        env:
+          ANIDB_HTTP_CLIENT_NAME: ${{ secrets.ANIDB_HTTP_CLIENT_NAME }}
+          ANIDB_HTTP_CLIENT_VERSION: ${{ secrets.ANIDB_HTTP_CLIENT_VERSION }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import gzip
+          import json
+          import os
+          import time
+          import re
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          client = os.environ.get("ANIDB_HTTP_CLIENT_NAME", "").strip()
+          version = os.environ.get("ANIDB_HTTP_CLIENT_VERSION", "").strip()
+          if not client and not version:
+              print("SKIP: configure ANIDB_HTTP_CLIENT_NAME and ANIDB_HTTP_CLIENT_VERSION repository secrets.")
+              raise SystemExit(0)
+          if not client or not version.isdigit() or int(version) < 1:
+              raise SystemExit("AniDB client secret configuration is invalid")
+
+          # These expected triples are independently cross-referenced candidates.
+          # This live check promotes them only when official AniDB XML confirms
+          # exact MAL resource type 2 and a complete regular-episode sequence.
+          targets = [
+              {"season": 1, "anidb_id": 17617, "mal_id": "52991", "anilist_id": 154587, "episode_count": 28},
+              {"season": 2, "anidb_id": 18886, "mal_id": "59978", "anilist_id": 182255, "episode_count": 10},
+          ]
+          evidence = []
+          def safe_preview(payload):
+              # Keep diagnostics useful without logging credentials, full responses, or XML records.
+              text = payload[:512].decode("utf-8", errors="replace")
+              text = "".join(ch if ch.isprintable() or ch in "\t\r\n" else " " for ch in text)
+              text = text.replace(client, "[REDACTED]") if client else text
+              text = text.replace(version, "[REDACTED]") if version else text
+              text = re.sub(r"(?i)(token|password|secret|authorization)(\s*[=:]\s*)[^\s<]+", r"\1\2[REDACTED]", text)
+              return " ".join(text.split())[:160]
+
+          for index, target in enumerate(targets):
+              if index:
+                  time.sleep(2.1)  # AniDB HTTP API: at least two seconds between requests.
+              params = urllib.parse.urlencode({
+                  "request": "anime",
+                  "client": client,
+                  "clientver": version,
+                  "protover": "1",
+                  "aid": str(target["anidb_id"]),
+              })
+              request = urllib.request.Request(
+                  "http://api.anidb.net:9001/httpapi?" + params,
+                  headers={"Accept": "application/xml, text/xml", "User-Agent": "AnimePicker-Gate6/1.0"},
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=25) as response:
+                      status = response.status
+                      content_type = response.headers.get("Content-Type", "")
+                      content_encoding = response.headers.get("Content-Encoding", "").strip().lower()
+                      raw_payload = response.read(2_000_000)
+              except urllib.error.HTTPError as exc:
+                  error_body = exc.read(512)
+                  error_type = exc.headers.get("Content-Type", "") if exc.headers else ""
+                  preview = safe_preview(error_body)
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} HTTP failure: status={exc.code}; "
+                      f"content_type={error_type[:100]!r}; response_prefix={preview!r}"
+                  ) from None
+              except urllib.error.URLError as exc:
+                  reason_type = type(exc.reason).__name__
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} network failure: reason_type={reason_type}"
+                  ) from None
+              payload = raw_payload
+              if content_encoding in ("gzip", "x-gzip") or raw_payload.startswith(b"\x1f\x8b"):
+                  try:
+                      payload = gzip.decompress(raw_payload)
+                  except (OSError, EOFError) as exc:
+                      raise RuntimeError(
+                          f"AniDB {target['anidb_id']} gzip decode failure: "
+                          f"content_encoding={content_encoding or 'detected-by-signature'}; "
+                          f"wire_bytes={len(raw_payload)}; error_type={type(exc).__name__}"
+                      ) from None
+              elif content_encoding not in ("", "identity"):
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} unsupported content encoding: "
+                      f"{content_encoding!r}; wire_bytes={len(raw_payload)}"
+                  )
+              if not payload:
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} empty response: status={status}; "
+                      f"content_type={content_type[:100]!r}; response_bytes=0"
+                  )
+              try:
+                  root = ET.fromstring(payload)
+              except ET.ParseError as exc:
+                  preview = safe_preview(payload)
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} XML parse failure: "
+                      f"status={status}; content_type={content_type[:100]!r}; "
+                      f"content_encoding={content_encoding or 'identity'}; "
+                      f"wire_bytes={len(raw_payload)}; decoded_bytes={len(payload)}; "
+                      f"parse_error={exc}; "
+                      f"response_prefix={preview!r}"
+                  ) from None
+              if root.tag != "anime" or root.get("id") != str(target["anidb_id"]):
+                  raise RuntimeError(f"AniDB {target['anidb_id']} response root/ID mismatch: {root.tag}/{root.get('id')}")
+              if (root.findtext("type") or "").strip().casefold() != "tv series":
+                  raise RuntimeError(f"AniDB {target['anidb_id']} is not a TV Series")
+              mal_ids = {
+                  (node.text or "").strip()
+                  for node in root.findall("./resources/resource[@type='2']/externalentity/identifier")
+              }
+              if target["mal_id"] not in mal_ids:
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} does not expose exact MAL resource ID {target['mal_id']}"
+                  )
+              episode_nodes = root.findall("./episodes/episode")
+              regular = []
+              for node in episode_nodes:
+                  epno = node.find("epno")
+                  if epno is None or epno.get("type") != "1":
+                      continue
+                  raw_number = (epno.text or "").strip()
+                  if not raw_number.isdigit() or not node.get("id", "").isdigit():
+                      raise RuntimeError(f"AniDB {target['anidb_id']} has malformed regular episode metadata")
+                  regular.append((int(raw_number), int(node.get("id"))))
+              regular.sort()
+              expected = list(range(1, target["episode_count"] + 1))
+              actual = [number for number, _ in regular]
+              ids = [episode_id for _, episode_id in regular]
+              if actual != expected or len(ids) != len(set(ids)):
+                  raise RuntimeError(
+                      f"AniDB {target['anidb_id']} regular episode sequence is incomplete, duplicated, or unexpected"
+                  )
+              evidence.append({
+                  "season": target["season"],
+                  "anilist_id": target["anilist_id"],
+                  "mal_id": target["mal_id"],
+                  "anidb_id": target["anidb_id"],
+                  "episode_count": len(regular),
+                  "episode_bindings": [
+                      {"anidb_episode_id": episode_id, "season_number": target["season"], "episode_number": number}
+                      for number, episode_id in regular
+                  ],
+                  "evidence": "official AniDB HTTP XML: exact resource type 2 MAL ID and complete regular episode numbering",
+              })
+              print(
+                  f"PASS AniDB crosswalk: AniList {target['anilist_id']} / MAL {target['mal_id']} "
+                  f"/ AniDB {target['anidb_id']}; regular episodes={len(regular)}"
+              )
+
+          Path("gate6-anidb-crosswalk-evidence.json").write_text(
+              json.dumps({"schema_version": 1, "crosswalks": evidence}, indent=2),
+              encoding="utf-8",
+          )
+          print("PASS official AniDB crosswalk verification: S01 and S02")
+          PY
+      - name: Upload sanitized AniDB crosswalk and episode bindings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-anidb-crosswalk-evidence
+          path: gate6-anidb-crosswalk-evidence.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  live-manifest-episode-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    needs:
+      - live-provider-smoke
+      - live-anidb-crosswalk
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+      - name: Install package
+        working-directory: gate5/anime-picker-v7-alpha
+        run: python -m pip install -e .
+      - name: Download sanitized provider manifests
+        uses: actions/download-artifact@v4
+        with:
+          name: gate6-live-provider-evidence
+          path: gate5/anime-picker-v7-alpha/artifacts/providers
+      - name: Download official AniDB episode bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: gate6-anidb-crosswalk-evidence
+          path: gate5/anime-picker-v7-alpha/artifacts/anidb
+      - name: Resolve live provider manifests through Gate 5
+        working-directory: gate5/anime-picker-v7-alpha
+        run: python scripts/live_manifest_episode_resolution.py
+      - name: Upload live resolver evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate6-live-manifest-resolution-evidence
+          path: gate5/anime-picker-v7-alpha/gate6-live-manifest-resolution-evidence.json
+          if-no-files-found: ignore
+          retention-days: 7

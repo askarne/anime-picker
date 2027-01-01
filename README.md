@@ -1,21 +1,33 @@
 # Anime Picker
 
-Repository bootstrap for the Anime Picker project.
+## Active application
 
-## Current imported baseline
+The current application is in [gate5/anime-picker-v7-alpha](gate5/anime-picker-v7-alpha/).
+See its [README](gate5/anime-picker-v7-alpha/README.md) for setup and execution.
 
-- Application source archive: `archives/anime-picker-v6.2.0-guided-meta.zip`
-- Complete technical documentation archive: `docs/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip`
-- Engineering audit: `docs/ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md`
-- V7 architecture and roadmap: `docs/ANIME_PICKER_V7_ARCHITECTURE_AND_ROADMAP.md`
+From the repository root:
 
-**Version note:** V6.2.0 is the newest application source archive available in the current working context. It is not represented as the later Gate 5 build. Gate 5 should be imported as a separate, verified update when its exact archive is available.
+```sh
+cd gate5/anime-picker-v7-alpha
+bash run-linux.sh
+```
 
-## Suggested workflow
+## Repository layout
 
-1. Keep `main` as the stable baseline.
-2. Develop on short-lived feature branches.
-3. Run the project's test suite before opening a pull request.
-4. Record test commands, results, and known limitations in each pull request.
+- `gate5/anime-picker-v7-alpha/` — active application, tests, scripts and application specifications.
+- `docs/` — technical documentation, source inventory and engineering audit.
+- `docs/history/` — historical process records.
+- `archives/releases/` — original release archives, retained for reference.
+- `archives/documentation/` — original documentation archives.
+- `.github/workflows/` — CI and historical import workflows.
 
-See the engineering audit and complete technical documentation under `docs/`.
+## Documentation
+
+- [Documentation index](docs/INDEX.md)
+- [Engineering audit](docs/ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md)
+- [Engineering history](docs/ANIME_PICKER_ENGINEERING_HISTORY_AR.md)
+- [V7 architecture and roadmap](docs/ANIME_PICKER_V7_ARCHITECTURE_AND_ROADMAP.md)
+- [Source integration inventory](docs/SOURCE_INTEGRATION_INVENTORY.md)
+
+The active application is the expanded Gate 5 / V7 alpha tree, not the archived release.
+Run the application tests from its directory with `python -m pytest -q`.

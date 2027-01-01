@@ -96,3 +96,36 @@ Community-maintained index of release names and metadata, not a torrent host. Ab
 - Keep credentials out of logs and source control. Follow access rules and rate limits.
 - Validate live schemas, authentication, pagination and error handling before enabling each provider. Add offline fixtures and regression tests.
 - This reference is a research snapshot, not a complete copy of any wiki or API. No source code changes or live API tests are claimed.
+
+
+17. ANI MAP / ANI SEARCH RECOVERY
+https://animap.id/docs/map
+https://animap.id/docs/anisearch
+https://animap.id/docs/anidb
+https://github.com/Fribb/anime-lists
+AniMap exposes exact AniList-ID mapping at /api/v1/map/anilist/{id}, AniSearch cached metadata at /api/anisearch/{id}, and AniDB anime metadata at /api/anidb/{id}. AniSearch IDs can be recovered from Fribb/anime-lists anime-list-full.json when AniMap's map omits the service ID. The implementation validates AniList, MAL and AniDB crosswalks; the dataset is a snapshot and does not override the user's selected AniList identity. AniMap's /api/anidb/{id} does not include the full episode list, so it is not a replacement for the registered AniDB HTTP API for episode binding. Sources: https://animap.id/docs/map ; https://animap.id/docs/anisearch ; https://animap.id/docs/anidb ; https://github.com/Fribb/anime-lists .
+
+18. ANIME TOSHO NEW (SEPARATE FROM ORIGINAL)
+https://feed.animetosho.net/json/v1
+https://github.com/sinnafuls/hayase-ext
+https://github.com/0-nj/SubSyncer
+Original AnimeTosho .org stopped ingesting new releases in May 2026 and its feed/storage server was taken offline in October 2026. AnimeTosho NEW is a separate successor at feed.animetosho.net. Current integrations document /json/v1/series/anidb/{aid}, /json/v1/episodes/{eid}, /json/v1/search?q=..., and the torrent detail endpoint /json?show=torrent&btih={info_hash} (with numeric torrent ID fallback). The v1 adapter uses the exact AniDB anime ID first; each release may carry series.anidb_eid and episode_number. Batch manifests require the detail endpoint. Title search is a fallback only and remains unverified. Respect rate limits and mark 404/410 endpoints DISABLED. Sources: https://github.com/sinnafuls/hayase-ext/blob/main/src/animetosho-core.ts ; https://github.com/0-nj/SubSyncer/blob/main/src/animetosho.ts ; https://animetosho.org/about/shutdown2 .
+
+19. TOKYO TOSHO FALLBACK RESEARCH
+https://www.tokyotosho.info/settings.php
+https://www.tokyotosho.info/pico/
+https://www.tokyotosho.se/
+https://www.tokyo-tosho.net/
+The site advertises RSS customization. Adapter attempts RSS autodiscovery from the homepage, two RSS query variants, the HTML search route, and hostname variants. No official JSON/API schema or exact anime-ID crosswalk was verified; results are unverified title candidates. On 403 the source is DISABLED; on network/5xx failures it is UNAVAILABLE. No challenge bypass.
+
+20. TOKYOINSIDER
+https://tokyoinsider.com/
+https://github.com/MaJoRX0/Tokyo-Downloader
+https://github.com/yoohusky/Tokyo-Downloader-Extension
+No supported public API contract was verified. Existing downloader documentation reports Cloudflare restrictions. The adapter performs a conservative availability probe only; 403 becomes DISABLED, network errors become UNAVAILABLE. It does not scrape browser session cookies or bypass challenges.
+
+21. TENRAI / JIKAN STATUS
+https://api.tenrai.org/documentation
+https://api.tenrai.org/documentation/endpoints
+https://docs.api.jikan.moe/
+Tenrai provides a public MAL-derived API with Jikan-compatible anime and episode endpoints. Public documented limits are 4 requests/second and 120/minute. Tenrai is not independent MAL corroboration. Jikan's public API was discontinued in October 2026; prefer Tenrai or a self-hosted Jikan endpoint. Sources: https://api.tenrai.org/documentation ; https://api.tenrai.org/documentation/endpoints .

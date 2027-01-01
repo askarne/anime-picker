@@ -18,11 +18,11 @@ jobs:
           fetch-depth: 0
       - name: Extract the documentation archive into docs
         run: |
-          test -f ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip
+          test -f archives/documentation/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip
           python - <<'PY'
           from pathlib import PurePosixPath, Path
           from zipfile import ZipFile
-          archive = Path("ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip")
+          archive = Path("archives/documentation/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip")
           destination = Path("docs")
           destination.mkdir(exist_ok=True)
           with ZipFile(archive) as z:
@@ -40,7 +40,7 @@ jobs:
           # Anime Picker Documentation
 
           This directory contains the technical documentation archive expanded from the original
-          ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
+          archives/documentation/ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip uploaded to the repository.
 
           ## Main entry points
 
@@ -50,7 +50,7 @@ jobs:
           - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/schemas-and-design/ — schemas and design notes.
           - ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION/sources/ — provider/source documentation.
 
-          The original ZIP is retained at the repository root as the unmodified source archive.
+          The original ZIP is retained in archives/documentation/ as the unmodified source archive.
           EOF
       - name: Commit organized documentation
         run: |

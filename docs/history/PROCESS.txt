@@ -1,0 +1,1071 @@
+CURRENT WORKING REFERENCE — 2026-12-31
+=======================================
+Branch: fix/provider-recovery-2026
+Engineering history: docs/ANIME_PICKER_ENGINEERING_HISTORY_AR.md
+Code snapshot documented: 2c5c25b1872ddb2b60c850945886e8d0de8112c6
+CI: https://github.com/askarne/anime-picker/actions/runs/52618269050
+317 tests passed; test and optional source health jobs succeeded.
+Important: the history below is historical; its branch, HEAD and gate status are not the current branch status.
+Known issue discovered during documentation: /names identity_states is populated only for unverified releases; see engineering history section 10. Batch verification label also needs review. Not fixed by this documentation commit.
+Read the engineering history and current code before continuing. Do not treat live health probes as proof of complete search results. Do not merge or close PRs without user approval.
+
+--- HISTORICAL PROCESS LOG ---
+ANIME PICKER — PROCESS LOG
+==========================
+
+الغرض
+-----
+هذا الملف هو سجل الحالة الهندسية المستمر للمشروع. يجب قراءته قبل أي عمل جديد وتحديثه بعد كل تغيير ذي معنى. لا يُسمح باعتبار مهمة مكتملة لمجرد كتابة الكود؛ يلزم دليل تنفيذ واختبار مناسب.
+
+آخر تحديث: 2026-12-28
+المستودع: askarne/anime-picker
+فرع العمل: gate6/release-discovery-ranking
+PR: #1 — Draft، مفتوح، ممنوع الدمج أو الإغلاق دون موافقة المستخدم.
+آخر HEAD متحقق قبل تحديث هذا السجل: 6b94ef4a97224a478a497d4942d424d6761e343a
+Push CI #364: SUCCESS — 173 passed؛ 4/4 jobs.
+PR CI #366: SUCCESS — 173 passed؛ 4/4 jobs.
+حالة Gate 6: ACCEPTANCE COMPLETE حسب المصفوفة المحددة؛ Gate 7/8 لم يبدآ.
+النطاق الحالي: Gate 6 فقط. لا تبدأ Gate 7 قبل موافقة المستخدم.
+
+----------------------------------------------------------------------
+0. قواعد تشغيل إلزامية لمنع النسيان والتخمين
+----------------------------------------------------------------------
+
+1. ابدأ كل جلسة بقراءة PROCESS.txt والتحقق من HEAD الحقيقي للفرع ونتائج CI الحديثة.
+2. لا تعتمد على ملخص محادثة قديم إذا أمكن التحقق من GitHub أو الملفات مباشرة.
+3. فرّق دائماً بين:
+   - DONE / VERIFIED: التنفيذ موجود والاختبار المطلوب نجح.
+   - IMPLEMENTED / CI PENDING: الكود أُرسل لكن لم ينجح CI على نفس HEAD بعد.
+   - IN PROGRESS: العمل بدأ ولم يكتمل.
+   - PLANNED: لم يبدأ.
+   - BLOCKED / NOT VERIFIED: لا توجد أدلة كافية.
+4. لا تضع PASS بناءً على fixtures وحدها عندما يكون المطلوب التحقق من API حي.
+5. لا تغيّر الاختبارات لتوافق خطأ في التنفيذ. أصلح التنفيذ ما لم يثبت أن الاختبار نفسه خاطئ بعقد موثق.
+6. لا تخترع APIs أو IDs أو mapping أو URLs أو حقائق عن مزود. كل mapping يحتاج مصدراً واضحاً.
+7. لا تخلط بين AniList ID وMAL ID وAniDB ID وTsukiHime anime_id وNekoBT media_id وSeaDex alID. خزّن namespace مع value.
+8. لا تربط media_episode_ids بملفات batch حسب ترتيب المصفوفة. لا توجد قرينة كافية لذلك.
+9. لا تُصدر أو تسجل magnet/private_magnet أو hashes الخاصة/المخفية أو raw payloads في artifacts العامة. احفظ metadata schema/counts فقط.
+10. لا تدمج المواسم أو الأعمال لمجرد تشابه العنوان أو رقم الحلقة.
+11. OP/ED وNCOP/NCED والملفات الإضافية تبقى في manifest integrity/size accounting لكنها لا تأخذ EpisodeKey إلا بقرينة مستقلة.
+12. لا تعتبر SeaDex BEST/ALT/UNMUXED/NONE حالة Boolean واحدة، ولا تستخدم الحجم كمعيار Best.
+13. لا تبدأ Gate 7 (UI & Integration) أو Gate 8 (Regression & Release) دون إذن المستخدم.
+14. PR #1 يبقى Draft ومفتوحاً؛ لا merge/close.
+15. بعد كل تعديل: شغّل الاختبارات ذات الصلة ثم full CI على آخر commit، ثم حدّث هذا السجل برقم commit/run والنتيجة الدقيقة.
+
+----------------------------------------------------------------------
+1. الأصول والنسخ المرجعية التي تم فحصها
+----------------------------------------------------------------------
+
+ملفات مرفوعة وفُحصت:
+- anime-picker-v5.8.15-tested-fixes-and-demo.zip
+  * يحتوي app.py واحداً بحجم 87,156 bytes.
+  * compileall نجح في التدقيق الأولي.
+  * لا يحتوي suite اختبارات مرفق.
+  * فيه أخطاء موثقة في fallback infohash إلى رقم صفحة Nyaa، وافتراض S01 عند غياب الموسم، وتقدير 12 حلقة، وcache غير محدود/حالة cache غير متسقة، وهشاشة scraping.
+- anime-picker-v6.2.0-guided-meta.zip
+  * 15 ملفاً (12 Python وواجهة HTML وREADME/requirements).
+  * compileall نجح.
+  * unittest فشل لأن test_app.py يستورد VERSION ودوال قديمة غير موجودة.
+  * تدقيقه كشف SSRF في RSS URL، تسريب API key في URL، XSS/inline handlers، عقد NekoBT غير صحيح (sort بدل sort_by، مصادقة إجبارية للبحث العام، معاملات media resolve)، فقد media_episode_ids، تداخل الموسم/الحلقة، التقاط رقم الموسم كحلقة، وتصنيف specials الخاطئ.
+- ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip
+  * مرجع 20 ملفاً: Master Index، سجل المصادر، وثائق TsukiHime/NekoBT/SeaDex/AniList/AniDB وغيرها، وتصميم normalization/ranking/Python integration.
+- ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md
+  * تقرير التدقيق الأولي؛ قراءته تمت.
+- gate6-live-provider-evidence.zip
+  * artifact حي sanitized بتاريخ 2026-12-28.
+- gate6-regression-junit.zip
+  * JUnit artifact لنتيجة 146 اختباراً سابقة (06:02 UTC).
+
+التوصية المعمارية الأصلية: V6 أفضل كأساس طبقي من V5، لكن لا تُدمج النسختان مباشرة. V7 يبنى على طبقات وهوية وموسم وحلقة ومزودين مستقلين، مع نقل الوظائف المفيدة بعد عزلها واختبارها.
+
+----------------------------------------------------------------------
+2. خارطة المراحل
+----------------------------------------------------------------------
+
+Gate 1 — SeaDex
+- الحالة: مكتملة وفق سجل المشروع السابق.
+- يجب الحفاظ على provenance وقيود exact hash.
+- SeaDex lookup لا يطبق على release إلا بعد تطابق هوية AniList المطلوبة وBTIH canonical exact.
+- BEST/ALT/UNMUXED/NONE حالات مستقلة.
+- عدم استنتاج UNMUXED من غياب التورنتات.
+
+Gate 2 — AniList identity candidates
+- الحالة: مكتملة.
+- Adapter بحث GraphQL read-only باستخدام POST وvariables؛ لا تُركّب query string من مدخل المستخدم.
+- يعيد candidates متعددة ولا يختار أول نتيجة تلقائياً.
+- يحفظ AniList ID وMAL ID والعناوين والمرادفات والـ format/status/season year/episode count/country/relations.
+- GraphQL partial data و429 وschema/transport failures تصنف صراحة.
+- تاريخ التحقق في Implementation Status: 33 passed (27 Gate 1 + 6 AniList).
+
+Gate 3 — Identity resolver
+- الحالة: مكتملة.
+- IdentityQuery وscoring محافظ عبر العناوين والمرادفات والسنة والـ format والبلد والمعرفات الخارجية.
+- لا ينشئ canonical identity تلقائياً؛ يلزم IdentityConfirmation صريح.
+- إذا زُود بأكثر من external ID فيجب أن تتطابق كلها namespace-by-namespace مع المرشح نفسه.
+- تاريخ التحقق في Implementation Status: 45 passed على Python 3.14.10.
+
+Gate 4 — AniDB HTTP XML adapter
+- الحالة: مكتملة كطبقة adapter/offline tests؛ التحقق الحي الرسمي ظل محدوداً تاريخياً.
+- Read-only AniDB anime HTTP XML adapter مع client name/version، pacing ثانيتين، cache محدود 24 ساعة وsingle-flight.
+- يقرأ anime kind وAniDB episode IDs والـ typed episode numbers والعناوين والتواريخ والعلاقات.
+- AniList→AniDB mapping يتم فقط عبر تطابق MAL external ID صريح في AniDB resource type 2؛ لا title matching.
+- لا يخترع absolute numbering أو season numbering؛ تبقى UNKNOWN دون evidence.
+- تاريخ التحقق: 60 passed على Python 3.13.5؛ كان مطلوباً حينها تحقق Python 3.14.10 من المستخدم.
+- قيد معروف: live AniDB request لم يكن منفذاً في التدقيق الأولي؛ عقد XML كان cross-checked من تطبيقات معروفة، وtype-2→MAL mapping يحتاج عينة رسمية حية قبل الإنتاج.
+
+Gate 5 — Episode Resolver
+- الحالة: مكتملة وفق سجل المشروع السابق.
+- baseline تاريخي ذكره المستخدم: 77/77 على Python 3.14.10.
+- يتضمن هوية أنمي/ربط AniDB وحل الحلقة مع EpisodeBinding/EpisodeResolver.
+- يجب عدم إعادة فتح Gate 5 إلا عند اكتشاف regression مثبت.
+- أي استخدام في Gate 6 يجب أن يمر عبر الهوية المؤكدة وEpisodeResolver، لا عبر تخمين العنوان.
+
+Gate 6 — Release Discovery & Ranking
+- الحالة: IN PROGRESS.
+- نطاقه: provider discovery, normalization, release deduplication, file manifests, SeaDex enrichment, episode mapping, ranking, diagnostics, live smoke.
+- لا يُعد مكتملاً قبل full suite أخضر على آخر HEAD + تحقق معقول من مصادر الحياة + توثيق قبول واضح.
+- آخر تعديل حالياً: إصلاح Regex في bridge؛ ينتظر CI.
+
+Gate 7 — UI & Integration
+- الحالة: PLANNED / NOT STARTED.
+- لا تبدأ قبل موافقة المستخدم وبعد إغلاق Gate 6.
+
+Gate 8 — Regression & Release
+- الحالة: PLANNED / NOT STARTED.
+- لا تبدأ قبل Gate 7 وموافقة المستخدم على خطة الإصدار.
+
+----------------------------------------------------------------------
+3. Gate 6 — ما تم تنفيذه
+----------------------------------------------------------------------
+
+3.1 Provider adapters / normalization
+- TsukiHime search/detail adapters.
+- NekoBT search/detail adapters.
+- SeaDex lookup adapter.
+- توحيد نتائج المصادر إلى domain models.
+- NekoBT public search لا يتطلب API key؛ adapter يستخدم sort_by حسب العقد.
+- احترام Retry-After عند 429، وإعادة محاولة محدودة لبعض أخطاء 5xx/429.
+- NekoBT detail وTsukiHime detail يدعمان استخراج file manifests.
+- TsukiHime detail قد يعيد كائن torrent مباشرة في JSON root وليس دائماً تحت data؛ adapter يدعم الأشكال التي اختُبرت.
+- file manifests تحفظ name/path/length/offset عند توافرها، مع رفض الأرقام غير الصحيحة.
+- لا يتم كشف raw provider payload أو private magnets في public report.
+
+3.2 Release normalization and integrity
+- canonical BTIH handling، بما في ذلك Base32 إلى Hex.
+- رفض تمثيل SHA-256 على أنه BTIH.
+- تعارض hash صريح مع magnet لا يُكشف كهوية موثوقة.
+- file length/offset تطبع كقيم bytes صحيحة وغير سالبة.
+- manifest integrity:
+  * عدد الملفات المعلن يجب أن يطابق.
+  * مجموع file lengths يجب أن يطابق aggregate release size عند وجود البيانات اللازمة.
+  * offsets عند توفيرها يجب أن تبدأ من صفر وتكون متصلة حسب ترتيب manifest.
+  * OP/ED extras لا تحتاج EpisodeKey لكنها تبقى ضمن حساب الحجم/الملفات.
+
+3.3 Ranking and deduplication
+- هوية الأنمي exact شرط التوصية؛ missing/mismatched identity لا يدخل.
+- episode pool key لا يعتمد رقم الحلقة وحده؛ يحافظ على identity/season/type/number.
+- لا يوجد WEB fallback إلى Blu-ray/OTHER في smallest WEB.
+- smallest Blu-ray batch يتطلب batch صالحاً وموسماً واحداً معروفاً وmanifest صالحاً وتعيين EpisodeKey مؤكد.
+- Best Overall lexicographic مع تفسير القرار؛ SeaDex state ثم release kind ثم seeders ثم size وفق السياسة الموثقة.
+- لا يُستخدم الحجم كبديل عن جودة SeaDex.
+- deduplication عبر BTIH canonical exact مع provenance؛ hashless fingerprint محافظ؛ لا دمج بالعنوان وحده.
+- تعارضات hashes/manifests/SeaDex states تظهر كتشخيص ولا تُطمس.
+
+3.4 Provider orchestration and diagnostics
+- provider failures/partial results تبقى ظاهرة.
+- duplicate provider names مرفوضة.
+- mismatch بين اسم provider والنتيجة يُظهر INVALID_SCHEMA.
+- خيارات provider-specific لا تُبث إلى مزودين آخرين.
+- detail fetch محدود التوازي وفق المواصفة، والفشل لا يمحو نتائج search.
+
+3.5 Batch manifest bridge إلى Gate 5
+- أضيف resolve_batch_manifest في:
+  gate5/anime-picker-v7-alpha/src/anime_picker/release_discovery.py
+- يطلب release.is_batch.
+- يطلب تطابق identity.identity_key مع release.anime_identity.
+- يطلب bindings كـ tuple من EpisodeBinding.
+- يستخرج فقط نمط SxxEyy الصريح من basename.
+- يتحقق من season token ضد release.season_number قبل resolver.
+- يستدعي EpisodeResolver مع EpisodeQuery وbindings المؤكدة.
+- يربط فقط RESOLVED؛ غير ذلك يبقى unresolved مع status/warnings.
+- OP/ED extras تظل NON_EPISODE_EXTRA بلا EpisodeKey.
+- لا يربط media_episode_ids حسب الترتيب.
+- bridge الحالي محافظ ويدعم SxxEyy فقط؛ لا يدعم كل naming schemes ولا يحوّل AniList إلى AniDB تلقائياً.
+
+----------------------------------------------------------------------
+4. بيانات حيّة وfixtures مرجعية (Frieren)
+----------------------------------------------------------------------
+
+هذه البيانات أرسلها المستخدم أو ظهرت في live smoke. يجب استخدامها كبيانات اختبار/تحقق، لا كافتراضات عامة لكل الأنميات.
+
+4.1 NekoBT search
+- endpoint: https://nekobt.to/api/v1/torrents/search?query=Frieren&limit=2
+- result 1 ID 13161015825677:
+  * S02 BD 1080p AV1، batch=true، media_id=s462.
+  * anilist_id=182255، infohash كان موجوداً في payload لكن لا تكرر hash في وثائق عامة.
+  * filesize=6107202578 bytes.
+  * media_episode_ids تضم IDs: 12020 و52734–52742 (10 حلقات).
+  * detail file count=12: OP3 + ED3 + S02E01..S02E10.
+  * مجموع lengths=6,107,202,578 bytes، offsets متصلة.
+  * OP/ED لا تأخذ EpisodeKey.
+  * mediainfo يصف ملفاً واحداً لا الحزمة كلها.
+  * audio/subtitle language release-level metadata وليست بالضرورة per-file.
+  * لا يوجد mapping صريح بين media_episode_ids وكل filename؛ ممنوع ربطها بالترتيب.
+- result 2 ID 13025142971655:
+  * إصدار مستقل S02 BD 1080p HEVC Opus.
+  * filesize=24,604,413,620 bytes.
+  * media_id=s462، batch=true.
+  * نفس media_episode_ids العشرة.
+  * seeders 36، completed 699 عند أخذ العينة.
+  * codec/type raw codes لا تفك دون وثائق.
+
+4.2 TsukiHime search
+- endpoint: https://api.tsukihime.org/v1/search/torrents?q=Frieren&limit=2&offset=0
+- result ID 26487:
+  * S01 Blu-ray.
+  * anime.id=19 في TsukiHime namespace.
+  * filecount=28، totalsize=8,423,228,390 bytes.
+  * detail يحوي 28 ملفاً، filename مثل S01E01، ومجموع sizes يطابق totalsize.
+  * anime metadata: AniList 154587، MAL 52991، AniDB 17617، total_episodes=28.
+- result ID 26062:
+  * S02 Blu-ray.
+  * totalsize=3,206,426,111 bytes، filecount=10.
+  * تفاصيل detail لم تُثبت بعد في هذا السجل/العينة الحية؛ يجب إضافتها إلى smoke والتحقق من manifest قبل استعمالها في تكامل كامل.
+  * هوية الموسم المتوقعة من entries: AniList 182255 / MAL 59978 / AniDB 18886، لكن لا تعتمد crosswalk في الكود قبل التحقق من مصدره.
+
+4.3 Anime identity entries supplied
+- season 0: ONA AniList 170068، 12 episodes.
+- season 1: AniList 154587، MAL 52991، AniDB 17617، 28 episodes.
+- season 2: AniList 182255، MAL 59978، AniDB 18886، 10 episodes.
+- season 3: AniList 209939، MAL 63816، AniDB 19977، 12 unreleased episodes.
+- recommended_media AniList 154587 وحده لا يحسم الموسم.
+- العلاقات prequel/sequel وONA side stories مهمة؛ لا تدمج franchise entries في عمل واحد.
+
+4.4 Live sanitized evidence artifact (2026-12-28)
+- NekoBT search: HTTP 200، row_count=2.
+- TsukiHime search: HTTP 200، row_count=2.
+- NekoBT detail: HTTP 200، file_count=12، manifest_total_bytes=6,107,202,578.
+- TsukiHime detail: HTTP 200، file_count=28، manifest_total_bytes=8,423,228,390.
+- SeaDex lookup: HTTP 200، entry_count=1، expanded torrent_count=2، file_count=10 لكل من التورنتين.
+- evidence sanitized: keys/counts/statuses فقط؛ لا raw payload أو hashes.
+- هذا يثبت الوصول الحي لتلك العمليات/العينات وقت تنفيذ الـ runner، ولا يثبت كل endpoints أو كل المواسم.
+- TsukiHime S02 detail ID 26062 غير ظاهر ضمن هذا artifact؛ يجب إضافته لاحقاً.
+
+----------------------------------------------------------------------
+5. Frieren season identity — قواعد عدم الخلط
+----------------------------------------------------------------------
+
+- AniList 154587 = S01 (28 eps)، وليس S02.
+- AniList 182255 = S02 (10 eps).
+- AniList 170068 = ONA side entry، لا تدمجه تلقائياً في TV S01.
+- AniList 209939 = موسم تالٍ غير منشور وقت العينة.
+- NekoBT media_episode_ids العشرة compatible مع S02 entry من حيث العدد/الهوية، لكن لا يوجد دليل index-to-filename.
+- TsukiHime anime.id=19 هو provider-local ID، وليس AniList ID.
+- TsukiHime S01 details تحمل cross refs صريحة في metadata.
+- TsukiHime S02 يحتاج detail إضافي وتحقق crosswalk مستقل.
+- SeaDex alID هو AniList namespace حسب contract، ويجب فحص exact anime identity قبل exact BTIH join.
+- لا تستخدم title similarity أو رقم الحلقة وحده أو ترتيب array لعمل crosswalk.
+
+----------------------------------------------------------------------
+6. CI / commits — سجل تحقق زمني
+----------------------------------------------------------------------
+
+Historical:
+- user-reported Gate 1–5 baseline: 77/77 on Python 3.14.10.
+- Gate 6 suite reached 146 tests; artifact gate6-regression-junit.zip from 2026-12-28 06:02 reports 146 tests, 0 failures.
+- commits before bridge had successful runs:
+  * 669b74bdcaf947f306eddcf0cc29a9090c1b3ab2 — Run #263/#264 success (per prior verified project record).
+- Bridge commits:
+  * 4553c914940ea2f36553aee809a0a47abde4c46e — initial bridge.
+  * f85634528b68d6c18552ca5ade1263f1aa7a2366 — filename parsing/extra hardening.
+  * fbadcf70cb48633854326411ccea5e089b709aaf — bridge tests.
+  * 79b16eae19342e63875147d27e56d3acd903dcde — bridge documentation.
+- CI for 79b16eae:
+  * Run #271 ID 52237769668: regression job FAILURE; live-provider-smoke SUCCESS.
+  * Run #272 ID 52237775029: regression job FAILURE; live-provider-smoke SUCCESS.
+  * Python 3.14.10.
+  * 150 passed, 2 failed.
+  * Both failures in tests/test_release_discovery.py:
+    - test_batch_manifest_bridge_uses_gate5_episode_resolver_and_keeps_op_unbound
+    - test_batch_manifest_bridge_rejects_filename_season_conflict_before_resolution
+  * Actual cause: regex was written with double-escaped digit tokens inside a raw string: \\d instead of \d. Therefore S02E01/S01E01 did not parse.
+- Fix applied:
+  * commit 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f
+  * changed only the regex escape tokens from double slash to single slash in release_discovery.py.
+  * corrected source pattern should be:
+    r"(?i)(?<![A-Z0-9])S(\d{1,2})E(\d{1,3})(?!\d)"
+  * Status: CI on this commit not yet checked at time of writing. Do not mark fixed/verified until CI passes.
+- Latest observed branch HEAD before/at fix: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f (verify again).
+- PR #1 remains draft/open.
+
+----------------------------------------------------------------------
+7. Known unresolved work — Gate 6
+----------------------------------------------------------------------
+
+P0 — CI for regex fix:
+- Verify branch HEAD equals expected fix commit or newer.
+- Check push and pull_request workflow runs for that exact HEAD.
+- If failure, fetch logs; fix source, not tests.
+- Acceptance: both bridge tests pass and full suite passes on Python 3.14.10.
+
+P1 — TsukiHime S02 detail:
+- Extend live smoke to fetch torrent detail ID 26062 in addition to S01 ID 26487.
+- Validate filecount=10, total bytes=3,206,426,111, filename list, sizes positive, sum matches.
+- Validate returned anime cross references before enabling S02 identity crosswalk.
+- Artifact must remain sanitized.
+
+P1 — Real provider to resolver integration:
+- Use confirmed AniList/MAL/AniDB crosswalks and explicit EpisodeBinding records.
+- Test NekoBT S02 E01–E10 only when mapping independently validated.
+- Test TsukiHime S01 E01–E28 and S02 E01–E10 with their own identity mappings.
+- Verify OP/ED remain extras.
+- Verify no title-only or array-order association.
+- Verify separate seasons/releases are never merged.
+
+P1 — SeaDex end-to-end:
+- Confirm exact AniList identity, then exact canonical BTIH join.
+- Preserve BEST/ALT/UNMUXED/NONE and conflict diagnostics.
+- Confirm file manifest enrichment does not fabricate episode confidence.
+- Existing live smoke observed one collection and two torrents with ten files each; must not infer file-to-episode mapping unless resolver validates it.
+
+P2 — Broaden filename support carefully:
+- Current bridge only supports one explicit SxxEyy token per basename.
+- Add patterns only with separate tests and evidence; ambiguous filenames must remain unresolved.
+- Never default missing season to S01.
+- Never infer 12 episodes from a season label.
+
+P2 — Gate 6 docs and acceptance matrix:
+- Update IMPLEMENTATION_STATUS.md and GATE6 spec only after CI results.
+- Record test counts and exact run links.
+- Distinguish offline tests from live smoke.
+
+Not yet started:
+- UI, API integration, persistence, deployment, release packaging (Gate 7/8).
+
+----------------------------------------------------------------------
+8. Current source-of-truth files
+----------------------------------------------------------------------
+
+- This file: PROCESS.txt (cross-session state and work log).
+- gate5/anime-picker-v7-alpha/IMPLEMENTATION_STATUS.md (implementation status).
+- gate5/anime-picker-v7-alpha/docs/GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md (Gate 6 behavior/acceptance).
+- gate5/anime-picker-v7-alpha/src/anime_picker/release_discovery.py (bridge and provider integration helpers).
+- tests/test_release_discovery.py (integration and bridge regression tests).
+- .github/workflows/gate6-tests.yml (CI and sanitized live smoke).
+- ANIME_PICKER_ENGINEERING_AUDIT_2026-12-27.md (initial audit of V5/V6).
+- ANIME_PICKER_COMPLETE_TECHNICAL_DOCUMENTATION.zip (source reference pack).
+
+Before editing any source-of-truth document, fetch its latest branch version and SHA. Never overwrite a newer edit with stale content.
+
+----------------------------------------------------------------------
+9. Next exact action
+----------------------------------------------------------------------
+
+1. Check GitHub Actions for commit 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f.
+2. If green, record test count and smoke checks in this file, then add TsukiHime S02 detail to live smoke.
+3. If red, inspect failed job logs and correct the underlying implementation.
+4. Do not begin Gate 7.
+5. Keep this PROCESS.txt updated after every commit and CI run.
+
+
+----------------------------------------------------------------------
+10. تحديث تحقق Regex bridge — 2026-12-28
+----------------------------------------------------------------------
+
+- تم تشخيص الفشل من logs مباشرة: raw regex كان يحتوي double-escaped digit tokens، ولذلك لم يلتقط SxxEyy.
+- Commit الإصلاح: 3f4504dcb486203dd61716bcd6ac5dc6bba6cc0f.
+- تم التحقق على Python 3.14.10:
+  * Push Run #273 — SUCCESS: https://github.com/askarne/anime-picker/actions/runs/52238069784
+  * Pull Request Run #274 — SUCCESS: https://github.com/askarne/anime-picker/actions/runs/52238075352
+  * Full regression suite: 152 passed in 0.39s.
+  * live-provider-smoke: SUCCESS في كلا المسارين.
+  * artifacts regression JUnit وlive evidence تم رفعهما.
+- هذا يؤكد إصلاح regex والاختبارين السابقين، ولا يعني اكتمال Gate 6 بالكامل.
+- Process log نفسه أُضيف في commit 79c67777217d4663eb82c9895a177170e73e65c1؛ لذلك يلزم انتظار CI على HEAD الذي يحتوي سجل العملية أيضاً.
+- TsukiHime S02 detail ID 26062 ما زال غير مضاف إلى live smoke، والتكامل الكامل للـ season crosswalk ما زال عملاً متبقياً.
+
+
+----------------------------------------------------------------------
+11. إضافة فحص TsukiHime S02 — 2026-12-28
+----------------------------------------------------------------------
+
+- تم توسيع .github/workflows/gate6-tests.yml بفحص مستقل لعملية:
+  GET https://api.tsukihime.org/v1/torrents/26062
+- الفحص لا يختار S02 بالترتيب أو تشابه الاسم؛ يستخدم provider ID الموثق في عينة المستخدم.
+- شروط القبول في smoke:
+  * HTTP 200 وJSON.
+  * response torrent ID يساوي 26062.
+  * files array بها 10 ملفات بالضبط.
+  * لكل ملف filename غير فارغ وS02E token صريح وحيد.
+  * أرقام الحلقات هي 1..10 دون تكرار/نقص.
+  * أحجام الملفات موجبة، ومجموعها يساوي totalsize المعلن و3,206,426,111 bytes.
+  * artifact يحتفظ بمفاتيح metadata وعدد الملفات وأرقام الحلقات ومفاتيح anime metadata فقط؛ لا raw payload ولا hashes.
+- Commit workflow: 5b564e2a3d21e93eb27579257b67ccfe2692a4b9.
+- CI على هذا التعديل: queued وقت آخر تحقق؛ لا تسجل نتيجة حتى اكتمال run.
+- CI على PROCESS commit السابق 6f6d2c1b220ac0e9d3d73505ae5a8e68f615593f:
+  * PR Run #275 — SUCCESS.
+  * هذا يؤكد أن سجل العملية السابق لا يكسر regression، لكنه لا يغطي تعديل smoke الجديد.
+- الخطوة التالية: انتظر CI على commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، ثم راجع live-provider-smoke logs/artifact تحديداً.
+
+
+11.1 نتيجة live smoke بعد إضافة TsukiHime S02 (run 2026-12-28)
+- Push Run #277 على workflow commit 5b564e2a3d21e93eb27579257b67ccfe2692a4b9:
+  https://github.com/askarne/anime-picker/actions/runs/52238257494
+- Pull Request Run #278 على نفس commit:
+  https://github.com/askarne/anime-picker/actions/runs/52238263494
+- live-provider-smoke job: SUCCESS في التشغيلين.
+- سجل logs للـ Push Run يثبت:
+  * NekoBT search HTTP 200، rows=2.
+  * TsukiHime search HTTP 200، rows=2.
+  * NekoBT detail HTTP 200، files=12.
+  * TsukiHime S01 detail HTTP 200، files=28.
+  * TsukiHime S02 detail ID 26062 HTTP 200، files=10.
+  * SeaDex lookup HTTP 200، entries=1.
+  * Live provider smoke passed: 6/6 operations.
+- TsukiHime S02 file manifest تحقق من الأسماء S02E01..S02E10 ومن مجموع 3,206,426,111 bytes.
+- Regression job في Run #277/#278 كان لا يزال IN_PROGRESS وقت هذا التحديث؛ لا تضع نتيجة full suite بعد.
+- آخر تحديث لهذا السجل: commit 98e85455c1ed82ec89785ea6f492a316dfcdc02c.
+
+
+11.2 اكتمال CI لتوسعة TsukiHime S02 — 2026-12-28
+- Push Run #277: SUCCESS — https://github.com/askarne/anime-picker/actions/runs/52238257494
+- Pull Request Run #278: SUCCESS — https://github.com/askarne/anime-picker/actions/runs/52238263494
+- Full regression suite: 152 passed in 0.30s على Python 3.14.10.
+- live-provider-smoke: 6/6 operations passed.
+- فحص S02 ID 26062 نجح: 10 ملفات، S02E01..S02E10، مجموع 3,206,426,111 bytes.
+- هذا يؤكد صحة smoke الإضافي في ذلك commit، ولا يعني اكتمال Gate 6؛ ما زال يلزم تكامل resolver/crosswalk فعلي واختبارات موصولة بالبيانات المرجعية.
+- ملاحظة: بعد commit workflow 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، تغير PROCESS.txt فقط في commits 98e85455c1ed82ec89785ea6f492a316dfcdc02c و3c082dc1455fe870eb6becf5f870f362d0df1feb. هذه التغييرات توثيقية فقط ولا تغير كود أو workflow؛ CI كان على نفس كود المصدر والـ workflow.
+- راجع HEAD الحقيقي للفرع قبل أي تعديل تالٍ.
+
+
+----------------------------------------------------------------------
+12. تحذير crosswalk خارجي — لا تنفذ الربط قبل الحسم
+----------------------------------------------------------------------
+
+- البحث العام الحي أكد صفحة AniList الرسمية لـ AniList ID 182255 بعنوان Sousou no Frieren 2nd Season، TV، 10 episodes، Winter 2026:
+  https://anilist.co/anime/182255/Sousou-no-Frieren-2nd-Season
+- وأكد صفحة AniList الرسمية لـ AniList ID 154587 للموسم الأول، TV، 28 episodes:
+  https://anilist.co/anime/154587/Sousou-no-Frieren
+- ظهر مصدر طرف ثالث (Aniraws) يربط AniDB 18886 مع MAL 56885 وAniList 170068، وليس MAL 59978/AniList 182255:
+  https://aniraws.org/anime/4364
+- هذا المصدر ليس مرجعاً رسمياً، ولا يثبت أن بيانات المستخدم خاطئة؛ لكنه يكشف تعارضاً لا يجوز تجاهله.
+- لا تستخدم AniDB 18886 في production crosswalk مع AniList 182255/MAL 59978 حتى يتم التحقق من AniDB الرسمي أو mapping file موثوق مستقل.
+- AniList 182255 ↔ موسم 2/10 حلقات مثبت من AniList.
+- AniList 154587 ↔ موسم 1/28 حلقة مثبت من AniList.
+- MAL 59978 كمعرف للموسم الثاني مدعوم بمراجع عامة غير مباشرة (صفحات حلقات/مراجع API غير رسمية) لكنه يحتاج تحققاً من MAL/Jikan الرسمي قبل اعتماده في canonical mapping.
+- يجب فصل "هوية AniList/الموسم" عن "AniDB mapping"؛ يمكن اختبار filename season parsing وmanifest integrity دون ادعاء أن AniDB crosswalk جاهز.
+- الحالة: AniList season identity VERIFIED by official AniList pages; AniDB crosswalk NOT VERIFIED due conflicting third-party evidence.
+
+
+----------------------------------------------------------------------
+13. استكمال أسماء Gate 1–5 من IMPLEMENTATION_STATUS.md
+----------------------------------------------------------------------
+
+- تمت مراجعة IMPLEMENTATION_STATUS.md مباشرة لتثبيت أسماء المراحل التي كانت مختصرة/غير مسماة في النسخة الأولى من هذا السجل.
+- Gate 1: Core Alpha + SeaDex.
+- Gate 2: AniList identity candidates.
+- Gate 3: Identity resolver.
+- Gate 4: AniDB HTTP XML adapter.
+- Gate 5: Episode Resolver.
+- سجل الاختبارات التاريخي كما هو موثق في IMPLEMENTATION_STATUS.md:
+  * Gate 1: 27 passed.
+  * بعد Gate 2: 33 passed.
+  * بعد Gate 3: 45 passed.
+  * بعد Gate 4: 60 passed (Python 3.13.5 وقتها).
+  * Gate 5 candidate: 76 passed محلياً، ثم baseline المستخدم 77/77 على Python 3.14.10.
+- Gate 4 historical live AniDB XML verification لم يكن مكتملاً؛ لا تخلط نجاح offline tests مع إثبات endpoint حي.
+
+
+----------------------------------------------------------------------
+14. تحديث وثائق الحالة والمواصفة
+----------------------------------------------------------------------
+
+- تمت مراجعة IMPLEMENTATION_STATUS.md ومواصفة Gate 6 مباشرة.
+- أضيفت فقرة current verification إلى IMPLEMENTATION_STATUS.md:
+  * 152 passed / Python 3.14.10.
+  * live smoke 6/6.
+  * NekoBT 12-file manifest.
+  * TsukiHime S01 28 files وS02 ID 26062 بعشرة ملفات.
+  * جسر Gate5→Gate6 وحدود التحقق.
+  * crosswalk AniDB 18886 يبقى NOT VERIFIED.
+- أضيفت فقرة current bridge/live evidence إلى GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md.
+- Commits:
+  * IMPLEMENTATION_STATUS.md: da5c3ba352ad0411330c16dfc8e975464867d740
+  * Gate 6 spec: e2326ebe5db292b2c1f81cf8df590e6af45278f7
+- هذه التغييرات تحت gate5/** ولذلك يجب التحقق من CI على آخر commit بعد إتمام الكتابة.
+
+
+14.1 CI بعد تحديث IMPLEMENTATION_STATUS والمواصفة
+- أحدث كود/workflow مُتحقق منه: commit 5b564e2a3d21e93eb27579257b67ccfe2692a4b9، ونتيجته 152/152 + live smoke 6/6 ناجحة (Runs #277/#278).
+- توثيق الحالة والمواصفة أضيف في commits da5c3ba352ad0411330c16dfc8e975464867d740 وe2326ebe5db292b2c1f81cf8df590e6af45278f7.
+- Push Run #285: queued وقت الفحص — https://github.com/askarne/anime-picker/actions/runs/52238530816
+- PR Run #286: in_progress وقت الفحص — https://github.com/askarne/anime-picker/actions/runs/52238534768
+- بعدهما أُضيف PROCESS update فقط في commit 4f1a45d430d6a19e606522d5f761286b22f44af9؛ هذا الملف خارج path filters، فلا يفترض أن يطلق CI جديداً.
+- يجب فحص #285/#286 قبل اعتماد التوثيق النهائي.
+
+
+----------------------------------------------------------------------
+15. Frieren S02 cross-reference research and resolver contract test
+----------------------------------------------------------------------
+
+Research correction (2026-12-28):
+- The previous note treated the Aniraws cross-reference (AniDB 18886 / MAL 56885 / AniList 170068) as a potential conflict against the user's S02 mapping.
+- A broader search found stronger cross-reference evidence for the S02 tuple:
+  * Wikidata item Q130377146 lists AniDB 18886, AniList 182255, and MAL 59978 together:
+    https://www.wikidata.org/wiki/Q130377146
+  * RetroAni page for MAL 59978 identifies AniDB aid 18886 and describes it as Sousou no Frieren 2nd Season:
+    https://retroani.me/anime/59978
+  * AniList official page verifies 182255 as S02 with 10 episodes:
+    https://anilist.co/anime/182255/Sousou-no-Frieren-2nd-Season
+  * MAL 59978 third-party index identifies S02 with 10 episodes:
+    https://waifulist.moe/anime/59978
+- Aniraws still exposes an inconsistent tuple for the same apparent season; treat that particular cross-reference record as stale/incorrect until official AniDB XML resolves it. Do not use it to overwrite the other IDs.
+- Evidence status:
+  * AniList S02 identity 182255 / 10 eps: VERIFIED against AniList.
+  * MAL 59978 / S02 / 10 eps: corroborated by external indexes; official MAL page not directly accessible during this check.
+  * AniDB 18886 ↔ MAL 59978: corroborated by Wikidata + RetroAni, but NOT yet validated from a live official AniDB HTTP XML response.
+  * Production crosswalk remains provisional until official AniDB XML resource type 2 contains exact identifier 59978.
+- AniDB HTTP API smoke was not added to GitHub Actions: adapter requires a registered AniDB client name/version, and this repository's workflow currently has no registered client configuration/secret. Do not insert an unregistered client or make the smoke fail by guessing credentials.
+
+Synthetic resolver contract test added:
+- Fixture: tests/fixtures/anidb/frieren_s02_contract.xml.
+- Test: test_frieren_s02_synthetic_anidb_crosswalk_resolves_all_ten_files_through_gate5.
+- It uses synthetic AniDB episode IDs 880001..880010, and explicit test-only S02 EpisodeBinding records.
+- It validates:
+  * exact MAL resource match 59978 to AniDB record ID 18886 in the fixture.
+  * AniList identity 182255 and MAL 59978 are both required by Gate 5.
+  * 10 explicit S02E01..S02E10 filenames pass through Gate 5 EpisodeResolver.
+  * OP3 and ED3 remain NON_EPISODE_EXTRA and unbound.
+  * a wrong MAL ID (56885) is rejected by exact mapping.
+- Important: this is a synthetic contract/integration fixture, NOT a downloaded AniDB record. Its synthetic episode IDs are not real-world AniDB episode IDs and must never be shipped as real mapping data.
+- Commits:
+  * fixture creation: 839ab0522c69a89dd3c3d89e8da3211b62eaa772
+  * corrected valid fixture air dates: c1e9380c532fb1185950ab2b516cd8cac90c07de
+  * resolver contract test: 1eb463cb2fdbd134829b496ec4bad0cd0cd075de
+- CI for commit 1eb463cb2fdbd134829b496ec4bad0cd0cd075de: Push Run #293 queued at last check.
+- CI for preceding fixture-only commit c1e9380c532fb1185950ab2b516cd8cac90c07de: PR Run #292 in progress at last check; Push Run #291 in progress.
+- Next: check #291/#292/#293; if test fails, inspect logs and fix implementation/fixture without weakening assertions. If green, add official AniDB XML crosswalk validation only when a registered client is available; otherwise keep mapping provisional.
+
+
+15.1 نتيجة أول تشغيل لاختبار S02 الحقيقي عبر bridge
+- Run #293 على commit 1eb463cb2fdbd134829b496ec4bad0cd0cd075de:
+  * live-provider-smoke: SUCCESS.
+  * regression: 152 passed, 1 failed.
+  * الفشل كان في test assertion الجديد فقط: الاختبار عامل FileEntry كأنه dict، بينما هو dataclass.
+- تم تصحيح الاختبار لاستخدام attributes (season_number / episode_number / confidence) بدلاً من string-key indexing.
+- Fix commit: c1377ff2b61e11c6475410b50e12b2037c023e3b.
+- لا تعتبر اختبار S02 ناجحاً حتى CI على هذا الإصلاح يمر.
+- لا يوجد دليل على خلل في resolver أو bridge من هذا الفشل؛ traceback حدد خطأ assertion في test code.
+
+
+15.2 نتيجة إصلاح اختبار S02 — 2026-12-28
+- تم تصحيح assertion ليستخدم FileEntry dataclass attributes.
+- Push Run #296 على code commit c1377ff2b61e11c6475410b50e12b2037c023e3b: SUCCESS.
+  https://github.com/askarne/anime-picker/actions/runs/52239858775
+- PR Run #297 على نفس code commit: SUCCESS.
+  https://github.com/askarne/anime-picker/actions/runs/52239864841
+- Full regression suite: 153 passed in 0.57s على Python 3.14.10.
+- Live provider smoke: 6/6 operations passed في التشغيلين.
+- هذا يثبت synthetic S02 AniDB→Gate5 EpisodeResolver→Gate6 manifest contract test؛ لا يثبت أن episode IDs الاصطناعية هي AniDB IDs حقيقية أو أن live AniDB XML قد تم جلبه.
+- PROCESS-only follow-up commit بعد ذلك: aef0b19bf34fae9102b401f42706e46ced75a73f.
+- PR #1 ما زال Draft/open/unmerged.
+
+
+15.3 تحديث وثائق التنفيذ والمواصفة بعد نجاح اختبار 153
+- IMPLEMENTATION_STATUS.md updated in commit 264fc2028b078ed1ae3b0bf113ce0f80c5cd1abe.
+- GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md updated in commit 274413f186cc551ca3b831af863afabcfbf8a804.
+- Both documents distinguish synthetic contract verification from official live AniDB XML evidence.
+- Push Run #299: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240008450
+- PR Run #300: queued at update time — https://github.com/askarne/anime-picker/actions/runs/52240011188
+- These docs-only updates do not change runtime source, but CI must still be checked before calling the latest branch head fully green.
+
+
+15.4 تصحيح تشغيل CI عند تغييرات الوثائق والتحقق من HEAD — 2026-12-28
+- تم التحقق من Push Run #299 وPR Run #300:
+  * كلاهما SUCCESS.
+  * كلاهما اختبر commit 264fc2028b078ed1ae3b0bf113ce0f80c5cd1abe فقط.
+  * لذلك لم يكن صحيحاً اعتبارهما تحققاً على HEAD 17b1b8e6185881677905b2d2b196f481b6d1d463؛ هذا الأخير كان يحتوي تحديثات وثائق لاحقة.
+- تم تعديل .github/workflows/gate6-tests.yml لإضافة:
+  * IMPLEMENTATION_STATUS.md
+  * GATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md
+  إلى push وpull_request paths، حتى تؤدي تغييرات الوثائق الأساسية إلى إعادة تشغيل Gate 6 regression.
+- Workflow change commits:
+  * 2b7f356db1b3da0c01fcbe5aa653e00d97e3f046 — أضاف مسارات الوثائق وPROCESS.txt مبدئياً.
+  * 0721665057c95426b836f2b43f7f27a3c939d9cf — أزال PROCESS.txt من path filters لتجنب إعادة تشغيل CI كلما أضيفت نتيجة جديدة إلى سجل PROCESS؛ أبقى ملفات المواصفة والحالة وملف workflow ضمن المسارات.
+- على commit 2b7f356db1b3da0c01fcbe5aa653e00d97e3f046: Live provider smoke job SUCCESS؛ regression job كان قيد التنفيذ عند آخر تحقق.
+- أحدث HEAD وقت هذا التحديث: 0721665057c95426b836f2b43f7f27a3c939d9cf.
+- CI على HEAD 0721665: run 52240695901 أُنشئ، وكلا jobين كانا queued عند أول تحقق. يجب إعادة التحقق من النتيجة قبل وصف HEAD بأنه أخضر.
+- PR #1 بقي open / Draft / unmerged.
+- لا تغيير في runtime code، ولا انتقال إلى Gate 7.
+
+
+15.5 نتيجة CI النهائية على أحدث HEAD — 2026-12-28
+- Push Run #306: SUCCESS على exact HEAD 0721665057c95426b836f2b43f7f27a3c939d9cf.
+  https://github.com/askarne/anime-picker/actions/runs/52240695901
+- Regression job: SUCCESS؛ Python 3.14.10؛ 153 passed in 0.52s.
+- Live provider smoke job: SUCCESS؛ 6/6 operations passed.
+- بالتالي أصبح HEAD الذي يحتوي تصحيح workflow الأخضر متحققاً بالكامل.
+- commit سجل PROCESS هذا لا يغيّر ملفات runtime أو workflow، ولا يدخل ضمن path filters عمداً لتجنب CI recursion.
+- PR #1 ما زال مفتوحاً Draft وغير مدمج؛ Gate 7 لم يبدأ.
+
+
+15.6 تدقيق نهائي لمسارات CI وتصحيح توثيقها — 2026-12-28
+- تصحيح توضيح 15.4: ملفات IMPLEMENTATION_STATUS.md وGATE6_RELEASE_DISCOVERY_AND_RANKING_SPEC.md الفعلية تقع داخل gate5/anime-picker-v7-alpha، وكانت مشمولة أصلاً بمسار gate5/anime-picker-v7-alpha/**؛ لذلك لا يصح القول إن تحديثاتها لم تكن مشمولة بسبب path filter.
+- الفجوة الحقيقية كانت في مستندات الجذر داخل docs/**، لأنها خارج gate5/**.
+- أزيلت أسماء ملفات جذرية غير موجودة من path filters، وأضيف docs/** لكل من push وpull_request.
+- Commit: a5a8cd07c515c3a53ec11923443a5e1a9b9c3f08.
+- تم التحقق قبل هذا التغيير من أن HEAD السابق 0721665057c95426b836f2b43f7f27a3c939d9cf نجح في Run #306: 153 passed in 0.52s، Python 3.14.10، live smoke 6/6.
+- التغيير الحالي في workflow فقط؛ CI جديد على HEAD a5a8cd07 أُنشئ (run ID 52240920476) وكان queued عند كتابة هذا السجل. لا تعتبر HEAD الجديد أخضر حتى اكتمال هذا التشغيل.
+- PROCESS.txt يبقى خارج path filters عمداً حتى لا يؤدي تسجيل كل نتيجة CI إلى تشغيل CI جديد بلا نهاية.
+- PR #1 ما زال Draft/open/unmerged؛ لا تغيير في runtime code ولا بدء Gate 7.
+
+
+15.7 حفظ بيانات SeaDex على مستوى مدخل الأنمي — 2026-12-28
+- مراجعة المصدر الرسمي لـ SeaDex أظهرت أن entry.theoreticalBest يعرض كعنصر منفصل موسوم Unmuxed وBest، وليس كـ torrent؛ كما أن entry.incomplete تحذير على مستوى المدخل. التورنتات نفسها تُصنّف Best/Alt عبر isBest.
+- تم تحديث SeaDexEntry للاحتفاظ بـ theoreticalBest وincomplete وnotes كحقول typed مستقلة، مع الاحتفاظ بـ raw entry provenance.
+- تم تشديد schema validation: القيم الموجودة لهذه الحقول يجب أن تكون str/bool/str على الترتيب؛ وإلا تكون نتيجة lookup INVALID_SCHEMA.
+- تمت إضافة اختبار payload اصطناعي يثبت حفظ Unmuxed metadata وعدم إنشاء torrent وهمي، واختبارات رفض الأنواع غير الصحيحة.
+- تم تحديث Gate6 spec لشرح الفرق بين entry-level Unmuxed وtorrent-level BEST/ALT.
+- التغيير في commit 8ee98b8da0862051abb8a7764e167f3f1bcc79ac.
+- هذا ليس إثباتاً أن live Frieren SeaDex entry يحتوي theoreticalBest أو incomplete؛ الاختبارات تستخدم payload اصطناعياً، وحقول metadata الفعلية ستظل غير مؤكدة حتى تظهر في استجابة حية.
+- CI على commit الجديد أُنشئ عبر workflow path filter؛ يجب التحقق من نتيجته قبل اعتماد التغيير.
+
+
+15.8 تحديث مصفوفة القبول وحالة Gate 6 بعد SeaDex metadata — 2026-12-28
+- Push Run #313 وPR Run #314 نجحا على code commit 8ee98b8da0862051abb8a7764e167f3f1bcc79ac.
+- Python 3.14.10: 157 passed في 0.56s (push) و0.53s (PR). Live provider smoke 6/6 في التشغيلين.
+- تم تحديث IMPLEMENTATION_STATUS.md ومواصفة Gate6 acceptance matrix:
+  * Live NekoBT/TsukiHime/SeaDex smoke أصبحت PASS على مستوى العينة فقط، لا كضمان شامل للـ schema أو episode mapping.
+  * أضيفت حقول SeaDex entry-level theoreticalBest/incomplete/notes إلى الحالة.
+  * تم توضيح أن Unmuxed بطاقة على مستوى مدخل الأنمي وليست torrent أو magnet.
+  * حُدّثت قائمة الأعمال المفتوحة لتشمل crosswalk AniDB الرسمي، bindings حقيقية، ومراجعة optional-field schema.
+- وثائق التحديث commit: f1502dfa4f0d6236d21f16211b7fc84743897f71.
+- هذا commit يغيّر وثائق داخل gate5 path، لذلك ينتظر CI جديد على هذا HEAD قبل اعتباره آخر HEAD أخضر.
+- PR #1 بقي Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.9 تحقق الوثائق المحدثة على CI — 2026-12-28
+- Push Run #316: SUCCESS على commit f1502dfa4f0d6236d21f16211b7fc84743897f71؛ Python 3.14.10؛ 157 passed in 0.33s؛ live smoke 6/6.
+  https://github.com/askarne/anime-picker/actions/runs/52241314677
+- PR Run #317: SUCCESS على نفس commit؛ Python 3.14.10؛ 157 passed in 0.44s؛ live smoke 6/6.
+  https://github.com/askarne/anime-picker/actions/runs/52241321517
+- بذلك تم التحقق من تحديثات IMPLEMENTATION_STATUS.md ومصفوفة القبول في Gate6 spec على commit f1502dfa.
+- Commit PROCESS التالي لا يغير runtime أو docs أو workflow؛ لذلك لا يحتاج إلى تشغيل CI جديد حسب path filters.
+- Gate 6 ما زال IN PROGRESS بسبب crosswalk AniDB الرسمي وربط manifests الحية عبر EpisodeResolver ببيانات حلقات حقيقية. Gate 7/8 لم يبدآ.
+
+
+15.10 إضافة فحص AniDB الرسمي الاختياري — 2026-12-28
+- أضيف job `live-anidb-crosswalk` إلى `.github/workflows/gate6-tests.yml` للتحقق read-only من AniDB AID 17617 ↔ MAL 52991 ↔ AniList 154587، وAID 18886 ↔ MAL 59978 ↔ AniList 182255.
+- لا يرفع job هذه العلاقات إلى مستوى VERIFIED إلا بعد أن تؤكد استجابة AniDB HTTP XML الرسمية: root AID، وresource type 2 exact MAL ID، ونوع TV Series، والتسلسل الكامل لأرقام الحلقات المنتظمة، وعدم تكرار AniDB episode IDs.
+- عند النجاح ينتج artifact `gate6-anidb-crosswalk-evidence.json` يتضمن EpisodeBinding records الفعلية (AID/season/episode) دون تخزين XML الخام.
+- يحتاج إلى GitHub repository secrets: `ANIDB_HTTP_CLIENT_NAME` و`ANIDB_HTTP_CLIENT_VERSION`، وهما بيانات عميل AniDB مسجل. لم يتم اختلاقهما أو طلبهما من أي مصدر غير موثوق.
+- التشغيل الأول على commit 0bcbfe80857e419d80ba6aa47a884d43ec4f5f68 فشل فوراً بسبب استخدام secrets مباشرة في step-level `if`; تم إصلاح ذلك بجعل Python يتحقق من env ويطبع SKIP عند غياب secrets. لا يُعد فشل التشغيل الأول فشلاً في runtime tests.
+- الإصلاح commit `ffe891c47b6d303e5d16382790863329720ee53a`؛ Push Run #321 ID 52242974819 بدأ والوظائف test/live-provider-smoke/live-anidb-crosswalk كانت queued عند تسجيل هذه الملاحظة.
+- إذا لم تُضبط secrets، فـ AniDB job ينجح كـ SKIP ولا يمنح crosswalk حالة VERIFIED؛ تبقى هذه النقطة blocker صريحاً لإغلاق Gate 6.
+
+
+15.11 نتائج تشغيل فحص AniDB الاختياري — 2026-12-28
+- تم إصلاح workflow secret gating، وأصبح job `live-anidb-crosswalk` قابلاً للتنفيذ دون كسر الـ workflow عند غياب بيانات العميل.
+- Push Run #321: SUCCESS؛ 157 passed in 0.33s؛ Live Provider Smoke 6/6؛ AniDB job completed as SKIPPED لأن secrets غير مضبوطة.
+  https://github.com/askarne/anime-picker/actions/runs/52242974819
+- PR Run #322: SUCCESS؛ 157 passed in 0.58s؛ Live Provider Smoke 6/6؛ AniDB job completed as SKIPPED لنفس السبب.
+  https://github.com/askarne/anime-picker/actions/runs/52242982917
+- لا تعتبر نتيجة SKIPPED تحققاً من AniDB أو قبولاً للـ crosswalk. لم ينتج `gate6-anidb-crosswalk-evidence.json` ولم تُستخرج EpisodeBinding IDs حقيقية.
+- لإتمام هذا الجزء يلزم ضبط GitHub repository secrets: `ANIDB_HTTP_CLIENT_NAME` و`ANIDB_HTTP_CLIENT_VERSION` لعميل AniDB HTTP API مسجل، ثم إعادة تشغيل workflow والتحقق من artifact.
+- التحديثات في هذا السجل والوثائق لا تغير runtime code. Gate 6 يبقى IN PROGRESS.
+
+
+15.12 تشخيص آمن لفشل AniDB HTTP/XML — 2026-12-28
+- أضيفت معالجة تشخيصية إلى job `live-anidb-crosswalk` دون تغيير شروط قبول المطابقة أو بيانات الموسم.
+- عند HTTPError يسجل الاختبار حالة HTTP وContent-Type ومقتطفاً قصيراً من جسم الخطأ بعد تنقيته.
+- عند فشل XML يسجل حالة HTTP وContent-Type وحجم الاستجابة وخطأ محلل XML ومقتطفاً نصياً محدوداً ومنقحاً.
+- عند فشل الشبكة يسجل نوع سبب الاتصال فقط؛ ولا يسجل URL الكامل أو query string أو بيانات الاعتماد أو XML كاملاً.
+- تبقى متطلبات القبول كما هي: exact AniDB AID، وTV Series، وMAL resource type 2 exact ID، وتسلسل الحلقات المنتظمة كاملاً وفريداً.
+- التغيير تشخيصي في GitHub Actions فقط؛ لا يغيّر runtime resolver ولا يحوّل أي crosswalk إلى VERIFIED.
+- Workflow commit: 9b06f09c05c97caadf3ca23606298950b07742bb.
+- يلزم فحص CI على هذا commit وقراءة AniDB job log لتحديد سبب الرد غير XML قبل أي قرار لاحق.
+- PR #1 يجب أن يبقى Draft/open/unmerged؛ Gate 7 لم يبدأ.
+
+
+15.13 تصحيح escaping في تنقية مقتطفات AniDB — 2026-12-28
+- أثناء مراجعة diff التشخيصي، تم العثور على escaping زائد في محارف التحكم وتعبير التنقية النمطي.
+- صُحح قبل اعتماد نتائج CI؛ الهدف ضمان إزالة control characters وتنقية قيم token/password/secret/authorization فعلياً، لا مطابقة backslash حرفياً.
+- التصحيح في workflow فقط، ولا يغير شروط قبول crosswalk.
+- Commit: de6eabe0ce609994dea5bbb4f541d6a7cd55285e.
+- يجب اعتماد CI على آخر HEAD بعد هذا التصحيح، لا على التشغيل السابق.
+
+
+15.14 تصحيح نهائي لتعبير تنقية AniDB — 2026-12-28
+- أظهرت مراجعة محتوى الملف بعد التصحيح السابق أن التعبير النمطي احتفظ بشرطتي backslash بدلاً من واحدة في مصدر Python.
+- استُبدل السطر مباشرة بصيغة Python raw regex الصحيحة، بحيث تعمل مجموعات whitespace والاستبدال الخلفي فعلياً.
+- لا تغيير في منطق AniDB أو معايير التحقق؛ تعديل وقائي في تنقية سجل التشخيص فقط.
+- Commit: 6f72c59a374d9028bdb305a1aae53b718a68e09f.
+- تشغيل CI السابق على commit de6eabe0 لا يمثل آخر HEAD؛ يجب اعتماد نتيجة التشغيل الجديد.
+
+
+15.15 فك ضغط استجابة AniDB HTTP قبل تحليل XML — 2026-12-28
+- كشف سجل التشغيل التشخيصي أن AniDB أعاد HTTP 200 وContent-Type text/xml، لكن الجسم كان ثنائياً بطول 42,589 بايت، ما تسبب في ParseError عند أول بايت.
+- مراجعة تطبيق عميل AniDB HTTP مرجعي أظهرت معالجة صريحة لـ Content-Encoding: gzip وفك الضغط قبل قراءة XML.
+- أضيف دعم فك gzip عندما يعلن الخادم Content-Encoding gzip/x-gzip أو تظهر بصمة gzip في بداية الجسم، مع تسجيل wire bytes وdecoded bytes عند فشل التحليل.
+- لا يتم افتراض أن كل استجابة مضغوطة؛ إذا أعلن الخادم ترميزاً آخر غير مدعوم، يفشل الاختبار برسالة صريحة بدلاً من تمرير بايتات مشفرة إلى XML parser.
+- تبقى جميع شروط المطابقة الرسمية كما هي، ولا تُنشأ EpisodeBinding إلا بعد نجاح XML والتحقق من AID وMAL ونوع السلسلة وتسلسل الحلقات.
+- التغيير في workflow diagnostic/verification فقط؛ لا تعديل في runtime resolver.
+- Workflow commit: b29ccba68b910d06754c543582b726ed1b89ee55.
+- يجب فحص Push وPR CI على HEAD الجديد، ثم قراءة نتيجة AniDB job والتحقق من artifact.
+
+
+15.16 تصحيح بصمة gzip في فحص AniDB — 2026-12-28
+- مراجعة المصدر بعد إضافة فك الضغط كشفت أن literal بصمة gzip في Python كان escaped مرتين، ما يمنع اكتشاف البصمة عند غياب Content-Encoding.
+- صُحح السطر ليستخدم bytes literal الصحيح `b"\\x1f\\x8b"` في مصدر Python.
+- فك الضغط عند إعلان Content-Encoding gzip يبقى فعالاً بصرف النظر عن هذا fallback.
+- Commit: 013a35adfa7afef99efe55d4f86969a069b9bb00.
+- لا تغيير في شروط قبول crosswalk؛ يجب اعتماد CI على آخر HEAD فقط.
+
+
+15.17 نجاح التحقق الرسمي من AniDB — 2026-12-28
+- تم تحديد سبب ParseError: جسم استجابة AniDB HTTP كان gzip-compressed؛ استجابة HTTP 200 وContent-Type text/xml لم تكن XML قابلة للتحليل قبل فك الضغط.
+- بعد إضافة gzip decompression، نجح الفحص الرسمي للموسمين:
+  * S01: AID 17617 / MAL 52991 / AniList 154587 / 28 حلقة منتظمة.
+  * S02: AID 18886 / MAL 59978 / AniList 182255 / 10 حلقات منتظمة.
+- تحققت الوظيفة من AID exact وTV Series وMAL resource type 2 exact والتسلسل الكامل للحلقات وعدم تكرار AniDB episode IDs.
+- Push Run #334: SUCCESS؛ 157 passed على Python 3.14.10؛ live provider smoke 6/6؛ AniDB crosswalk PASS. https://github.com/askarne/anime-picker/actions/runs/52248104910
+- PR Run #336: SUCCESS على PR head d4f10a8434683e1c79f806987f1f851fcbf95c19؛ الوظائف الثلاث كلها PASS. https://github.com/askarne/anime-picker/actions/runs/52248118960
+- تم تنزيل Push artifact وفحص JSON داخله: 28 S01 + 10 S02 = 38 actual EpisodeBinding records. Push artifact ID 18030082822؛ PR artifact ID 18031610200.
+- أضيف snapshot للـ 38 binding إلى `tests/fixtures/anidb/frieren_official_crosswalk_bindings.json` كبيانات رسمية موثقة، منفصل عن synthetic XML fixture.
+- تم تحديث IMPLEMENTATION_STATUS وGate6 spec لتصحيح حالة crosswalk القديمة وإبقاء live manifest resolver integration كعمل متبقٍ.
+- PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.19 ربط manifests الحية باختبار EpisodeResolver — 2026-12-28
+- أضيفت manifest file records إلى evidence الحي لمزودي NekoBT وTsukiHime: filename/path وbyte size وoffset عند توفره؛ لا magnets ولا hashes ولا download URLs.
+- أضيف job `live-manifest-episode-resolution` يعتمد على نجاح provider smoke وAniDB official crosswalk.
+- يقوم job بتنزيل الـ artifacts من نفس workflow run ويشغل `scripts/live_manifest_episode_resolution.py`.
+- يختبر NekoBT S02 (10 episodes + extras)، TsukiHime S01 (28 episodes)، وTsukiHime S02 (10 episodes) عبر Gate 5 EpisodeResolver وGate 6 bridge باستخدام actual AniDB episode IDs من artifact الرسمي.
+- لا يستخدم ترتيب `media_episode_ids` لربط الملفات، ولا يعتمد على أسماء العناوين لإثبات الهوية.
+- Workflow commit: 4d000fd909a0cbdc45840f57ce573c9d1beaf9e0.
+- يلزم فحص job الجديد؛ لا تعتبر تكامل manifests الحية ناجحاً قبل نجاحه وإنتاج artifact.
+
+
+15.20 نجاح ربط manifests الحية بـ Gate 5 EpisodeResolver — 2026-12-28
+- أضيف job حي يستهلك provider manifests وAniDB official EpisodeBinding artifacts من نفس تشغيل CI.
+- Push Run #343: all four jobs SUCCESS؛ regression 157 passed؛ provider smoke 6/6؛ AniDB crosswalk PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52248522531
+- PR Run #344: all four jobs SUCCESS؛ regression 157 passed؛ provider smoke 6/6؛ AniDB crosswalk PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52248532547
+- نتائج resolver الفعلية:
+  * NekoBT S02: 10/10 RESOLVED؛ OP3 وED3 بقيتا NON_EPISODE_EXTRA.
+  * TsukiHime S01: 28/28 RESOLVED.
+  * TsukiHime S02: 10/10 RESOLVED.
+  * الإجمالي 48/48 حلقة في 3 manifests؛ ملفان إضافيان لم يربطا كحلقات.
+- لا يوجد ربط حسب ترتيب media_episode_ids. الربط قائم على SxxEyy الصريح + AniDB episode IDs الرسمية.
+- Push live resolver artifact ID 18031515815؛ PR artifact ID 18030288018؛ تم تنزيل Push artifact وفحصه.
+- Gate 6 لم يغلق بعد؛ المتبقي الأبرز هو optional-field/type schema review. PR #1 يبقى Draft/open/unmerged؛ Gate 7/8 لم يبدآ.
+
+
+15.21 توسيع تحقق SeaDex file-name aliases — 2026-12-28
+- أثناء مراجعة optional file fields، تم توسيع قبول اسم الملف إلى `name` أو `filename` أو `path`، مع اشتراط قيمة نصية غير فارغة.
+- طول الملف يبقى مطلوباً كعدد صحيح موجب أو نص رقمي موجب؛ الصفوف غير الصالحة لا تُسقط بصمت.
+- Commit: 188fb68d84e8371be324f0f2f80b18de8c952b74.
+
+
+15.22 مواءمة اختبار SeaDex size fallback مع schema strict — 2026-12-28
+- فصلت حالة fallback الصحيح لحجم التورنت (جمع file lengths الصحيحة) عن حالة file row غير الصالح.
+- صف الملف الذي يحتوي boolean length أصبح مغطى باختبار INVALID_SCHEMA، ولا يعود يُتجاهل بصمت عند حساب الإجمالي.
+- Commit: 68698d81438af5414d53a81274cb7606671dbbca.
+
+
+15.23 توسيع live optional-field schema checks — 2026-12-28
+- وسعت live-provider-smoke فحص الحقول الاختيارية المستخدمة في adapters:
+  * NekoBT: batch boolean، media_id، media_episode_ids array، file size، seeders/leechers/completed، video_codec/video_type، btih، audio/subtitles.
+  * TsukiHime: totalsize/filecount، seeders/leechers، btih/infohash، group.
+  * SeaDex: theoreticalBest/incomplete/notes، expanded trs، releaseGroup/tracker/url/infoHash، isBest/dualAudio، size، file names/lengths.
+- الحقول الغائبة أو null تبقى اختيارية حيث يسمح العقد؛ القيم الموجودة ذات النوع غير الصحيح تفشل smoke بدلاً من إسقاطها أو تحويلها بصمت.
+- Workflow commit: 3881343052d4cc340b1be3921411c61d0e8f92ed.
+- يلزم إعادة CI push وPR؛ لا تعتمد schema review قبل نجاحها.
+
+
+15.24 توسيع فحص SeaDex الحي لكل السجلات — 2026-12-28
+- أصبح live-provider-smoke يفحص type/identity لكل SeaDex entry في الاستجابة، وكل torrent في كل entry، وكل file row؛ يبقى تخزين العينة داخل artifact محدوداً لأول ثلاثة torrents لتقليل الحجم.
+- تم تشديد التحقق من entry ID وAniList ID (منع bool/float/invalid string) مع المطابقة exact إلى AniList 182255.
+- هذا يمنع نجاح smoke بسبب عينة أولية سليمة مع وجود سجل لاحق مكسور في نفس الاستجابة.
+- Workflow commit: f47a378a92a185cdc77d2cd695a0b86b16ae1961.
+
+
+15.25 توثيق provider optional-field contracts — 2026-12-28
+- أضيف قسم PROVIDER_CONTRACTS يحدد أنواع الحقول الاختيارية التي تم تدقيقها لكل من NekoBT وTsukiHime وSeaDex.
+- يوثق أن malformed optional values تعيد INVALID_SCHEMA بدلاً من coercion أو إسقاط الصفوف، وأن الحقول الغائبة تبقى اختيارية.
+- Commit: 8e8882a41350e94db696b3261e7d27d0dac5478e.
+
+
+15.26 إغلاق قبول Gate 6 وفق المصفوفة المحددة — 2026-12-28
+- اكتملت مراجعة optional-field/type schema ضمن نطاق السجلات الحية الممثلة:
+  * NekoBT search/detail: أنواع batch وmedia_id وmedia_episode_ids والحقول العددية/النصية المرصودة.
+  * TsukiHime search/detail: totalsize/filecount/seeders/leechers/hash/group وأسماء الملفات والأحجام.
+  * SeaDex: كل entry وكل torrent وكل file row في الاستجابة المرصودة، مع أنواع entry/torrent optional fields وexpanded trs.
+- أضيفت اختبارات ترفض mixed provider arrays والحقول الاختيارية ذات الأنواع غير الصالحة؛ SeaDex لا يسقط malformed file rows بصمت.
+- Push Run #364: SUCCESS، 173 passed على Python 3.14.10 خلال 0.59s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249416218
+- PR Run #366: SUCCESS، 173 passed على Python 3.14.10 خلال 0.56s؛ live smoke 6/6؛ AniDB PASS؛ live resolver 3/3. https://github.com/askarne/anime-picker/actions/runs/52249434161
+- Gate 6 acceptance matrix: COMPLETE. حدود التحقق الحي تخص العينات الحالية ولا تعني ضمان ثبات جميع استجابات المزود مستقبلاً.
+- PR #1 يبقى Draft/open/unmerged. لم يتم الدمج أو الإغلاق. Gate 7 UI & Integration وGate 8 Regression & Release لم يبدآ، ولا يبدأ أي منهما دون موافقة المستخدم.
+
+
+15.27 بدء Gate 7 — UI & Integration — 2026-12-28
+- بدأ Gate 7 بعد موافقة المستخدم، على branch مستقل `gate7/ui-integration` انطلاقاً من Gate 6 accepted head `c260bc1741975f6732bbfb8e131cbba49f5aaf3a`. لم يتم تعديل branch Gate 6 أو دمج PR #1.
+- أضيفت طبقة FastAPI: `/healthz` و`/api/providers/status` و`/api/meta/candidates` و`/api/search`.
+- أضيف ASGI entry point `anime_picker.main:app` وواجهة ويب أولية في `src/anime_picker/static/index.html`.
+- تدفق الهوية لا يختار تلقائياً: المستخدم يختار مرشح AniList، ثم يعاد التحقق من وجوده في نتيجة AniList الحية قبل البحث.
+- بحث NekoBT وTsukiHime يمر عبر SearchOrchestrator؛ إعداد NekoBT الاختياري يقرأ من server environment فقط.
+- SeaDex lookup مقيد بمعرف AniList المختار، والربط مع الإصدارات يستخدم BTIH الدقيق.
+- لا تدخل الإصدارات في ranking إلا عند وجود AniList ID صريح مطابق في metadata المصدر؛ generic IDs أو تطابق العنوان وحده لا يكفيان. الإصدارات الأخرى تظهر كـ unverified.
+- أضيفت اختبارات API وملف قبول Gate 7. جميع النتائج ما زالت بانتظار CI/browser validation.
+- تحديث workflow لتشغيل regression + live verification على فروع `gate7/**`.
+
+
+15.28 أول Gate 7 CI وتصحيح توقع diagnostics — 2026-12-28
+- Workflow run #370 و#371: اختبارات AniDB الرسمية وlive provider smoke نجحت؛ regression suite أظهرت فشلاً واحداً في test_api بسبب توقع input_candidates=1.
+- السلوك الفعلي صحيح: input_candidates=2 (كل نتائج المزودين) بينما eligible_candidates=1 فقط بعد exact AniList ID binding. تم تصحيح assertion ليختبر كلا العدادين، دون تغيير منطق المحرك.
+- Test correction commit: 0ed1c26b30398ddccd3bda56dda53076b560b0d6.
+- بقية Gate 7 acceptance ما زالت قيد التنفيذ، ولا يوجد إعلان اكتمال.
+
+
+15.29 Gate 7 vertical-slice CI PASS وفتح PR مستقل — 2026-12-28
+- Push run #372 على Gate 7 branch: SUCCESS؛ Python 3.14.10؛ **180 passed in 0.97s**؛ 4/4 jobs (regression، live provider smoke، official AniDB crosswalk، live manifest EpisodeResolver).
+- Live manifest results بقيت: NekoBT S02 10/10 مع OP3/ED3 extras؛ TsukiHime S01 28/28؛ TsukiHime S02 10/10.
+- تم فتح PR #2 Draft من `gate7/ui-integration` إلى `gate6/release-discovery-ranking`: https://github.com/askarne/anime-picker/pull/2
+- PR #1 Gate6 لم يتغير: ما زال Draft/open/unmerged.
+- أضيفت بعد ذلك معالجة AniList rate-limit في /api/search، تضمين static HTML ضمن package data، واختبار الصفحة الرئيسية، واختبار 503 عند rate-limit، وحقل موسم مرن 1–99 مع إظهار أسباب ترشيح الهوية.
+- CI follow-up runs #375/#378 قيد التنفيذ وقت التسجيل؛ لا تعتبر التغييرات الأخيرة متحققة حتى انتهاء تلك التشغيلات.
+- Gate 7 لا تزال IN PROGRESS؛ التحقق اليدوي/المتصفح، rate limiting، security headers/CSP، واختبار النشر ما زالت بنوداً مفتوحة.
+
+
+15.30 Gate 7 API hardening and final CI verification checkpoint — 2026-12-28
+- أضيف التعامل مع AniList rate-limit كـ HTTP 503 مع retry_after بدلاً من إرجاع 409 مضلل.
+- أضيفت package-data configuration لضمان تضمين static/index.html في package builds.
+- أضيفت اختبارات homepage، rate-limit، exact BTIH SeaDex enrichment، وsecurity headers الأساسية.
+- API الآن تعرض relation evidence للمرشحين، وتضيف headers: X-Content-Type-Options، X-Frame-Options، Referrer-Policy، Permissions-Policy.
+- تم تنزيل JUnit artifact والتحقق منه: **184 tests، failures=0، errors=0، 0.831s** على Python 3.14.10 في Run #384.
+- Run #383: https://github.com/askarne/anime-picker/actions/runs/52252608876 — 4/4 jobs SUCCESS.
+- Run #384: https://github.com/askarne/anime-picker/actions/runs/52252615622 — 4/4 jobs SUCCESS.
+- AniDB official crosswalk وlive provider smoke وlive EpisodeResolver manifest integration اجتازت التشغيلين؛ resolver 3/3 (NekoBT S02 10/10 + 2 extras، TsukiHime S01 28/28، TsukiHime S02 10/10).
+- Gate 7 لا تزال IN PROGRESS: لم يتم إجراء browser manual/automation pass بعد؛ rate limiting وCSP وproduction hardening لم تكتمل.
+- PR #2 يبقى Draft/open/unmerged؛ PR #1 يبقى Draft/open/unmerged.
+
+
+15.31 إضافة API rate limiting في Gate 7 — 2026-12-28
+- أضيف fixed-window limiter داخل FastAPI لمسارات `/api/*`، بمفتاح socket peer IP، دون الثقة في X-Forwarded-For أو أي forwarded headers.
+- الإعداد الافتراضي: 60 طلباً لكل 60 ثانية؛ المتغيران: `ANIME_PICKER_RATE_LIMIT` و`ANIME_PICKER_RATE_WINDOW_SECONDS`.
+- عند تجاوز الحد يعاد HTTP 429 مع Retry-After وX-RateLimit-Limit وX-RateLimit-Remaining. مسار /healthz خارج الحصة.
+- أضيف اختبار API يثبت السماح بالطلبات ضمن الحد، headers، رفض الطلب الثالث، واستثناء health.
+- حدثت وثائق التشغيل لتوضح أن limiter محلي لكل process ولا يغني عن reverse-proxy/distributed rate limiting، وأن forwarded IP headers لا تُقبل تلقائياً.
+- CSP بقيت غير مفعلة عمداً: الواجهة الحالية تحتوي inline style/script، ويجب externalize assets أو استخدام nonce/hash policy مع اختبار قبل فرض CSP.
+- تحديثات التنفيذ والاختبار والوثائق أُرسلت إلى gate7/ui-integration. يلزم CI على آخر HEAD قبل اعتماد G7 rate limiting كـ PASS.
+- لم يتم دمج PR #1 أو PR #2؛ Gate 7 ما زالت IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.32 إضافة اختبار متصفح حقيقي للواجهة — 2026-12-28
+- أضيف `scripts/browser_smoke.py` باستخدام Playwright Chromium.
+- الاختبار يفتح صفحة الواجهة عبر HTTP server، ينفذ Find candidates، ثم اختيار AniList صراحةً، ثم Search providers، ويتحقق من ظهور النتائج.
+- أضيف XSS regression probe بعنوان مرشح يحتوي نصاً يشبه HTML؛ يجب أن يبقى نصاً حرفياً دون إنشاء img أو تنفيذ onerror.
+- أضيف job مستقل `browser-smoke` إلى GitHub Actions لتثبيت Chromium وتشغيل التفاعل في متصفح headless.
+- حدود الإثبات: API responses mocked داخل اختبار المتصفح؛ هذا يثبت تفاعل DOM/browser وليس end-to-end مع FastAPI أو مزودي البيانات. يبقى live backend browser pass والمراجعة اليدوية للمتصفحات عملاً مفتوحاً.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy notes لشرح نطاق الاختبار وحدوده.
+- يلزم انتظار CI على workflow head الجديد. Gate 7 ما زالت IN PROGRESS؛ لا merge لـ PR #1 أو #2، ولا بدء Gate 8.
+
+
+15.33 إصلاح توقيت assertion في Playwright smoke — 2026-12-28
+- أول تشغيل browser-smoke في Push Run #401 وصل إلى تنفيذ المتصفح ونجح في عرض candidate وexplicit selection، لكنه فشل لأن الاختبار قرأ حالة #results فور الضغط قبل اكتمال fetch غير المتزامن.
+- الـ traceback حدد assertion مبكراً في الاختبار، وليس exception في واجهة التطبيق.
+- تم تعديل الاختبار لاستخدام Playwright wait_for(state="visible", timeout=5000) قبل assertion.
+- لا نعتبر browser smoke ناجحاً بعد؛ الإصلاح ينتظر CI جديداً على commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Regression job في Run #401 نجح؛ live provider smoke وAniDB crosswalk نجحا أيضاً. browser job الأول فشل كما هو موضح أعلاه؛ live manifest resolver كان قيد التنفيذ عند تسجيل هذه الملاحظة.
+
+
+15.34 نجاح Gate 7 rate-limit وPlaywright CI — 2026-12-28
+- تم إصلاح Playwright wait race في commit b3e2ea6910939318a664259ec4591b58562068dd.
+- Push Run #408: SUCCESS، جميع الوظائف الخمس:
+  * regression: Python 3.14.10، **185 passed in 1.08s**، 27 warnings.
+  * browser-smoke: PASS — candidate search، explicit selection، search submission، result rendering، safe text rendering/XSS probe.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+  * live-manifest-episode-resolution: SUCCESS (3/3 manifests).
+- PR Run #409: SUCCESS، الوظائف الخمس كلها PASS، بما فيها browser-smoke.
+- API rate-limit test ضمن regression suite نجح؛ يثبت حد الطلبات و429 وRetry-After وheaders واستثناء health endpoint.
+- تم تحديث Gate7 spec وImplementation Status لتمييز browser smoke الذي يستخدم mocked API عن live FastAPI/provider E2E الذي لا يزال مطلوباً.
+- G7-11 حالياً PARTIAL: browser automation PASS، لكن live backend browser E2E والمراجعة اليدوية ما زالا مفتوحين.
+- Gate 7 تبقى IN PROGRESS. CSP وtrusted-host/proxy/reverse-proxy security review وmulti-worker distributed throttling ما زالت متطلبات نشر. لا merge لـ PR #1 أو #2، ولا Gate 8.
+
+
+15.35 إزالة inline assets وفرض CSP صارم — 2026-12-28
+- تم استخراج CSS وJavaScript من `static/index.html` إلى `static/app.css` و`static/app.js`.
+- الصفحة تحمل الملفات من نفس المصدر عبر /static، ولم تعد تحتوي inline style/script blocks.
+- أضيف Content-Security-Policy في FastAPI:
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`.
+- السياسة لا تستخدم unsafe-inline أو unsafe-eval.
+- أضيف API test يتحقق من تحميل CSS/JS ووجود CSP directives، وتم تعديل Playwright server ليخدم package root بحيث يعمل مسار /static/.
+- حدثت deployment notes وGate7 spec وImplementation Status.
+- هذا يغلق فجوة CSP على مستوى التطبيق بعد الاختبار، لكنه لا يغلق مراجعة الإنتاج: يلزم التحقق من reverse-proxy header precedence وtrusted hosts/proxy settings وملفات/تكاملات أي أصول مستقبلية.
+- CI على التغييرات الحالية قيد الانتظار؛ لا تُسجل CSP كـ PASS قبل نجاح Python + Playwright + live jobs على HEAD الجديد.
+
+
+15.36 تضمين CSS/JS في حزم التوزيع — 2026-12-28
+- بعد فصل الواجهة إلى app.css وapp.js، تبين أن package-data كان يشمل static/*.html فقط.
+- تم توسيع pyproject.toml ليشمل static/*.css وstatic/*.js أيضاً، حتى لا تعمل الواجهة في checkout وتتوقف بعد تثبيت wheel.
+- Commit: 66d7106e070c57ccc6266a4d9f9cd78df4c59473.
+- يجب أن يشمل CI التالي اختبار regression + Playwright، مع التأكد أن TestClient static routes تخدم الملفات من package source. فحص wheel install/build المستقل ما زال مطلوباً قبل الإنتاج.
+
+
+15.37 إضافة تحقق wheel لتغليف أصول الواجهة — 2026-12-28
+- أضيف workflow step يبني wheel من مشروع V7 ثم يفحص archive بأسماء الملفات المطلوبة:
+  * anime_picker/static/index.html
+  * anime_picker/static/app.css
+  * anime_picker/static/app.js
+- الهدف كشف الحالة التي تعمل فيها الواجهة من source checkout لكن CSS/JS لا تدخل package distribution.
+- Workflow commit: 9655f06a565c1e225ba64c0aad76a0fea2ccc94f.
+- هذا الاختبار لا يثبت بعد؛ ينتظر Push/PR CI على workflow head الجديد.
+
+
+15.38 إضافة TrustedHostMiddleware — 2026-12-28
+- أضيف allowlist للمضيفين عبر Starlette TrustedHostMiddleware.
+- الإعداد المحلي الافتراضي: localhost,127.0.0.1,testserver؛ المتغير ANIME_PICKER_ALLOWED_HOSTS يقبل قائمة comma-separated من أسماء المضيفين المسموحة.
+- إذا كانت القائمة فارغة يفشل إنشاء التطبيق بدلاً من العمل دون حماية.
+- أضيف اختبار Host header يثبت رفض attacker.example وقبول localhost.
+- حدثت .env.example وGATE7_RUN_AND_DEPLOY.md وspec وImplementation Status.
+- CI على code commit 6f4460d7ec993634a032dd2a9bf6b58b47bbe612 والتحديثات التابعة مطلوب قبل اعتماد الحماية.
+
+
+15.39 تحديد سعة مخزن rate limiter — 2026-12-28
+- أضيف حد أقصى افتراضي 4,096 client IP buckets لمنع نمو قاموس rate limiter بلا حد عند تغير عناوين المصدر.
+- عند بلوغ السعة يحذف أولاً buckets المنتهية؛ وإذا بقيت السعة ممتلئة يرفض عنوان IP الجديد مؤقتاً بـ429 وRetry-After بدلاً من تخصيص ذاكرة غير محدودة.
+- الإعداد الجديد: ANIME_PICKER_RATE_LIMIT_MAX_CLIENTS؛ أضيف إلى .env.example ووثائق التشغيل.
+- Commit: 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1. CI مطلوب على آخر code/workflow head.
+
+
+15.40 تحقق CSP وwheel packaging على CI — 2026-12-28
+- Push Run #434: regression job SUCCESS؛ **186 passed in 0.58s** على Python 3.14.10؛ خطوة wheel صرحت PASS وتأكدت من وجود index.html وapp.css وapp.js داخل wheel؛ browser-smoke PASS؛ live provider smoke وAniDB crosswalk PASS.
+- PR Run #435: regression job SUCCESS؛ live provider smoke وAniDB crosswalk PASS؛ browser-smoke كان قيد الإنهاء عند تسجيل هذا السطر.
+- Push #428 وPR #429 (قبل TrustedHost update) اجتازا CSP/static asset regression: **186 passed in 0.89s** في Push #428، وbrowser smoke PASS في التشغيلين.
+- هذا يثبت تطبيق CSP والملفات الخارجية وتضمينها في wheel على CI. TrustedHostMiddleware وحدّ سعة rate limiter ما زالا ينتظران CI #438/#439.
+- live-manifest-episode-resolution في #434/#435 كان queued بعد نجاح dependencies؛ لا نعيد وصفه بأنه PASS في هذين التشغيلين حتى يكتمل.
+
+
+15.41 ترقية Playwright إلى FastAPI browser E2E — 2026-12-28
+- تم استبدال API route stubs في browser_smoke.py بتشغيل FastAPI الحقيقي داخل thread باستخدام Uvicorn.
+- Chromium يفتح / من التطبيق نفسه، يحمّل CSS/JS تحت CSP، ويرسل فعلياً POST /api/meta/candidates ثم POST /api/search.
+- AniList/NekoBT/TsukiHime/SeaDex في هذا الاختبار fake deterministic adapters؛ بذلك نختبر browser→FastAPI→orchestrator response path دون الاعتماد على استقرار الإنترنت الخارجي. live upstream provider smoke يبقى job منفصلاً.
+- الاختبار يتحقق من CSP header وsafe DOM text/XSS payload وexplicit identity selection ونتائج البحث وعدم وجود page errors.
+- تم تحديث browser-smoke workflow لتثبيت الحزمة وتشغيل Playwright ضد FastAPI، وتحديث وثائق النطاق كي لا توصف التجربة بأنها API route mocks.
+- Commit script: e3958afe52681baa6437a05bc93207dc2471d80f؛ workflow: f620e4845cfa896e89eb6ee34e691d8bf6cb4666.
+- هذا التعديل ينتظر CI جديداً؛ لا نعيد استخدام نجاح browser smoke السابق #408/#409 لإثبات هذه النسخة المعدلة من الاختبار.
+
+
+15.42 أول نجاح لـ FastAPI browser E2E وTrustedHost/rate-limiter capacity — 2026-12-28
+- Push Run #457 على workflow commit f620e4845cfa896e89eb6ee34e691d8bf6cb4666:
+  * regression: **187 passed in 1.01s** على Python 3.14.10؛ 31 warnings.
+  * wheel asset check: PASS (index.html/app.css/app.js موجودة في wheel).
+  * browser-smoke: PASS — Chromium يتصل بتطبيق FastAPI الحقيقي، يستخدم fake provider adapters، يرسل candidates/search عبر HTTP، ويتحقق من CSP وXSS-safe DOM وعدم وجود page errors.
+  * live-provider-smoke: SUCCESS.
+  * live-anidb-crosswalk: SUCCESS.
+- هذه أول نتيجة ناجحة للاختبار بعد تحويله من API stubs إلى FastAPI real server؛ لا نخلط fake upstream adapters مع live provider job المنفصل.
+- TrustedHostMiddleware وbounded rate-limiter implementation موجودان في branch head اللاحق، لكن test job في #457 كان على commit سابق لتعديل max-client capacity؛ run #448/#449 مطلوب لتأكيد آخر limiter code.
+- live-manifest-episode-resolution في #457 ما زال queued عند تسجيل هذا التحديث؛ لا نسجلها PASS في #457 حتى اكتمالها.
+- PR Run #458 قيد الانتظار لتكرار التحقق على PR head.
+
+
+15.43 نتيجة CI لآخر limiter/TrustedHost commit — 2026-12-28
+- Push Run #448: all five jobs SUCCESS:
+  * Python 3.14.10 regression: **187 passed in 0.79s**، 31 warnings.
+  * Wheel assets: PASS.
+  * Browser smoke: PASS.
+  * Live provider smoke: PASS.
+  * Official AniDB crosswalk: PASS.
+  * Live manifest EpisodeResolver: PASS (3/3).
+- هذا التشغيل على commit 7d9dcb932e3e1140e6971c33d5cf7160345bf9d1، ويشمل TrustedHostMiddleware واختبار Host header وحد سعة rate-limiter buckets.
+- PR Run #449: regression/browser/live provider/AniDB نجحت؛ live manifest resolver كان queued عند تسجيل هذه النتيجة. يلزم فحصه قبل اعتبار PR workflow كاملاً.
+- Run #457 نجح كذلك في browser E2E مع FastAPI الحقيقي وfake provider adapters، لكنه لا يحتوي تعديل max-client capacity الذي جاء لاحقاً؛ #448 يغطي آخر limiter source.
+
+
+15.44 اعتماد نتائج PR CI #468 وتحديث مصفوفة Gate 7 — 2026-12-28
+- تم فحص PR #2 ونتيجة Actions على الـhead المطابق: 8aed4cf7732bd7a5617ee37ac0f44c35fc192b87.
+- PR Run #468: SUCCESS في الوظائف الخمس: test، live-provider-smoke، browser-smoke، live-anidb-crosswalk، live-manifest-episode-resolution.
+- regression على Python 3.14.10: **187 passed in 0.85s** مع 31 warnings.
+- wheel verification: PASS؛ الملفات static/index.html وstatic/app.css وstatic/app.js موجودة داخل wheel.
+- Chromium browser E2E: PASS مع FastAPI الحقيقي وHTTP endpoints الحقيقية، وfake deterministic adapters لمزودي AniList/NekoBT/TsukiHime/SeaDex. تحقق الاختبار من explicit identity selection وsearch وCSP وXSS-safe DOM وعدم وجود page errors.
+- live-provider-smoke وAniDB official crosswalk وlive EpisodeResolver manifest integration: SUCCESS.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md وIMPLEMENTATION_STATUS.md بمصفوفة محدثة:
+  * G7-01 إلى G7-10 لها أدلة CI حالية.
+  * G7-07 browser automation PASS؛ manual cross-browser review ما زال مطلوباً.
+  * G7-11 PARTIAL: browser E2E يستخدم fake adapters؛ لم نربط بعد رحلة المتصفح بمزودات upstream الحية في اختبار واحد.
+  * G7-12 PARTIAL: إعدادات التطبيق موجودة، لكن production reverse-proxy/TLS/forwarded headers/distributed rate limiting/multi-worker/observability/privacy/retention/provider terms لم يتم التحقق منها.
+- PR #2 ما زال Draft/open/unmerged، PR #1 ما زال Draft/open/unmerged، ولا دمج أو إغلاق.
+- Gate 7 ما زالت IN PROGRESS؛ Gate 8 لم تبدأ.
+
+
+15.45 إصلاح تعارض Swagger UI مع CSP — 2026-12-28
+- أثناء مراجعة تكامل CSP اكتشفنا أن FastAPI Swagger UI وReDoc الافتراضيين يعتمدان على bootstrap inline؛ سياسة script-src/style-src 'self' تمنعهما، وبالتالي كان وصف /docs في تعليمات التشغيل غير دقيق.
+- تم تعطيل docs_url وredoc_url في FastAPI بدلاً من إضعاف CSP بإضافة unsafe-inline أو استثناء واسع.
+- بقي OpenAPI JSON متاحاً عبر /openapi.json لأدوات التوثيق الخارجية المتوافقة.
+- أضيف regression test يثبت أن /docs و/redoc غير متاحين وأن /openapi.json يعيد schema صحيحة.
+- حدثت تعليمات التشغيل لتوضح سبب تعطيل Swagger/ReDoc.
+- هذا إصلاح وقائي مستند إلى مراجعة سياسة CSP؛ CI على commit 564db4ae8f9033c1fc380ed31c52e1eddc698472 وما بعده مطلوب قبل اعتماده.
+
+
+15.46 إضافة رحلة متصفح مع مزودات upstream الحقيقية — 2026-12-28
+- أضيف scripts/live_browser_smoke.py لتشغيل تطبيق FastAPI الفعلي عبر Uvicorn باستخدام adapters الحقيقية (AniList/NekoBT/TsukiHime/SeaDex)، بدلاً من fake adapters.
+- Chromium يفتح الواجهة، يبحث عن Frieren في AniList، يختار مرشحاً بشكل صريح، ثم ينفذ /api/search عبر الواجهة.
+- يتحقق من ظهور حالتي NekoBT وTsukiHime في DOM، عدم ظهور magnet URI، وعدم وقوع page errors.
+- أضيف job مستقل live-browser-smoke في GitHub Actions. هذا يكمل deterministic browser regression (fake adapters) وlive provider smoke (اختبارات provider منفصلة) برحلة UI→FastAPI→upstream واحدة.
+- حدثت Gate7 spec وImplementation Status وRun/Deploy docs. النتيجة لم تصدر بعد؛ CI مطلوب، وتبقى G7-11 PARTIAL إلى أن ينجح هذا job.
+
+
+15.47 نجاح live-upstream browser E2E — 2026-12-28
+- Push Run #485 وPR Run #486: job live-browser-smoke SUCCESS في التشغيلين.
+- Chromium استخدم تطبيق FastAPI الحقيقي والـ adapters الحقيقية: بحث AniList عن Frieren، اختيار مرشح صريح، تنفيذ /api/search، ظهور NekoBT وTsukiHime status في الواجهة، عدم عرض magnet URI، وعدم وجود page errors.
+- regression في Push #485: **188 passed in 1.06s**، 33 warnings، Python 3.14.10؛ wheel packaging PASS.
+- في التشغيلين نجحت كذلك fake-adapter browser regression وlive-provider-smoke وAniDB official crosswalk.
+- تم تحديث GATE7_UI_AND_INTEGRATION_SPEC.md لقبول G7-11 كـ PASS للـ automated live browser/API integration. manual cross-browser visual review تبقى متابعة جودة.
+- live-manifest EpisodeResolver job في #485/#486 كان queued عند تسجيل هذه النتيجة؛ لا نعلن workflow كاملاً حتى ينتهي. Run #468 السابق كان قد اجتاز resolver.
+- G7-12 لا تزال PARTIAL: مراجعة production reverse proxy/TLS/multi-worker/distributed throttling/observability/privacy/retention/provider terms ما زالت مطلوبة.
+
+
+15.48 اكتمال كل وظائف Push #485 وPR #486 — 2026-12-28
+- تم إعادة فحص التشغيلين بعد انتهاء jobs التابعة؛ جميع الوظائف الست في كليهما SUCCESS، بما فيها live-manifest-episode-resolution.
+- Push #485: live-browser-smoke PASS، browser-smoke PASS، live-provider-smoke PASS، test PASS، AniDB crosswalk PASS، live resolver PASS.
+- PR #486: الوظائف الست نفسها PASS.
+- resolver evidence في التشغيلين: NekoBT detail S02 resolved=10 + extras=2؛ TsukiHime detail S01 resolved=28 + extras=0؛ TsukiHime detail_s02 S02 resolved=10 + extras=0؛ الإجمالي 3/3 manifests.
+- بذلك أصبح G7-11 PASS على CI: browser E2E مع مزودات upstream الحقيقية، إضافة إلى fake-adapter regression وlive provider checks.
+- تم تصحيح ملاحظات spec وImplementation Status وdeployment notes التي كانت تشير إلى أن resolver ما زال queued.
+- G7-12 ما زالت PARTIAL ومحصورة في production deployment/security/operations review؛ Gate 7 لم تُغلق، ولا Gate 8.
+
+
+15.49 إضافة حد للتزامن وسياسة عدم التخزين المؤقت — 2026-12-28
+- أضيف threading.BoundedSemaphore غير حاجب لمسار /api/search؛ الافتراضي 4 طلبات بحث متزامنة لكل process.
+- إذا امتلأت السعة يعاد HTTP 503 مع Retry-After: 2 بدلاً من إنشاء طابور غير محدود.
+- الإعداد: ANIME_PICKER_SEARCH_MAX_CONCURRENCY، وأضيف إلى .env.example.
+- أضيف Cache-Control: no-store لكل استجابات /api/* لمنع تخزين بيانات الاستعلام والنتائج.
+- أضيف اختبار تزامن فعلي باستخدام طلبين متوازيين: الأول يشغل مزوداً بطيئاً، والثاني يجب أن يحصل على 503، ثم يكتمل الأول بـ200. كما أضيف assertion لسياسة no-store.
+- حدثت spec وImplementation Status وdeployment notes. CI على هذا التغيير ما زال مطلوباً.
+- الحماية per-process فقط؛ لا تزال حدود reverse proxy المشتركة مطلوبة عند تعدد workers.
+
+
+15.50 تصحيح ترتيب middleware لردود overload — 2026-12-28
+- أثناء مراجعة مسار overload وجدنا أن search_concurrency_limit كان يسبق security_headers وapi_rate_limit في ترتيب التنفيذ، ما قد يجعل استجابة 503 المبكرة تتجاوز بعض headers والحصة.
+- تم نقل تعريف concurrency middleware قبل rate-limit middleware حتى يكون ترتيب التنفيذ الفعلي: security headers → API rate limiter → search concurrency gate → route.
+- أضيفت assertions تثبت أن 503 الناتجة عن امتلاء السعة تحتوي CSP وCache-Control: no-store، بالإضافة إلى Retry-After.
+- التغيير ينتظر CI جديداً مع اختبار التزامن؛ لا نعتمد الحماية حتى نجاح الاختبار.
+
+
+15.51 نجاح اختبارات حدود السعة وترتيب middleware — 2026-12-28
+- اكتملت مراجعة Push Run #521 وPR Run #522 بعد أن كانا queued؛ جميع الوظائف الست في كلا التشغيلين انتهت SUCCESS.
+- Test job في Push #521: **189 passed, 35 warnings in 0.99s** على Python 3.14.10.
+- Test job في PR #522: **189 passed, 35 warnings in 1.16s** على Python 3.14.10.
+- بذلك اجتاز اختبار التزامن الجديد، بما فيه رفض الطلب الثاني بـ503 عند امتلاء semaphore، مع Retry-After وCSP وCache-Control: no-store assertions.
+- live-browser-smoke وbrowser-smoke وlive-provider-smoke وlive-anidb-crosswalk وlive-manifest-episode-resolution جميعها SUCCESS في Push #521 وPR #522.
+- مخرجات EpisodeResolver في هذه التشغيلات محفوظة ضمن job الناجح؛ لم يظهر فشل في أي من الوظائف الست.
+- روابط CI: Push https://github.com/askarne/anime-picker/actions/runs/52258071268 وPR https://github.com/askarne/anime-picker/actions/runs/52258078020.
+- أصبحت per-process capacity guardrails وmiddleware ordering مقبولة باختبارات CI. لا يعني ذلك اكتمال G7-12: لا تزال مراجعة reverse proxy/TLS/forwarded headers، shared/distributed throttling عند تعدد workers، observability، privacy/retention، provider terms، والتحقق التشغيلي على بيئة الإنتاج مطلوبة.
+- PR #2 بقي Draft/open/unmerged وmergeable؛ PR #1 لم يتغير. لم يتم دمج أو إغلاق أي PR. Gate 7 تبقى IN PROGRESS، وGate 8 لم تبدأ.
+
+
+15.52 مراجعة اتساق تعليمات التشغيل مع CSP — 2026-12-28
+- أثناء مراجعة deployment notes مقابل create_app() تم اكتشاف أن قسم Install/Run ما زال يقول إن Swagger UI متاح على /docs، بينما التطبيق يضبط docs_url=None وredoc_url=None عمداً للحفاظ على CSP الصارمة.
+- تم تصحيح التعليمات: /docs و/redoc معطلان عمداً، وOpenAPI JSON متاح عبر /openapi.json، مع إبقاء /healthz كفحص liveness.
+- تم تحديث Current status وLatest CI evidence في deployment notes لتوضيح أن live-upstream browser E2E أصبح متحققاً وأن أحدث CI هو Push #521/PR #522 (189 passed)، مع استمرار منع اعتماد production.
+- هذا توثيق تصحيحي فقط؛ لا تغيير في runtime code. G7-12 ما زالت تتطلب إعداد وفحص reverse proxy/TLS/forwarded headers، shared limits عند تعدد workers، observability، privacy/retention، وprovider terms.

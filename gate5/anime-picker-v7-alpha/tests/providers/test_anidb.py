@@ -171,3 +171,20 @@ async def test_provider_enforces_two_second_gap_between_distinct_http_requests()
     assert len(requests) == 2
     assert fake_time.sleeps == [2.0]
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_provider_returns_candidate_mapping_only_for_exact_mal_resource():
+    client = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, content=XML)
+    ))
+    provider, _ = instant_provider(client)
+    matched = await provider.get_anime_for_candidate(candidate(), 12345)
+    mismatched = await provider.get_anime_for_candidate(candidate("778"), 12345)
+    assert matched.status == ProviderStatus.OK
+    assert matched.mapping is not None
+    assert (matched.mapping.anilist_id, matched.mapping.anidb_id, matched.mapping.matched_value) == (21, 12345, "777")
+    assert mismatched.status == ProviderStatus.OK
+    assert mismatched.mapping is None
+    assert "exact MAL" in mismatched.warnings[0]
+    await client.aclose()

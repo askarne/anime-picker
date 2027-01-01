@@ -1,6 +1,9 @@
 from __future__ import annotations
 from typing import Protocol, Any
 import httpx
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import math
 from ..domain import ProviderResult
 
 class ProviderAdapter(Protocol):
@@ -21,5 +24,17 @@ class HttpProvider:
     @staticmethod
     def _retry_after(response: httpx.Response) -> float | None:
         value = response.headers.get("Retry-After")
-        try: return max(0.0, float(value)) if value else None
-        except ValueError: return None
+        if not value:
+            return None
+        try:
+            seconds = float(value)
+            return max(0.0, seconds) if math.isfinite(seconds) else None
+        except ValueError:
+            pass
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            return max(0.0, (deadline - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            return None
