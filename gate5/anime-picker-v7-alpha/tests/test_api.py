@@ -108,7 +108,13 @@ def test_provider_options_are_isolated(monkeypatch):
     assert "ssid" not in tsukihime.calls[0][1]
     assert tsukihime.calls[0][1]["anime_id"] == "1101"
 
-def test_search_uses_documented_title_discovery_when_native_crosswalk_is_unavailable():
+def test_search_uses_documented_title_discovery_when_native_crosswalk_is_unavailable(monkeypatch):
+    # This test verifies the unauthenticated public-search path. Do not let
+    # developer-local .env credentials leak into provider options or make the
+    # result depend on the machine running the test.
+    monkeypatch.delenv("NEKOBT_API_KEY", raising=False)
+    monkeypatch.delenv("NEKOBT_SSID", raising=False)
+
     class NoResolver:
         def __init__(self, name):
             self.name = name
