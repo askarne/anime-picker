@@ -184,12 +184,71 @@ def _provider_search_query(query: str, candidate: Any) -> str:
 def _public_release(r: Any, *, identity_verified: bool = False,
                     identity_reason: str = "", episode_reason: str = "") -> dict:
     return {"provider": r.provider, "title": r.title, "release_kind": r.release_kind.value,
-        "season": r.season_number, "episode_type": r.episode_type.value, "episodes": list(r.episodes),
+        "season": r.season_number,
+        "season_source": "provider" if r.season_number is not None else "unknown",
+        "episode_type": r.episode_type.value, "episodes": list(r.episodes),
         "size_bytes": r.size_bytes, "seeders": r.seeders, "is_batch": r.is_batch,
         "page_url": r.page_url if r.page_url.startswith("https://") else "",
         "identity_verified": identity_verified,
         "identity_verification_reason": identity_reason,
         "episode_verification_reason": episode_reason}
+
+def _episode_verification(release: Any) -> tuple[bool, bool, str]:
+    """Return (fully_verified, batch_partial, reason) from authoritative file outcomes.
+
+    NON_EPISODE_EXTRA assets such as OP/ED files do not count as episodes.
+    Unknown or malformed outcomes remain unresolved; they are never promoted.
+    """
+    if getattr(release, "resolved_episode_keys", ()):
+        return True, False, ""
+
+    outcomes = (getattr(release, "external_ids", {}) or {}).get(
+        "episode_resolution_outcomes"
+    )
+    if isinstance(outcomes, (list, tuple)) and outcomes:
+        extras = sum(
+            isinstance(item, dict) and item.get("status") == "NON_EPISODE_EXTRA"
+            for item in outcomes
+        )
+        episode_outcomes = [
+            item for item in outcomes
+            if not (isinstance(item, dict) and item.get("status") == "NON_EPISODE_EXTRA")
+        ]
+        if not episode_outcomes:
+            return False, False, (
+                "Batch contains no episode-bearing files; non-episode extras were ignored."
+            )
+        resolved = sum(
+            isinstance(item, dict) and item.get("status") == "RESOLVED"
+            for item in episode_outcomes
+        )
+        total = len(episode_outcomes)
+        extra_note = (
+            f" ({extras} non-episode extra{'s' if extras != 1 else ''} ignored)"
+            if extras else ""
+        )
+        if resolved == total:
+            return True, False, f"All {total} batch episodes resolved{extra_note}."
+        if resolved:
+            return False, True, f"Resolved {resolved} of {total} batch episodes{extra_note}."
+        return False, False, "No confirmed episode mapping is available for this release."
+
+    files = getattr(release, "files", ()) or ()
+    if getattr(release, "is_batch", False) and files:
+        # Without resolver outcomes, every manifest entry must be resolved.
+        # This is deliberately conservative: extras cannot be guessed from filenames.
+        resolved = sum(
+            getattr(item, "episode_number", None) is not None
+            and getattr(item, "confidence", 0) >= 1.0
+            for item in files
+        )
+        total = len(files)
+        if resolved == total:
+            return True, False, ""
+        if resolved:
+            return False, True, f"Resolved {resolved} of {total} batch files."
+    return False, False, "No confirmed episode mapping is available for this release."
+
 
 def _status(r: Any) -> dict:
     return {"provider": r.provider, "status": r.status.value, "received": len(getattr(r, "items", []) or []),
@@ -605,17 +664,19 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 and reported_ids == {request.selected_anilist_id}
             ) or native_match or anirena_mal_match
             if identity_match:
+                if reported_ids == {request.selected_anilist_id}:
+                    identity_reason = "Exact AniList ID matches the selected anime."
+                elif anirena_mal_match:
+                    identity_reason = (
+                        "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."
+                    )
+                else:
+                    identity_reason = "Exact provider-native crosswalk matches the selected anime."
                 identity_states[id(release)] = {
                     "identity_verified": True,
-                    "identity_reason": (
-                        "Exact AniList ID matches the selected anime."
-                        if reported_ids == {request.selected_anilist_id}
-                        else "Exact provider-native crosswalk matches the selected anime."
-                    ),
+                    "identity_reason": identity_reason,
                 }
                 release.anime_identity = identity.identity_key
-                if release.provider == "animetosho_new" and release.season_number is None:
-                    release.season_number = request.season_number
                 # An AniRena record can prove anime identity without proving an
                 # episode. Keep title-only batches out of episode ranking until
                 # a real file manifest or explicit episode number is available.
@@ -624,7 +685,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                 ):
                     unverified.append(_public_release(
                         release, identity_verified=True,
-                        identity_reason=("Exact AniList ID matches the selected anime." if reported_ids == {request.selected_anilist_id} else "Exact AniRena MAL ID matches the selected anime's MAL crosswalk."),
+                        identity_reason=identity_reason,
                         episode_reason="No episode number or file manifest was supplied by AniRena.",
                     ))
                     # Do not let identity-only AniRena records enter ranking.
@@ -772,9 +833,12 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                                 f"Release '{release.title}' episode mapping was not unique or verified ({result.status.value})."
                             )
                     for release in batch_releases:
-                        if release.season_number is None:
-                            release.season_number = request.season_number
-                        if release.season_number != request.season_number:
+                        effective_season = (
+                            release.season_number
+                            if release.season_number is not None
+                            else request.season_number
+                        )
+                        if effective_season != request.season_number:
                             anidb_warnings.append(
                                 f"Skipped batch '{release.title}': release season conflicts with selected season."
                             )
@@ -782,7 +846,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
                         try:
                             outcomes = resolve_batch_manifest(
                                 release, identity, anidb_lookup.mapping, anidb_lookup.anime,
-                                resolver, bindings=bindings,
+                                resolver, bindings=bindings, season_number=effective_season,
                             )
                         except (TypeError, ValueError) as exc:
                             anidb_warnings.append(f"Batch '{release.title}' episode resolution rejected: {exc}")
@@ -894,16 +958,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
         for release in report.releases:
             state = identity_states.get(id(release), {})
             identity_verified = bool(state.get("identity_verified", False))
-            resolved_single = bool(getattr(release, "resolved_episode_keys", ()))
-            resolved_batch = any(
-                getattr(item, "episode_number", None) is not None
-                and getattr(item, "confidence", 0) >= 1.0
-                for item in (getattr(release, "files", ()) or ())
-            )
-            episode_verified = resolved_single or resolved_batch
-            episode_reason = "" if episode_verified else (
-                "No confirmed episode mapping is available for this release."
-            )
+            episode_verified, batch_partial, episode_reason = _episode_verification(release)
             item = _public_release(
                 release,
                 identity_verified=identity_verified,
@@ -913,6 +968,7 @@ def create_app(*, provider_bundle: dict[str, Any] | None = None) -> FastAPI:
             item["episode_verified"] = episode_verified
             item["verification_status"] = (
                 "IDENTITY_AND_EPISODE_VERIFIED" if identity_verified and episode_verified else
+                "IDENTITY_VERIFIED_BATCH_PARTIAL" if identity_verified and batch_partial else
                 "IDENTITY_VERIFIED_EPISODE_UNRESOLVED" if identity_verified else
                 "IDENTITY_UNVERIFIED"
             )
