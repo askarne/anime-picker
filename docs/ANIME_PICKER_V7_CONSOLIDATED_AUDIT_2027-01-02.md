@@ -126,7 +126,7 @@ This section supersedes the earlier "Remaining work" statements only for the che
 |---|---|---|
 | Full regression suite | PASS | `319 passed, 79 warnings` under Python 3.14.10 |
 | Wheel/package UI assets | PASS | Built wheel contains `index.html`, `app.css`, and `app.js` |
-| Browser integration smoke | PASS | FastAPI + Chromium; explicit identity selection, search, CSP, XSS-safe DOM |
+| Browser integration smoke | PASS | FastAPI + Chromium; explicit identity selection, search, CSP, XSS-safe DOM; asserts the displayed file-name link targets the provider page, the separate torrent link targets the .torrent URL, and the copy-magnet control is rendered |
 | Live provider smoke | PASS | 6/6 read-only operations: nekoBT search/detail, TsukiHime search/detail/S02 detail, SeaDex lookup; HTTP 200 |
 | Official AniDB crosswalk | PASS | S01 and S02 official AniDB XML crosswalks and complete regular episode sequences |
 | Live manifest episode resolution | PASS | 3/3 manifests resolved through Gate 5 EpisodeResolver: nekoBT S02 (10 episodes), TsukiHime S01 (28), TsukiHime S02 (10) |
@@ -142,7 +142,7 @@ The workflow uploaded four retained, sanitized artifacts: regression JUnit, AniD
 
 ### What it does not close
 
-- The live browser script currently stops after candidate selection and provider orchestration. It does **not** prove the complete user journey through episode table, batch-manifest UI, source-page navigation, magnet-copy interaction, and torrent-file link behavior. Those still require a dedicated browser acceptance test.
+- The live browser script currently stops after candidate selection and provider orchestration. The deterministic browser integration test does assert that the file-name link points to the provider page, the separate torrent link points to the .torrent URL, and the copy-magnet control is rendered. However, it does **not** click through to the external source page or execute/verify clipboard copying; the live browser test also does not cover episode-table and batch-manifest interactions. Those interaction-level checks still require a dedicated browser acceptance test.
 - The live probes cover nekoBT, TsukiHime, SeaDex, and AniDB only. They do not establish availability of every optional/legacy provider, including AnimeTosho legacy/NEW, TokyoTosho, AniRena, and others.
 - The workflow does not constitute production acceptance: deployed host allowlists, secrets and filesystem permissions, reverse proxy, and the user's actual desktop browser remain untested.
 - The 79 Python warnings remain. GitHub Actions also emitted Node.js 20 action-runtime deprecation warnings and a Node `punycode` deprecation warning; these are maintenance items, not failed checks.
