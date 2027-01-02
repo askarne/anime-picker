@@ -111,3 +111,41 @@ These items should be treated as acceptance work, not as permission to rewrite a
 ## Final decision
 
 **V7 is the implementation to harden and release. V5/V6 are reference material only.** The old audit is now a migration history, not a current bug list. The next code change must be driven by a failing V7 acceptance test or a reproducible live-provider defect, with a regression test added in the same change.
+
+
+## 8. Gate 6 acceptance update — 2027-01-02
+
+This section supersedes the earlier "Remaining work" statements only for the checks explicitly listed below. It records a completed GitHub Actions run, not a local run on the maintainer's workstation or a production deployment.
+
+**Workflow:** [Gate 6 regression — run #745](https://github.com/askarne/anime-picker/actions/runs/53230255804)  
+**Event:** pull request #4  
+**Exact tested head:** `06974d2468fd4c36a70d899afb8fac237d169939`  
+**Final workflow conclusion:** SUCCESS (6/6 jobs).
+
+| Gate 6 job | Result | Evidence |
+|---|---|---|
+| Full regression suite | PASS | `319 passed, 79 warnings` under Python 3.14.10 |
+| Wheel/package UI assets | PASS | Built wheel contains `index.html`, `app.css`, and `app.js` |
+| Browser integration smoke | PASS | FastAPI + Chromium; explicit identity selection, search, CSP, XSS-safe DOM |
+| Live provider smoke | PASS | 6/6 read-only operations: nekoBT search/detail, TsukiHime search/detail/S02 detail, SeaDex lookup; HTTP 200 |
+| Official AniDB crosswalk | PASS | S01 and S02 official AniDB XML crosswalks and complete regular episode sequences |
+| Live manifest episode resolution | PASS | 3/3 manifests resolved through Gate 5 EpisodeResolver: nekoBT S02 (10 episodes), TsukiHime S01 (28), TsukiHime S02 (10) |
+| Live upstream browser journey | PASS | Chromium selected an AniList candidate and completed provider orchestration against real nekoBT/TsukiHime/SeaDex APIs; asserted provider statuses, no page errors, and no magnet string in the page body |
+
+The workflow uploaded four retained, sanitized artifacts: regression JUnit, AniDB crosswalk evidence, live-provider evidence, and live-manifest resolution evidence. The browser journey result is recorded in the job log; it did not upload a separate artifact.
+
+### What this closes
+
+- The complete Gate 6 regression suite ran successfully on the exact PR head.
+- The configured live-provider probes, official AniDB crosswalk, and manifest-to-episode resolver checks passed.
+- The real-upstream browser search/orchestration smoke passed.
+
+### What it does not close
+
+- The live browser script currently stops after candidate selection and provider orchestration. It does **not** prove the complete user journey through episode table, batch-manifest UI, source-page navigation, magnet-copy interaction, and torrent-file link behavior. Those still require a dedicated browser acceptance test.
+- The live probes cover nekoBT, TsukiHime, SeaDex, and AniDB only. They do not establish availability of every optional/legacy provider, including AnimeTosho legacy/NEW, TokyoTosho, AniRena, and others.
+- The workflow does not constitute production acceptance: deployed host allowlists, secrets and filesystem permissions, reverse proxy, and the user's actual desktop browser remain untested.
+- The 79 Python warnings remain. GitHub Actions also emitted Node.js 20 action-runtime deprecation warnings and a Node `punycode` deprecation warning; these are maintenance items, not failed checks.
+- The every-call-site feed URL validator audit and a dedicated regression test proving the safe downstream use of nekoBT `media_episode_ids` remain open.
+
+**Updated decision:** Gate 6 is green for the exact PR #4 head. V7's regression and the stated live-provider/manifest/browser-search acceptance checks passed. Do not describe the entire release as production-ready, and do not claim the full source-page/download journey is covered until its dedicated browser test exists.
